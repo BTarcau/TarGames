@@ -80,6 +80,16 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .keys{font-size:.75rem;color:var(--muted);line-height:1.5}
 kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-radius:4px;padding:0 4px;background:var(--paper)}
 @media (prefers-reduced-motion: no-preference){.cell{transition:background-color .12s}}
+.perf{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.perfhead{display:flex;justify-content:space-between;align-items:baseline}
+.perfhead h2{font-family:var(--display);font-size:1rem;font-weight:700;margin:0}
+.perfhead button{font:400 .75rem var(--body);border:0;background:none;color:var(--muted);cursor:pointer;padding:4px 0;text-decoration:underline;text-underline-offset:2px}
+.perfhead button.armed{color:var(--bad);font-weight:600}
+.perfgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+.perfgrid div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.perfgrid span{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.perfgrid b{font-family:var(--display);font-size:1.35rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.15}
+.perfgrid em{font-style:normal;font-size:.7rem;color:var(--muted)}
 .printrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
 .printrow label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .printbtn{display:flex;align-items:center;gap:8px;font:500 .85rem var(--body);border:0;background:var(--ink);color:var(--paper);border-radius:8px;padding:8px 14px;cursor:pointer}
@@ -142,6 +152,18 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
   </div>
 
   <div class="pad" id="pad"></div>
+
+  <section class="perf" aria-labelledby="perfTitle">
+    <div class="perfhead"><h2 id="perfTitle">Easy stats</h2><button type="button" id="resetStats">Reset</button></div>
+    <div class="perfgrid">
+      <div><span>Played</span><b id="stPlayed">0</b></div>
+      <div><span>Solved</span><b id="stSolved">0</b><em id="stRate"></em></div>
+      <div><span>Best time</span><b id="stBest">–</b></div>
+      <div><span>Average time</span><b id="stAvg">–</b></div>
+      <div><span>Perfect</span><b id="stPerfect">0</b><em>no mistakes/hints</em></div>
+      <div><span>Win streak</span><b id="stStreak">0</b><em id="stBestStreak"></em></div>
+    </div>
+  </section>
 
   <div class="foot">
     <label><input type="checkbox" id="autoNotes"> Fill all notes</label>
@@ -216,14 +238,26 @@ function generate(level){
 
 function newGame(level){
   const g=generate(level);
-  S={level,sol:g.sol,given:g.puz.map(v=>v>0),vals:g.puz.slice(),notes:new Array(81).fill(0),hist:[],mistakes:0,time:0,done:false};
+  const all=getStats();
+  if(S&&!S.done&&S.counted&&all[S.level])all[S.level].streak=0;
+  putStats(all);
+  S={level,sol:g.sol,given:g.puz.map(v=>v>0),vals:g.puz.slice(),notes:new Array(81).fill(0),hist:[],mistakes:0,hints:0,time:0,done:false};
   sel=S.vals.findIndex(v=>!v);
   $('banner').hidden=true;$('autoNotes').checked=false;
   save();render();startTimer();
 }
 
-function getBests(){try{return JSON.parse(localStorage.getItem('sudoku-best'))||{};}catch(e){return {};}}
-function setBest(lv,t){const b=getBests();b[lv]=t;try{localStorage.setItem('sudoku-best',JSON.stringify(b));}catch(e){}}
+function blankStats(){return {played:0,solved:0,time:0,perfect:0,best:null,streak:0,bestStreak:0};}
+function getStats(){
+  let all={};try{all=JSON.parse(localStorage.getItem('sudoku-stats'))||{};}catch(e){}
+  if(!all._migrated){let old={};try{old=JSON.parse(localStorage.getItem('sudoku-best'))||{};}catch(e){}
+    for(const lv of ['easy','medium','hard']){all[lv]=Object.assign(blankStats(),all[lv]||{});if(old[lv]!=null&&all[lv].best==null)all[lv].best=old[lv];}
+    all._migrated=true;putStats(all);}
+  for(const lv of ['easy','medium','hard'])all[lv]=Object.assign(blankStats(),all[lv]||{});
+  return all;
+}
+function putStats(all){try{localStorage.setItem('sudoku-stats',JSON.stringify(all));}catch(e){}}
+function getBests(){const a=getStats(),b={};for(const lv in a)if(lv[0]!=='_')b[lv]=a[lv].best;return b;}
 function save(){try{localStorage.setItem('sudoku-ledger',JSON.stringify(S));}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem('sudoku-ledger'));if(s&&s.sol&&s.vals)return s;}catch(e){}return null;}
 
@@ -242,7 +276,7 @@ function place(d,asNote){
     snapshot();S.notes[sel]^=(1<<d);
   }else{
     if(S.vals[sel]===d)return;
-    snapshot();S.vals[sel]=d;S.notes[sel]=0;
+    markPlayed();snapshot();S.vals[sel]=d;S.notes[sel]=0;
     if(d!==S.sol[sel])S.mistakes++;
     else for(const p of PEERS[sel])S.notes[p]&=~(1<<d);
     checkWin();
@@ -255,6 +289,7 @@ function hint(){
   if(!S||S.done)return;
   let i=sel;
   if(i<0||S.given[i]||S.vals[i]===S.sol[i]){const empties=[];for(let k=0;k<81;k++)if(S.vals[k]!==S.sol[k])empties.push(k);if(!empties.length)return;i=empties[Math.floor(Math.random()*empties.length)];sel=i;}
+  S.hints=(S.hints||0)+1;markPlayed();
   snapshot();S.vals[i]=S.sol[i];S.notes[i]=0;for(const p of PEERS[i])S.notes[p]&=~(1<<S.sol[i]);
   checkWin();save();render();
 }
@@ -263,12 +298,31 @@ function fillNotes(){
   for(let i=0;i<81;i++){if(S.vals[i]){S.notes[i]=0;continue;}let m=0x3FE;for(const p of PEERS[i])if(S.vals[p])m&=~(1<<S.vals[p]);S.notes[i]=m;}
   save();render();
 }
+function markPlayed(){if(S.counted)return;S.counted=true;const all=getStats();all[S.level].played++;putStats(all);}
+function renderStats(){
+  const st=getStats()[S.level];
+  $('best').textContent=st.best==null?'–':fmt(st.best);
+  $('perfTitle').textContent=S.level[0].toUpperCase()+S.level.slice(1)+' stats';
+  $('stPlayed').textContent=st.played;
+  $('stSolved').textContent=st.solved;
+  $('stRate').textContent=st.played?Math.round(100*st.solved/st.played)+'% solved':'';
+  $('stBest').textContent=st.best==null?'–':fmt(st.best);
+  $('stAvg').textContent=st.solved?fmt(Math.round(st.time/st.solved)):'–';
+  $('stPerfect').textContent=st.perfect;
+  $('stStreak').textContent=st.streak;
+  $('stBestStreak').textContent='longest '+st.bestStreak;
+}
+let resetTimer=null;
 function checkWin(){
   for(let i=0;i<81;i++)if(S.vals[i]!==S.sol[i])return;
   S.done=true;
   const lv=S.level[0].toUpperCase()+S.level.slice(1);
-  const prev=getBests()[S.level];const isBest=prev==null||S.time<prev;
-  if(isBest)setBest(S.level,S.time);
+  const all=getStats(),st=all[S.level];
+  const prev=st.best;const isBest=prev==null||S.time<prev;
+  st.solved++;st.time+=S.time;if(isBest)st.best=S.time;
+  if(!S.mistakes&&!S.hints)st.perfect++;
+  st.streak++;if(st.streak>st.bestStreak)st.bestStreak=st.streak;
+  putStats(all);
   $('bannerText').innerHTML=lv+' in '+fmt(S.time)+' with '+S.mistakes+' mistake'+(S.mistakes===1?'':'s')+'. '+(isBest?'<span class="newbest">New best time!</span>':'Best: '+fmt(prev)+'.');
   $('banner').hidden=false;
 }
@@ -309,7 +363,7 @@ function render(){
   padEl.classList.toggle('notesmode',notesMode);
   $('notesBtn').setAttribute('aria-pressed',notesMode);$('notesTag').textContent=notesMode?'on':'off';
   document.querySelectorAll('.levels button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lv===S.level));
-  $('timer').textContent=fmt(S.time);$('mist').textContent=S.mistakes;{const bt=getBests()[S.level];$('best').textContent=bt==null?'–':fmt(bt);}
+  $('timer').textContent=fmt(S.time);$('mist').textContent=S.mistakes;renderStats();
 }
 
 // Controls
@@ -361,6 +415,12 @@ $('printBtn').addEventListener('click',()=>{
   if($('printAns').checked)h+=pageHTML('Answers · '+name,items,true,date);
   sheet.innerHTML=h;
   window.print();
+});
+$('resetStats').addEventListener('click',e=>{
+  const b=e.currentTarget;
+  if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Tap again to reset '+S.level+' stats';clearTimeout(resetTimer);resetTimer=setTimeout(()=>{b.classList.remove('armed');b.textContent='Reset';},3500);return;}
+  clearTimeout(resetTimer);const all=getStats();all[S.level]=blankStats();all[S.level].played=(S.counted&&!S.done)?1:0;putStats(all);
+  b.classList.remove('armed');b.textContent='Reset';render();
 });
 const _render=render;render=function(){_render();updatePrintLabel();};
 
