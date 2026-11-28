@@ -1,0 +1,11 @@
+// Cloudflare builds the family leaderboard Worker from this file on every push.
+// The Sudoku site itself is served by GitHub Pages, not by this Worker.
+{
+  "name": "sudoku-leaderboard",
+  "main": "worker/leaderboard.js",
+  "compatibility_date": "2025-09-01",
+  "kv_namespaces": [
+    { "binding": "SCORES", "id": "5e34d444fef647ea8cb1ea2689eecdef" }
+  ],
+  "observability": { "enabled": true }
+}
