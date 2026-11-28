@@ -789,10 +789,41 @@ document.querySelectorAll('.tabbar button').forEach(b=>b.addEventListener('click
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.scale!==undefined&&e.scale!==1)e.preventDefault();},{passive:false});
 
+// ---------- updates ----------
+// Home-screen copies can keep running an old page for days. When the app opens or comes back
+// to the front, compare the live files with the ones this copy was built from; if they changed,
+// refresh the cached files and reload. Games, stats and badges live in localStorage, which a
+// reload keeps.
+function textHash(t){let h=2166136261>>>0;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(36);}
+let updating=false,lastCheck=0;
+async function checkForUpdate(){
+  if(updating||Date.now()-lastCheck<15000)return;lastCheck=Date.now();
+  try{
+    const bust='check='+Date.now();
+    const [page,engine]=await Promise.all([
+      fetch('./?'+bust,{cache:'no-store'}).then(r=>r.ok?r.text():null),
+      fetch('engine.js?'+bust,{cache:'no-store'}).then(r=>r.ok?r.text():null)
+    ]);
+    if(!page||!engine)return;
+    const live=textHash(page+'\n'+engine),have=store.get('sudoku-build',null);
+    if(!have){store.set('sudoku-build',live);return;}
+    if(have===live)return;
+    updating=true;
+    await Promise.all(['./','index.html','engine.js'].map(u=>fetch(u,{cache:'reload'}).catch(()=>{})));
+    store.set('sudoku-build',live);
+    save();
+    location.reload();
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkForUpdate();});
+window.addEventListener('pageshow',e=>{if(e.persisted)checkForUpdate();});
+setInterval(()=>{if(!document.hidden&&(!S||S.done||!S.counted))checkForUpdate();},10*60*1000);
+
 // ---------- start ----------
 renderBadges();
 renderLbShell();
 openMode(store.get('sudoku-mode','easy'));
+setTimeout(checkForUpdate,1500);
 document.addEventListener('visibilitychange',()=>{
   // roll the daily over at midnight if the tab stays open
   if(!document.hidden&&S&&S.mode==='daily'&&S.daily!==today())openMode('daily');
