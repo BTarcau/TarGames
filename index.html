@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -37,11 +37,17 @@
   --gold:#f0b94a; --gold-soft:#3b301a; --on-accent:#0f1622;
   color-scheme:dark}
 [hidden]{display:none!important}
-html,body{background:var(--bg);color:var(--ink)}
-body{margin:0;font-family:var(--body);font-size:14px;padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+html,body{background:var(--bg);color:var(--ink);touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--body);font-size:14px;padding-block:8px calc(80px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-h1{font-family:var(--display);font-weight:700;font-size:1.7rem;margin:0;letter-spacing:-.01em}
+h1{font-family:var(--display);font-weight:700;font-size:1.55rem;margin:0;letter-spacing:-.01em;line-height:1.15}
+.titles{min-width:0}
+.playsub{font-size:.8rem;color:var(--muted);margin-top:1px}
+.playsub b{color:var(--ink);font-weight:600}
+.levels button{font-size:.85rem;display:flex;align-items:center;justify-content:center;gap:5px}
+.levels .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.levels button[aria-pressed="true"] .dot{background:var(--on-accent)}
 .stats{display:flex;gap:14px;font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums;flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
 .stats b{color:var(--ink);font-weight:600}
 .newbest{color:var(--good);font-weight:600}
@@ -49,15 +55,6 @@ h1{font-family:var(--display);font-weight:700;font-size:1.7rem;margin:0;letter-s
 .seg{display:grid;gap:6px;background:var(--paper);padding:4px;border-radius:10px;border:1px solid var(--line)}
 .seg button{font:500 .9rem var(--body);border:0;background:transparent;color:var(--muted);padding:8px 0;border-radius:7px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-.modes{grid-template-columns:repeat(3,1fr);background:transparent;border:0;padding:0;gap:8px}
-.modes button{border:1px solid var(--line);background:var(--paper);color:var(--ink);font-weight:600;padding:9px 0;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:6px}
-.modes button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
-.modes .dot{width:7px;height:7px;border-radius:50%;background:var(--gold)}
-.dailyline{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.85rem}
-.dailyline b{font-family:var(--display);font-size:1rem}
-.dailyline .lvl{color:var(--muted)}
-.dailyline .state{font-weight:600;color:var(--muted);white-space:nowrap}
-.dailyline .state.ok{color:var(--good)}
 
 .board{display:grid;width:100%;max-width:100%;box-sizing:border-box;background:var(--paper);border:2px solid var(--line-strong);border-radius:6px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .cell{position:relative;aspect-ratio:1/1;min-width:0;min-height:0;width:100%;box-sizing:border-box;margin:0;-webkit-appearance:none;appearance:none;border-radius:0;border-top:0;border-left:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--body);font-size:clamp(1.1rem,5.6vw,1.75rem);cursor:pointer;background:var(--paper);color:var(--entry);font-weight:400;padding:0;outline:none}
@@ -80,12 +77,12 @@ h1{font-family:var(--display);font-weight:700;font-size:1.7rem;margin:0;letter-s
 .notes span{display:flex;align-items:center;justify-content:center}
 .notes span.hl{color:var(--accent);font-weight:600}
 .tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.tool{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:8px 0;font:400 .78rem var(--body);cursor:pointer}
-.tool svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool{display:flex;flex-direction:row;justify-content:center;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:9px 0;font:400 .78rem var(--body);cursor:pointer;white-space:nowrap}
+.tool svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tool[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.tool .tag{font-size:.65rem;letter-spacing:.06em;text-transform:uppercase}
+.tool .tag{display:none;font-size:.65rem;letter-spacing:.06em;text-transform:uppercase}
 .pad{display:grid;gap:5px}
-.pad button{font:400 clamp(1.15rem,5vw,1.6rem) var(--body);border:1px solid var(--line);background:var(--paper);color:var(--accent);border-radius:9px;padding:8px 0 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pad button{font:400 clamp(1.15rem,5vw,1.6rem) var(--body);border:1px solid var(--line);background:var(--paper);color:var(--accent);border-radius:9px;padding:6px 0 3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .pad[data-n="6"] button{font-size:clamp(1.4rem,6.5vw,1.9rem)}
 .pad[data-n="4"] button{font-size:clamp(1.7rem,8vw,2.3rem)}
 .pad button small{font-size:.6rem;color:var(--muted)}
@@ -141,7 +138,7 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
 .lbrow.me .nm{color:var(--accent)}
 .lbempty{font-size:.85rem;color:var(--muted);padding:6px 0}
 .nameform{display:flex;gap:8px}
-.nameform input{flex:1;min-width:0;font:400 .95rem var(--body);padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg);color:var(--ink)}
+.nameform input{flex:1;min-width:0;font:400 16px var(--body);padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg);color:var(--ink)}
 .nameform button{font:500 .85rem var(--body);border:0;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 14px;cursor:pointer}
 .lbnote{font-size:.75rem;color:var(--muted)}
 
@@ -150,7 +147,7 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
 .printbtn{display:flex;align-items:center;gap:8px;font:500 .85rem var(--body);border:0;background:var(--ink);color:var(--paper);border-radius:8px;padding:8px 14px;cursor:pointer}
 .printbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-.toasts{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none;z-index:30}
+.toasts{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 max(16px,env(safe-area-inset-right,0px)) calc(72px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none;z-index:30}
 .toast{display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--paper);border-radius:12px;padding:10px 14px;box-shadow:0 8px 24px rgba(10,20,40,.25);max-width:360px;width:100%;box-sizing:border-box}
 .toast svg{flex:none;width:30px;height:30px}
 .toast .ring{fill:var(--gold)}.toast .star{fill:var(--ink)}
@@ -161,6 +158,53 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
 .busy{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 70%,transparent);z-index:40;font-weight:600}
 
+/* Views and bottom tab bar */
+.view{display:flex;flex-direction:column;gap:10px}
+.viewhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.viewhead p{margin:0;font-size:.85rem;color:var(--muted)}
+.statmodes{grid-template-columns:repeat(4,1fr)}
+.statmodes button{font-size:.8rem;padding:7px 0}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--line);display:flex;justify-content:center;padding:4px max(6px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+.tabbar .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:480px}
+.tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--muted);font:500 .66rem var(--body);padding:5px 0 3px;cursor:pointer;border-radius:10px}
+.tabbar button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbar button[aria-current="page"]{color:var(--accent)}
+.tabbar button[aria-current="page"] svg{stroke-width:2.2}
+.tabbar .tdot{position:absolute;top:5px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;background:var(--gold);border:2px solid var(--paper)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+
+/* Tablets (iPad): bigger board in portrait; board beside the controls in landscape */
+@media (min-width:700px){
+  .wrap{max-width:640px}
+  .cell{font-size:clamp(1.6rem,3.4vw,2.3rem)}
+  .board[data-n="6"] .cell{font-size:clamp(2rem,5vw,3rem)}
+  .board[data-n="4"] .cell{font-size:clamp(2.6rem,7vw,4.2rem)}
+  .notes{font-size:clamp(.7rem,1.4vw,.95rem)}
+  .pad button{padding:12px 0 6px}
+}
+@media (min-width:900px) and (orientation:landscape){
+  .wrap{max-width:1120px}
+  #view-play:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);grid-template-rows:repeat(8,auto) 1fr;column-gap:32px;row-gap:12px;align-items:start;
+    grid-template-areas:"board header" "board levels" "board banner" "board tools" "board pad" "board foot" "board print" "board keys" "board .";}
+  #view-play>header{grid-area:header;flex-direction:column;align-items:flex-start;gap:6px}
+  #view-play>.stats{justify-content:flex-start}
+  #levels{grid-area:levels}
+  #banner{grid-area:banner;flex-wrap:wrap}
+  #board{grid-area:board;width:min(100%,calc(100vh - 140px - env(safe-area-inset-bottom,0px)));justify-self:center}
+  #view-play>.tools{grid-area:tools}
+  #pad{grid-area:pad;grid-template-columns:repeat(3,1fr)!important;gap:8px}
+  #pad[data-n="4"]{grid-template-columns:repeat(2,1fr)!important}
+  #pad button{padding:14px 0 8px}
+  #view-play>.foot{grid-area:foot}
+  #printrow{grid-area:print}
+  #view-play>.keys{grid-area:keys}
+  .cell{font-size:clamp(1.4rem,3.2vh,2.4rem)}
+  .board[data-n="6"] .cell{font-size:clamp(2rem,5vh,3.2rem)}
+  .board[data-n="4"] .cell{font-size:clamp(2.6rem,8vh,4.6rem)}
+  .notes{font-size:clamp(.6rem,1.3vh,.95rem)}
+  .view:not(#view-play){max-width:720px;width:100%;margin:0 auto}
+}
+
 /* Print: US Letter, 0.5in margins -> 7.5in x 10in usable. 3 x 3 puzzles at 2.3in with 0.3in gutters = 7.5in wide. */
 #printSheet{display:none}
 @page{size:8.5in 11in;margin:0.5in}
@@ -168,7 +212,7 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
   :root{padding:0!important;color-scheme:light}
   html,body{background:#fff!important;color:#000!important}
   body{padding:0!important}
-  .wrap,.toasts,#confetti{display:none!important}
+  .wrap,.toasts,#confetti,.tabbar{display:none!important}
   #printSheet{display:block}
   .ppage{width:7.5in;height:9.9in;box-sizing:border-box;display:flex;flex-direction:column;break-after:page;page-break-after:always;font-family:var(--body);color:#000}
   .ppage:last-child{break-after:auto;page-break-after:auto}
@@ -194,22 +238,13 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
 <body>
 
 <div class="wrap">
+ <main class="view" id="view-play">
   <header>
-    <h1>Sudoku</h1>
+    <div class="titles"><h1 id="playTitle">Sudoku</h1><div class="playsub" id="playSub" hidden></div></div>
     <div class="stats"><span>Time <b id="timer">0:00</b></span><span>Mistakes <b id="mist">0</b></span><span>Best <b id="best">–</b></span></div>
   </header>
 
-  <div class="seg modes" role="group" aria-label="Game type">
-    <button id="m-daily" data-group="daily" aria-pressed="false">Daily <span class="dot" id="dailyDot" hidden></span></button>
-    <button id="m-classic" data-group="classic" aria-pressed="false">Classic</button>
-    <button id="m-kids" data-group="kids" aria-pressed="false">Kids</button>
-  </div>
-
   <div class="seg levels" id="levels" role="group" aria-label="Difficulty"></div>
-  <div class="dailyline" id="dailyline" hidden>
-    <div><b id="dailyDate"></b> <span class="lvl" id="dailyLvl"></span></div>
-    <span class="state" id="dailyState"></span>
-  </div>
 
   <div id="banner" class="banner" hidden>
     <div><strong id="bannerTitle">Solved</strong><div class="sub" id="bannerText"></div></div>
@@ -221,7 +256,7 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
   <div class="tools">
     <button class="tool" id="undoBtn" title="Undo (Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>Undo</button>
     <button class="tool" id="eraseBtn" title="Erase (Backspace)"><svg viewBox="0 0 24 24"><path d="M20 20H8l-5-5 10-10 8 8-7 7"/><path d="m6 12 6 6"/></svg>Erase</button>
-    <button class="tool" id="notesBtn" aria-pressed="false" title="Write-in notes (N)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg><span>Notes <span class="tag" id="notesTag">off</span></span></button>
+    <button class="tool" id="notesBtn" aria-pressed="false" title="Write-in notes (N)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg><span>Notes</span><span class="tag" id="notesTag">off</span></button>
     <button class="tool" id="hintBtn" title="Reveal selected cell"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Hint</button>
   </div>
 
@@ -241,8 +276,11 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
   </div>
   <div class="keys">Keyboard: <kbd>1</kbd>–<kbd>9</kbd> enter · <kbd>N</kbd> toggles write-in notes · <kbd>Shift</kbd>+number writes a note · arrows move · <kbd>⌫</kbd> erase · <kbd>Z</kbd> undo</div>
 
-  <section class="panel" id="lbPanel" aria-labelledby="lbTitle" hidden>
-    <div class="panelhead"><h2 id="lbTitle">Family leaderboard</h2><button type="button" class="linkbtn" id="lbRename"></button></div>
+ </main>
+
+ <section class="view" id="view-lb" aria-labelledby="lbTitle" hidden>
+  <div class="viewhead"><h1 id="lbTitle">Leaderboard</h1><button type="button" class="linkbtn" id="lbRename"></button></div>
+  <div class="panel" id="lbPanel">
     <form class="nameform" id="nameForm" hidden>
       <input id="nameInput" maxlength="20" placeholder="Your name, like Dad or Corrie" autocomplete="nickname">
       <button type="submit">Join</button>
@@ -253,15 +291,18 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
     </div>
     <div class="board-lb" id="lbList"></div>
     <div class="lbnote" id="lbNote"></div>
-  </section>
+  </div>
+ </section>
 
-  <section class="panel" aria-labelledby="achTitle">
-    <div class="panelhead"><h2 id="achTitle">Achievements</h2><span class="meta" id="achCount"></span></div>
-    <div class="badges" id="badges"></div>
-    <button type="button" class="linkbtn" id="achAll" aria-expanded="false">Show all</button>
-  </section>
+ <section class="view" id="view-ach" aria-labelledby="achTitle" hidden>
+  <div class="viewhead"><h1 id="achTitle">Awards</h1><p id="achCount"></p></div>
+  <div class="badges" id="badges"></div>
+ </section>
 
-  <section class="panel" aria-labelledby="perfTitle">
+ <section class="view" id="view-stats" aria-labelledby="statsTitle" hidden>
+  <div class="viewhead"><h1 id="statsTitle">Stats</h1></div>
+  <div class="seg statmodes" id="statModes" role="group" aria-label="Which stats"></div>
+  <div class="panel">
     <div class="panelhead"><h2 id="perfTitle">Easy stats</h2><button type="button" class="linkbtn" id="resetStats">Reset</button></div>
     <div class="perfgrid">
       <div><span>Played</span><b id="stPlayed">0</b></div>
@@ -271,8 +312,19 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
       <div><span>Perfect</span><b id="stPerfect">0</b><em>no mistakes/hints</em></div>
       <div><span id="stStreakLbl">Win streak</span><b id="stStreak">0</b><em id="stBestStreak"></em></div>
     </div>
-  </section>
+  </div>
+ </section>
 </div>
+
+<nav class="tabbar" aria-label="Sections">
+  <div class="tabs">
+    <button type="button" id="tab-play" data-view="play"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg>Play</button>
+    <button type="button" id="tab-kids" data-view="kids"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 3.5v17M3.5 12h17"/><path d="M7.7 7.2v1.6M16.3 15.2v1.6"/></svg>Kids</button>
+    <button type="button" id="tab-lb" data-view="lb" hidden><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>Leaders</button>
+    <button type="button" id="tab-ach" data-view="ach"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M9 8.6 6.5 3h4l1.5 3.2L13.5 3h4L15 8.6"/><path d="m12 11.3.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z"/></svg>Awards<span class="tdot" id="achDot" hidden></span></button>
+    <button type="button" id="tab-stats" data-view="stats"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>Stats</button>
+  </div>
+</nav>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <canvas id="confetti" hidden></canvas>
@@ -293,7 +345,7 @@ const MODES={
   easy:{name:'Easy',group:'classic',N:9},medium:{name:'Medium',group:'classic',N:9},hard:{name:'Hard',group:'classic',N:9},expert:{name:'Expert',group:'classic',N:9},
   k4:{name:'4×4',group:'kids',N:4},k6:{name:'6×6',group:'kids',N:6}
 };
-const GROUPS={classic:['easy','medium','hard','expert'],kids:['k4','k6']};
+const GROUPS={classic:['easy','medium','hard','expert'],kids:['k4','k6'],play:['daily','easy','medium','hard','expert']};
 const LVNAME={easy:'Easy',medium:'Medium',hard:'Hard',expert:'Expert',k4:'4×4',k6:'6×6'};
 
 // ---------- storage ----------
@@ -345,6 +397,8 @@ function activate(game){
   if(sel<0||sel>=G.C||S.given[sel])sel=S.vals.findIndex(v=>!v);
   store.set('sudoku-mode',S.mode);
   if(MODES[S.mode].group!=='daily')store.set('sudoku-last-'+MODES[S.mode].group,S.mode);
+  if(MODES[S.mode].group!=='kids')store.set('sudoku-last-play',S.mode);
+  showView(MODES[S.mode].group==='kids'?'kids':'play');
   $('autoNotes').checked=false;
   save();buildBoard();showBanner();render();startTimer();
 }
@@ -363,7 +417,7 @@ function newGame(){
   const mode=S.mode;withBusy(()=>activate(makeGame(mode)));
 }
 
-function startTimer(){clearInterval(tick);tick=setInterval(()=>{if(S&&!S.done&&!document.hidden){S.time++;$('timer').textContent=fmt(S.time);if(S.time%5===0)save();}},1000);}
+function startTimer(){clearInterval(tick);tick=setInterval(()=>{if(S&&!S.done&&!document.hidden&&(view==='play'||view==='kids')){S.time++;$('timer').textContent=fmt(S.time);if(S.time%5===0)save();}},1000);}
 function snapshot(){S.hist.push({v:S.vals.slice(),n:S.notes.slice()});if(S.hist.length>200)S.hist.shift();}
 function markPlayed(){if(S.counted)return;S.counted=true;const all=getStats();all[S.mode].played++;putStats(all);}
 function isComplete(d){let n=0;for(let i=0;i<G.C;i++)if(S.vals[i]===d&&S.sol[i]===d)n++;return n>=S.N;}
@@ -517,15 +571,12 @@ function toast(a){
 }
 function renderBadges(){
   const got=store.get('sudoku-ach',{})||{};
-  const all=$('achAll').getAttribute('aria-expanded')==='true';
-  let n=0,h='';
-  for(const a of ACH){const on=!!got[a.id];if(on)n++;if(!on&&!all)continue;h+='<div class="badge'+(on?' on':'')+'">'+MEDAL+'<div><b>'+a.name+'</b><small>'+a.desc+'</small></div></div>';}
-  if(!n&&!all)h='<div class="lbempty" style="grid-column:1/-1">Solve a puzzle to earn your first badge.</div>';
-  $('badges').innerHTML=h;$('achCount').textContent=n+' / '+ACH.length+' unlocked';
-  $('achAll').textContent=all?'Show earned only':'Show all '+ACH.length;
+  let n=0,on='',off='';
+  for(const a of ACH){const g=!!got[a.id];if(g)n++;const h='<div class="badge'+(g?' on':'')+'">'+MEDAL+'<div><b>'+a.name+'</b><small>'+a.desc+'</small></div></div>';if(g)on+=h;else off+=h;}
+  $('badges').innerHTML=on+off;$('achCount').textContent=n+' of '+ACH.length+' earned';
+  $('achDot').hidden=n<=store.get('sudoku-ach-seen',0);
 }
 
-$('achAll').addEventListener('click',e=>{const b=e.currentTarget;b.setAttribute('aria-expanded',b.getAttribute('aria-expanded')!=='true');renderBadges();});
 
 // ---------- board ----------
 let cells=[],padBtns=[],builtN=0;
@@ -578,31 +629,33 @@ function render(){
 }
 function renderModeBar(){
   const group=MODES[S.mode].group;
-  for(const g of ['daily','classic','kids'])$('m-'+g).setAttribute('aria-pressed',g===group);
-  const dailySaved=store.get(gameKey('daily'),null);
-  $('dailyDot').hidden=!!(dailySaved&&dailySaved.daily===today()&&dailySaved.done);
-  const lv=$('levels');
-  if(group==='daily'){
-    lv.hidden=true;$('dailyline').hidden=false;
-    const [y,m,d]=S.daily.split('-').map(Number);
-    $('dailyDate').textContent=new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
-    $('dailyLvl').textContent='· '+LVNAME[S.level];
-    const st=$('dailyState');st.textContent=S.done?'Solved ✓ '+fmt(S.time):'Not solved yet';st.classList.toggle('ok',S.done);
-    $('newBtn').hidden=true;$('printrow').hidden=true;
-  }else{
-    lv.hidden=false;$('dailyline').hidden=true;$('newBtn').hidden=false;$('printrow').hidden=false;
-    const list=GROUPS[group];
-    if(lv.dataset.group!==group){
-      lv.dataset.group=group;lv.style.gridTemplateColumns='repeat('+list.length+',1fr)';
-      lv.innerHTML=list.map(m=>'<button data-mode="'+m+'">'+LVNAME[m]+'</button>').join('');
-    }
-    lv.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
+  $('playTitle').textContent=group==='kids'?'Kids':'Sudoku';
+  if(view==='play'||view==='kids')setTabs(group==='kids'?'kids':'play');
+  const lv=$('levels'),lg=group==='kids'?'kids':'play',list=GROUPS[lg];
+  if(lv.dataset.group!==lg){
+    lv.dataset.group=lg;lv.style.gridTemplateColumns='repeat('+list.length+',minmax(0,1fr))';
+    lv.innerHTML=list.map(m=>'<button data-mode="'+m+'">'+(m==='daily'?'Daily<span class="dot" id="dailyDot" hidden></span>':LVNAME[m])+'</button>').join('');
   }
+  lv.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
+  const dailySaved=store.get(gameKey('daily'),null);
+  if($('dailyDot'))$('dailyDot').hidden=!!(dailySaved&&dailySaved.daily===today()&&dailySaved.done);
+  const isDaily=group==='daily',sub=$('playSub');
+  sub.hidden=!isDaily;
+  if(isDaily){const [y,m,d]=S.daily.split('-').map(Number);
+    sub.innerHTML='<b></b> · '+LVNAME[S.level]+(S.done?' · <span class="newbest">Solved</span>':'');
+    sub.querySelector('b').textContent=new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}
+  $('newBtn').hidden=isDaily;$('printrow').hidden=isDaily;
 }
+let statMode=null;
+const STATORDER=['daily','easy','medium','hard','expert','k4','k6'];
+$('statModes').innerHTML=STATORDER.map(m=>'<button data-mode="'+m+'">'+MODES[m].name+'</button>').join('');
+$('statModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b){statMode=b.dataset.mode;renderStats();}});
 function renderStats(){
-  const all=getStats(),st=all[S.mode],isDaily=S.mode==='daily';
-  $('best').textContent=st.best==null?'–':fmt(st.best);
-  $('perfTitle').textContent=MODES[S.mode].name+' stats';
+  const all=getStats();
+  const cur=all[S.mode];$('best').textContent=cur.best==null?'–':fmt(cur.best);
+  const m=statMode||S.mode,st=all[m],isDaily=m==='daily';
+  $('statModes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+  $('perfTitle').textContent=MODES[m].name+' stats';
   $('stPlayed').textContent=st.played;
   $('stSolved').textContent=st.solved;
   $('stRate').textContent=st.played?Math.round(100*st.solved/st.played)+'% solved':'';
@@ -616,10 +669,6 @@ function renderStats(){
 
 // ---------- controls ----------
 $('levels').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b&&b.dataset.mode!==S.mode)openMode(b.dataset.mode);});
-document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{
-  const g=b.dataset.group;if(MODES[S.mode].group===g)return;
-  openMode(g==='daily'?'daily':(store.get('sudoku-last-'+g,null)||GROUPS[g][0]));
-}));
 $('newBtn').addEventListener('click',newGame);
 $('againBtn').addEventListener('click',()=>{if(S.mode==='daily')openMode(store.get('sudoku-last-classic',null)||'easy');else newGame();});
 $('undoBtn').addEventListener('click',undo);
@@ -644,8 +693,9 @@ document.addEventListener('keydown',e=>{
 let resetTimer=null;
 $('resetStats').addEventListener('click',e=>{
   const b=e.currentTarget;
-  if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Tap again to reset '+MODES[S.mode].name+' stats';clearTimeout(resetTimer);resetTimer=setTimeout(()=>{b.classList.remove('armed');b.textContent='Reset';},3500);return;}
-  clearTimeout(resetTimer);const all=getStats();all[S.mode]=blankStats();all[S.mode].played=(S.counted&&!S.done)?1:0;putStats(all);
+  const m=statMode||S.mode;
+  if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Tap again to reset '+MODES[m].name+' stats';clearTimeout(resetTimer);resetTimer=setTimeout(()=>{b.classList.remove('armed');b.textContent='Reset';},3500);return;}
+  clearTimeout(resetTimer);const all=getStats();all[m]=blankStats();all[m].played=(m===S.mode&&S.counted&&!S.done)?1:0;putStats(all);
   b.classList.remove('armed');b.textContent='Reset';render();
 });
 
@@ -685,8 +735,8 @@ function reportScore(){
   fetch(LB_API+'/score',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(()=>loadBoard()).catch(()=>{});
 }
 function renderLbShell(){
-  if(!LB_API){$('lbPanel').hidden=true;return;}
-  $('lbPanel').hidden=false;
+  $('tab-lb').hidden=!LB_API;
+  if(!LB_API)return;
   const p=player();
   $('nameForm').hidden=!!p;
   $('lbRename').textContent=p?'Playing as '+p.name+' · change':'';
@@ -716,9 +766,32 @@ $('lbRename').addEventListener('click',()=>{const p=player();$('nameForm').hidde
 $('lb-daily').addEventListener('click',()=>{lbTab='daily';loadBoard();});
 $('lb-best').addEventListener('click',()=>{lbTab='best';loadBoard();});
 
+// ---------- views and tab bar ----------
+let view='play';
+function setTabs(v){document.querySelectorAll('.tabbar button').forEach(b=>{if(b.dataset.view===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});}
+function showView(v){
+  view=v;
+  $('view-play').hidden=!(v==='play'||v==='kids');
+  $('view-lb').hidden=v!=='lb';$('view-ach').hidden=v!=='ach';$('view-stats').hidden=v!=='stats';
+  setTabs(v);
+  if(v==='lb')loadBoard();
+  if(v==='ach'){const got=store.get('sudoku-ach',{})||{};store.set('sudoku-ach-seen',Object.keys(got).length);renderBadges();}
+  if(v==='stats'){statMode=S?S.mode:null;renderStats();}
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.tabbar button').forEach(b=>b.addEventListener('click',()=>{
+  const v=b.dataset.view;
+  if(v==='kids'){showView('kids');if(MODES[S.mode].group!=='kids')openMode(store.get('sudoku-last-kids',null)||'k4');}
+  else if(v==='play'){showView('play');if(MODES[S.mode].group==='kids')openMode(store.get('sudoku-last-play',null)||'easy');}
+  else showView(v);
+}));
+// block pinch and double-tap zoom on iPhone
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.scale!==undefined&&e.scale!==1)e.preventDefault();},{passive:false});
+
 // ---------- start ----------
 renderBadges();
-renderLbShell();loadBoard();
+renderLbShell();
 openMode(store.get('sudoku-mode','easy'));
 document.addEventListener('visibilitychange',()=>{
   // roll the daily over at midnight if the tab stays open
