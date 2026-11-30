@@ -17,7 +17,7 @@
   --line:#c9d1da; --line-strong:#2a3644;
   --accent:#2f5bd3; --accent-soft:#dbe4fb; --peer:#eef2f8; --same:#c6d4f6;
   --given:#1d2733; --entry:#2f5bd3; --note:#55616e; --bad:#c8333a; --bad-soft:#fbe1e2; --good:#1f8a5b; --good-soft:#d5f0e2;
-  --gold:#c98a12; --gold-soft:#fbefd2; --on-accent:#ffffff;
+  --gold:#c98a12; --gold-soft:#fbefd2; --on-accent:#ffffff; --helped:#e0701b; --on-badge:#ffffff;
   --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --body:"Lexend", "Segoe UI", system-ui, sans-serif;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -27,14 +27,14 @@
   --line:#2f3a48; --line-strong:#8a99ab;
   --accent:#7ea0ff; --accent-soft:#25355c; --peer:#1f2937; --same:#2f4270;
   --given:#e3e8ee; --entry:#8fb0ff; --note:#a3afbc; --bad:#ff7a80; --bad-soft:#3d2026; --good:#4fc690; --good-soft:#1c3a2d;
-  --gold:#f0b94a; --gold-soft:#3b301a; --on-accent:#0f1622;
+  --gold:#f0b94a; --gold-soft:#3b301a; --on-accent:#0f1622; --helped:#f59a4a; --on-badge:#1a1208;
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#121821; --paper:#1a222d; --ink:#e3e8ee; --muted:#93a0ae;
   --line:#2f3a48; --line-strong:#8a99ab;
   --accent:#7ea0ff; --accent-soft:#25355c; --peer:#1f2937; --same:#2f4270;
   --given:#e3e8ee; --entry:#8fb0ff; --note:#a3afbc; --bad:#ff7a80; --bad-soft:#3d2026; --good:#4fc690; --good-soft:#1c3a2d;
-  --gold:#f0b94a; --gold-soft:#3b301a; --on-accent:#0f1622;
+  --gold:#f0b94a; --gold-soft:#3b301a; --on-accent:#0f1622; --helped:#f59a4a; --on-badge:#1a1208;
   color-scheme:dark}
 [hidden]{display:none!important}
 html,body{background:var(--bg);color:var(--ink);touch-action:manipulation;-webkit-text-size-adjust:100%}
@@ -146,6 +146,9 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
 .lbrow .rk{color:var(--muted);font-size:.8rem}
 .lbrow .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbrow .nm small{font-weight:400;color:var(--muted);margin-left:6px}
+.lbbadge{display:inline-flex;align-items:center;justify-content:center;min-width:1.3rem;height:1.3rem;box-sizing:border-box;padding:0 5px;margin-left:6px;border-radius:999px;font:700 .72rem var(--body);color:var(--on-badge);vertical-align:2px;font-variant-numeric:tabular-nums}
+.lbbadge.m{background:var(--bad)}
+.lbbadge.h{background:var(--helped)}
 .lbrow .tm{font-family:var(--display);font-weight:700}
 .lbrow.me .nm{color:var(--accent)}
 .lbempty{font-size:.85rem;color:var(--muted);padding:6px 0}
@@ -900,7 +903,9 @@ function loadBoard(){
     if(!rows.length)h='<div class="lbempty">'+(lbTab==='daily'?'No one has solved today\'s daily yet. Be the first.':'No times yet.')+'</div>';
     rows.forEach((r,k)=>{h+='<div class="lbrow'+(p&&r.id===p.id?' me':'')+'"><span class="rk">'+(lbTab==='best'?(LVNAME[r.level]||''):(k+1))+'</span><span class="nm"></span><span class="tm">'+fmt(r.time)+'</span></div>';});
     $('lbList').innerHTML=h;$('lbList').dataset.tab=lbTab;
-    $('lbList').querySelectorAll('.nm').forEach((el,k)=>{const r=rows[k];el.textContent=r.name;if(lbTab==='daily'&&(r.mistakes||r.hints)){const s=document.createElement('small');s.textContent=(r.mistakes?r.mistakes+' mistake'+(r.mistakes>1?'s':''):'')+(r.mistakes&&r.hints?', ':'')+(r.hints?'used help':'');el.appendChild(s);}});
+    $('lbList').querySelectorAll('.nm').forEach((el,k)=>{const r=rows[k];el.textContent=r.name;if(lbTab==='daily'){const badge=(cls,txt,label)=>{const b=document.createElement('span');b.className='lbbadge '+cls;b.textContent=txt;b.title=label;b.setAttribute('aria-label',label);el.appendChild(b);};
+      if(r.mistakes)badge('m',r.mistakes,r.mistakes+' mistake'+(r.mistakes>1?'s':''));
+      if(r.hints)badge('h','H','Used help');}});
     $('lbNote').textContent=lbTab==='daily'?'Everyone gets the same puzzle today.':'Fastest solve on each level.';
   }).catch(()=>{$('lbNote').textContent='Couldn\'t reach the leaderboard. Check your connection.';});
 }
