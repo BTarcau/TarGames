@@ -76,7 +76,19 @@ h1{font-family:var(--display);font-weight:700;font-size:1.55rem;margin:0;letter-
 .notes.n4{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);font-size:clamp(.8rem,4.2vw,1.15rem)}
 .notes span{display:flex;align-items:center;justify-content:center}
 .notes span.hl{color:var(--accent);font-weight:600}
-.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.helpbar{display:flex;align-items:flex-start;gap:10px;background:var(--gold-soft);border:1px solid var(--gold);border-radius:10px;padding:9px 10px 9px 12px;font-size:.85rem;line-height:1.35;color:var(--ink)}
+.helpbar p{margin:0;flex:1;min-width:0}
+.helpbar b{font-weight:600}
+.helpbar button{flex:none;border:0;background:none;color:var(--muted);font:500 .8rem var(--body);padding:2px 4px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.cell.helpUnit{background:var(--accent-soft)}
+.cell.helpX{background-image:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--muted) 28%,transparent) 5px 6px)}
+.cell.helpLock{background:var(--good-soft);box-shadow:inset 0 0 0 2px var(--good)}
+.cell.helpWhy{background:var(--gold-soft);box-shadow:inset 0 0 0 2px var(--gold);color:var(--ink);font-weight:700}
+.cell.helpTarget{background:var(--paper);box-shadow:inset 0 0 0 3px var(--accent)}
+.cell.helpBad{background:var(--bad-soft);box-shadow:inset 0 0 0 3px var(--bad)}
+@media (prefers-reduced-motion: no-preference){.cell.helpTarget{animation:helpPulse 1.4s ease-in-out 2}}
+@keyframes helpPulse{50%{box-shadow:inset 0 0 0 5px var(--accent)}}
 .tool{display:flex;flex-direction:row;justify-content:center;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:9px 0;font:400 .78rem var(--body);cursor:pointer;white-space:nowrap}
 .tool svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tool[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -173,6 +185,9 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
 .tabbar .tdot{position:absolute;top:5px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;background:var(--gold);border:2px solid var(--paper)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
 
+/* Phones and tablets without a mouse or trackpad don't need keyboard tips */
+@media (hover:none){.keys{display:none}}
+
 /* Tablets (iPad): bigger board in portrait; board beside the controls in landscape */
 @media (min-width:700px){
   .wrap{max-width:640px}
@@ -188,7 +203,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
     grid-template-areas:"board header" "board levels" "board banner" "board tools" "board pad" "board foot" "board print" "board keys" "board .";}
   #view-play>header{grid-area:header;flex-direction:column;align-items:flex-start;gap:6px}
   #view-play>.stats{justify-content:flex-start}
-  #levels{grid-area:levels}
+  #levels,#helpbar{grid-area:levels}
   #banner{grid-area:banner;flex-wrap:wrap}
   #board{grid-area:board;width:min(100%,calc(100vh - 140px - env(safe-area-inset-bottom,0px)));justify-self:center}
   #view-play>.tools{grid-area:tools}
@@ -245,6 +260,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   </header>
 
   <div class="seg levels" id="levels" role="group" aria-label="Difficulty"></div>
+  <div class="helpbar" id="helpbar" role="status" hidden><p id="helpText"></p><button type="button" id="helpClose">Got it</button></div>
 
   <div id="banner" class="banner" hidden>
     <div><strong id="bannerTitle">Solved</strong><div class="sub" id="bannerText"></div></div>
@@ -257,7 +273,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
     <button class="tool" id="undoBtn" title="Undo (Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>Undo</button>
     <button class="tool" id="eraseBtn" title="Erase (Backspace)"><svg viewBox="0 0 24 24"><path d="M20 20H8l-5-5 10-10 8 8-7 7"/><path d="m6 12 6 6"/></svg>Erase</button>
     <button class="tool" id="notesBtn" aria-pressed="false" title="Write-in notes (N)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg><span>Notes</span><span class="tag" id="notesTag">off</span></button>
-    <button class="tool" id="hintBtn" title="Reveal selected cell"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Hint</button>
+    <button class="tool" id="helpBtn" title="Show why a square must be a number (H)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.8"/><path d="M12 17.2h.01"/></svg>Help</button>
+    <button class="tool" id="hintBtn" title="Reveal the selected square"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>Reveal</button>
   </div>
 
   <div class="pad" id="pad"></div>
@@ -274,7 +291,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
     <label><input type="checkbox" id="printAns" checked> Include answer page</label>
     <button class="printbtn" id="printBtn"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span id="printLabel">Print 9 Easy puzzles</span></button>
   </div>
-  <div class="keys">Keyboard: <kbd>1</kbd>–<kbd>9</kbd> enter · <kbd>N</kbd> toggles write-in notes · <kbd>Shift</kbd>+number writes a note · arrows move · <kbd>⌫</kbd> erase · <kbd>Z</kbd> undo</div>
+  <div class="keys">Keyboard: <kbd>1</kbd>–<kbd>9</kbd> enter · <kbd>N</kbd> toggles write-in notes · <kbd>Shift</kbd>+number writes a note · arrows move · <kbd>⌫</kbd> erase · <kbd>Z</kbd> undo · <kbd>H</kbd> help</div>
 
  </main>
 
@@ -393,7 +410,7 @@ function withBusy(fn){
   requestAnimationFrame(()=>setTimeout(()=>{try{fn();}finally{b.remove();}},20));
 }
 function activate(game){
-  S=game;G=E.geom(S.N);
+  S=game;G=E.geom(S.N);HELP=null;
   if(sel<0||sel>=G.C||S.given[sel])sel=S.vals.findIndex(v=>!v);
   store.set('sudoku-mode',S.mode);
   if(MODES[S.mode].group!=='daily')store.set('sudoku-last-'+MODES[S.mode].group,S.mode);
@@ -430,22 +447,137 @@ function place(d,asNote){
     snapshot();S.notes[sel]^=(1<<d);S.usedNotes=true;
   }else{
     if(S.vals[sel]===d)return;
-    markPlayed();snapshot();S.vals[sel]=d;S.notes[sel]=0;
+    clearHelp();markPlayed();snapshot();S.vals[sel]=d;S.notes[sel]=0;
     if(d!==S.sol[sel]){S.mistakes++;sound('bad');}
     else{for(const p of G.PEERS[sel])S.notes[p]&=~(1<<d);afterCorrect(sel);}
   }
   save();render();
 }
-function erase(){if(!S||S.done||sel<0||S.given[sel]||S.vals[sel]===S.sol[sel])return;if(!S.vals[sel]&&!S.notes[sel])return;snapshot();S.vals[sel]=0;S.notes[sel]=0;save();render();}
-function undo(){if(!S||S.done||!S.hist.length)return;const h=S.hist.pop();S.vals=h.v;S.notes=h.n;save();render();}
+function erase(){if(!S||S.done||sel<0||S.given[sel]||S.vals[sel]===S.sol[sel])return;if(!S.vals[sel]&&!S.notes[sel])return;clearHelp();snapshot();S.vals[sel]=0;S.notes[sel]=0;save();render();}
+function undo(){if(!S||S.done||!S.hist.length)return;clearHelp();const h=S.hist.pop();S.vals=h.v;S.notes=h.n;save();render();}
 function hint(){
   if(!S||S.done)return;
   let i=sel;
   if(i<0||S.given[i]||S.vals[i]===S.sol[i]){const e=[];for(let k=0;k<G.C;k++)if(S.vals[k]!==S.sol[k])e.push(k);if(!e.length)return;i=e[Math.floor(Math.random()*e.length)];sel=i;}
-  S.hints++;markPlayed();
+  clearHelp();S.hints++;markPlayed();
   snapshot();S.vals[i]=S.sol[i];S.notes[i]=0;for(const p of G.PEERS[i])S.notes[p]&=~(1<<S.sol[i]);
   afterCorrect(i);save();render();
 }
+// ---------- Help: explain the easiest next move ----------
+let HELP=null;
+function clearHelp(){if(HELP){HELP=null;}}
+function findHelp(){
+  const N=S.N,C=G.C;
+  const known=i=>(S.vals[i]&&S.vals[i]===S.sol[i])?S.vals[i]:0;
+  for(let i=0;i<C;i++)if(S.vals[i]&&!S.given[i]&&S.vals[i]!==S.sol[i])
+    return {kind:'wrong',target:i,text:'This <b>'+S.vals[i]+'</b> isn\'t right. Erase it, then tap Help again.'};
+  const can=(i,d)=>!known(i)&&!G.PEERS[i].some(p=>known(p)===d);
+  const seesD=(o,d,skip)=>{ // a placed d that rules out square o, outside the unit being explained
+    const opts=G.PEERS[o].filter(p=>known(p)===d&&!skip.includes(p));
+    return opts.length?opts[0]:G.PEERS[o].find(p=>known(p)===d);
+  };
+  const near=i=>sel<0?0:Math.abs(G.ROW[i]-G.ROW[sel])+Math.abs(G.COL[i]-G.COL[sel]);
+  let best=null;
+  const kinds=[['box',G.boxes,0],['row',G.rows,.5],['column',G.cols,.5]];
+  for(const [name,units,pen] of kinds)for(const u of units){
+    const open=u.filter(i=>!known(i));if(!open.length)continue;
+    for(let d=1;d<=N;d++){
+      if(u.some(i=>known(i)===d))continue;
+      const spots=open.filter(i=>can(i,d));
+      if(spots.length!==1)continue;
+      const score=open.length+pen+near(spots[0])*.01;
+      if(best&&best.score<=score)continue;
+      const why=[],x=[];
+      for(const o of open){if(o===spots[0])continue;x.push(o);
+        if(why.some(w=>G.PEERS[o].includes(w)))continue;
+        const b=seesD(o,d,u);if(b!=null)why.push(b);}
+      best={kind:'hidden',score,target:spots[0],digit:d,unit:u,why,x,
+        text:x.length?'Only one open square in this '+name+' can hold a <b>'+d+'</b>. The gold '+d+'s block all the others, so '+d+' goes in the outlined square.'
+          :'The outlined square is the last open one in this '+name+', and <b>'+d+'</b> is the only number the '+name+' is missing.'};
+    }
+  }
+  if(best)return best;
+  for(let i=0;i<C;i++){
+    if(known(i))continue;
+    const c=[];for(let d=1;d<=N;d++)if(can(i,d))c.push(d);
+    if(c.length!==1)continue;
+    const why=[];
+    for(let e=1;e<=N;e++){if(e===c[0])continue;const p=G.PEERS[i].find(q=>known(q)===e);if(p!=null)why.push(p);}
+    const score=near(i);
+    if(best&&best.score<=score)continue;
+    best={kind:'naked',score,target:i,digit:c[0],unit:[],why,x:[],
+      text:'The gold numbers in this square\'s row, column and box use up every number except <b>'+c[0]+'</b>, so '+c[0]+' is the only one that fits.'};
+  }
+  if(best)return best;
+  // Two-step move: a number's spots in a box sit in one line (or a line's spots sit in one box),
+  // which crosses it off the rest of that line (or box) and leaves a single spot somewhere.
+  const cand=new Array(C).fill(0);
+  for(let i=0;i<C;i++)if(!known(i))for(let d=1;d<=N;d++)if(can(i,d))cand[i]|=1<<d;
+  // After crossing numbers off some squares (elim: square -> numbers removed), find a square
+  // that is now forced, and explain it in two steps.
+  const pc=m=>{let c=0;while(m){m&=m-1;c++;}return c;};
+  const lowD=m=>{let d=0;while(!(m&(1<<d)))d++;return d;};
+  const afterElim=(elim,P,step1)=>{
+    const E=[...elim.keys()];
+    for(let d=1;d<=N;d++){const bit=1<<d;
+      for(const [name,units] of [['box',G.boxes],['row',G.rows],['column',G.cols]])for(const u of units){
+        if(!u.some(i=>(elim.get(i)||0)&bit))continue;
+        if(u.some(i=>known(i)===d))continue;
+        const open=u.filter(i=>!known(i));
+        const spots=open.filter(i=>(cand[i]&bit)&&!((elim.get(i)||0)&bit));
+        if(spots.length!==1)continue;
+        const t=spots[0],x=open.filter(i=>i!==t),why=[];
+        for(const o of x){if((elim.get(o)||0)&bit||P.includes(o))continue;if(why.some(w=>G.PEERS[o].includes(w)))continue;const b=seesD(o,d,u);if(b!=null)why.push(b);}
+        return {kind:'lock',target:t,digit:d,unit:u,why,x,lock:P,
+          text:'Two steps. '+step1+' With those crossed off, only the outlined square in this '+name+' can hold a <b>'+d+'</b>.'};
+      }
+    }
+    for(const e of E){const left=cand[e]&~elim.get(e);
+      if(pc(left)!==1)continue;const d=lowD(left),why=[];
+      for(let o=1;o<=N;o++){if(o===d||(elim.get(e)&(1<<o)))continue;const p=G.PEERS[e].find(q=>known(q)===o);if(p!=null)why.push(p);}
+      return {kind:'lock',target:e,digit:d,unit:[],why,x:[],lock:P,
+        text:'Two steps. '+step1+' That leaves only <b>'+d+'</b> for the outlined square, since the gold numbers rule out the rest.'};
+    }
+    return null;
+  };
+  for(let d=1;d<=N;d++){const bit=1<<d;
+    for(const b of G.boxes){ // a box's spots for d sit in one line
+      const P=b.filter(i=>cand[i]&bit);if(P.length<2)continue;
+      for(const [lines,key,ln] of [[G.rows,G.ROW,'row'],[G.cols,G.COL,'column']]){
+        if(!P.every(i=>key[i]===key[P[0]]))continue;
+        const E=lines[key[P[0]]].filter(i=>G.BOX[i]!==G.BOX[P[0]]&&(cand[i]&bit));
+        if(!E.length)continue;
+        const r=afterElim(new Map(E.map(i=>[i,bit])),P,'In the green box, a <b>'+d+'</b> can only go in one '+ln+', so no other square in that '+ln+' can be '+d+'.');if(r)return r;
+      }
+    }
+    for(const [lines,ln] of [[G.rows,'row'],[G.cols,'column']])for(const line of lines){ // a line's spots for d sit in one box
+      const P=line.filter(i=>cand[i]&bit);if(P.length<2||!P.every(i=>G.BOX[i]===G.BOX[P[0]]))continue;
+      const E=G.boxes[G.BOX[P[0]]].filter(i=>!line.includes(i)&&(cand[i]&bit));
+      if(!E.length)continue;
+      const r=afterElim(new Map(E.map(i=>[i,bit])),P,'In the green '+ln+', a <b>'+d+'</b> can only go inside one box, so no other square in that box can be '+d+'.');if(r)return r;
+    }
+  }
+  for(const [name,units] of [['box',G.boxes],['row',G.rows],['column',G.cols]])for(const u of units){ // two squares that share the same two options
+    const open=u.filter(i=>!known(i)&&pc(cand[i])===2);
+    for(let a=0;a<open.length;a++)for(let b2=a+1;b2<open.length;b2++){
+      const m=cand[open[a]];if(cand[open[b2]]!==m)continue;
+      const elim=new Map();for(const i of u)if(i!==open[a]&&i!==open[b2]&&!known(i)&&(cand[i]&m))elim.set(i,cand[i]&m);
+      if(!elim.size)continue;
+      const ds=[];for(let d=1;d<=N;d++)if(m&(1<<d))ds.push(d);
+      const r=afterElim(elim,[open[a],open[b2]],'The two green squares in this '+name+' can only be <b>'+ds[0]+'</b> or <b>'+ds[1]+'</b>, so no other square in this '+name+' can be '+ds[0]+' or '+ds[1]+'.');if(r)return r;
+    }
+  }
+  return {kind:'none',target:-1,text:'There\'s no one-step move right now. Turn on <b>Fill all notes</b> and look for a box where a number\'s notes all sit in one row or column. That number can then be crossed off the rest of that row or column.'};
+}
+function help(){
+  if(!S||S.done)return;
+  if(HELP){HELP=null;render();return;}
+  HELP=Object.assign({unit:[],why:[],x:[],lock:null},findHelp());
+  if(HELP.target>=0)sel=HELP.target;
+  if(HELP.kind!=='wrong'&&HELP.kind!=='none'){S.helps=(S.helps||0)+1;markPlayed();save();}
+  render();
+}
+
 function fillNotes(){
   if(!S||S.done)return;snapshot();S.usedNotes=true;
   for(let i=0;i<G.C;i++){if(S.vals[i]){S.notes[i]=0;continue;}let m=G.FULL;for(const p of G.PEERS[i])if(S.vals[p])m&=~(1<<S.vals[p]);S.notes[i]=m;}
@@ -509,7 +641,7 @@ function win(origin){
   const all=getStats(),st=all[S.mode];
   const prev=st.best,isBest=prev==null||S.time<prev;
   st.solved++;st.time+=S.time;if(isBest)st.best=S.time;
-  const perfect=!S.mistakes&&!S.hints;if(perfect)st.perfect++;
+  const perfect=!S.mistakes&&!S.hints&&!S.helps;if(perfect)st.perfect++;
   if(S.mode==='daily'){const d=S.daily;st.streak=(st.lastDate===dayBefore(d))?st.streak+1:(st.lastDate===d?st.streak:1);st.lastDate=d;}
   else st.streak++;
   if(st.streak>st.bestStreak)st.bestStreak=st.streak;
@@ -558,7 +690,7 @@ const MEDAL='<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring" cx
 function checkAchievements(all){
   const got=store.get('sudoku-ach',{})||{};
   let total=0;for(const m in MODES)total+=all[m].solved;
-  const c={mode:S.mode,level:S.level,time:S.time,mistakes:S.mistakes,perfect:!S.mistakes&&!S.hints,usedNotes:S.usedNotes,total,dailyStreak:dailyStreakNow(all.daily),hour:new Date().getHours()};
+  const c={mode:S.mode,level:S.level,time:S.time,mistakes:S.mistakes,perfect:!S.mistakes&&!S.hints&&!S.helps,usedNotes:S.usedNotes,total,dailyStreak:dailyStreakNow(all.daily),hour:new Date().getHours()};
   const fresh=[];
   for(const a of ACH)if(!got[a.id]&&a.test(c)){got[a.id]=Date.now();fresh.push(a);}
   if(fresh.length){store.set('sudoku-ach',got);fresh.forEach((a,k)=>setTimeout(()=>toast(a),900+k*1400));}
@@ -608,10 +740,20 @@ function render(){
     const c=cells[i],v=S.vals[i];
     let cls='cell'+edgeClass(i,N,G.BR,G.BC);
     if(S.given[i])cls+=' given';
+    if(HELP&&HELP.target>=0){
+      if(HELP.unit.includes(i))cls+=' helpUnit';
+      else if(HELP.kind==='naked'&&i!==HELP.target&&(G.ROW[i]===G.ROW[HELP.target]||G.COL[i]===G.COL[HELP.target]||G.BOX[i]===G.BOX[HELP.target]))cls+=' peer';
+      if(HELP.lock&&HELP.lock.includes(i))cls+=' helpLock';
+      if(HELP.x.includes(i))cls+=' helpX';
+      if(HELP.why.includes(i))cls+=' helpWhy';
+      if(i===HELP.target)cls+=HELP.kind==='wrong'?' helpBad':' helpTarget';
+      if(v&&!S.given[i]&&showM&&v!==S.sol[i]&&i!==HELP.target)cls+=' bad badbg';
+    }else{
     if(sel>=0&&i!==sel&&(G.ROW[i]===G.ROW[sel]||G.COL[i]===G.COL[sel]||G.BOX[i]===G.BOX[sel]))cls+=' peer';
     if(sv&&v===sv&&i!==sel)cls+=' same';
     if(i===sel&&!S.done)cls+=' sel';
     if(v&&!S.given[i]&&showM&&v!==S.sol[i])cls+=' bad badbg';
+    }
     c.className=cls;
     const pos='Row '+(G.ROW[i]+1)+' column '+(G.COL[i]+1);
     if(v){c.textContent=v;c.setAttribute('aria-label',pos+', '+v);}
@@ -626,6 +768,9 @@ function render(){
   $('notesBtn').setAttribute('aria-pressed',notesMode);$('notesTag').textContent=notesMode?'on':'off';
   $('timer').textContent=fmt(S.time);$('mist').textContent=S.mistakes;
   renderModeBar();renderStats();updatePrintLabel();
+  $('helpbar').hidden=!HELP;$('levels').hidden=!!HELP;
+  if(HELP)$('helpText').innerHTML=HELP.text;
+  $('helpBtn').setAttribute('aria-pressed',!!HELP);
 }
 function renderModeBar(){
   const group=MODES[S.mode].group;
@@ -674,6 +819,8 @@ $('againBtn').addEventListener('click',()=>{if(S.mode==='daily')openMode(store.g
 $('undoBtn').addEventListener('click',undo);
 $('eraseBtn').addEventListener('click',erase);
 $('hintBtn').addEventListener('click',hint);
+$('helpBtn').addEventListener('click',help);
+$('helpClose').addEventListener('click',()=>{HELP=null;render();});
 $('notesBtn').addEventListener('click',()=>{notesMode=!notesMode;render();});
 $('showMist').addEventListener('change',render);
 $('soundOn').checked=store.get('sudoku-sound',true)!==false;
@@ -687,6 +834,7 @@ document.addEventListener('keydown',e=>{
   if(k==='Backspace'||k==='Delete'||k==='0'){erase();e.preventDefault();return;}
   if(k==='n'||k==='N'){notesMode=!notesMode;render();return;}
   if(k==='z'||k==='Z'){undo();e.preventDefault();return;}
+  if(k==='h'||k==='H'){help();e.preventDefault();return;}
   const mv={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[k];
   if(mv){e.preventDefault();if(sel<0)sel=0;else{const r=(G.ROW[sel]+mv[0]+N)%N,c=(G.COL[sel]+mv[1]+N)%N;sel=r*N+c;}render();}
 });
@@ -731,7 +879,7 @@ let lbTab='daily';
 function player(){return store.get('sudoku-player',null);}
 function reportScore(){
   const p=player();if(!LB_API||!p)return;
-  const body={family:p.family||'tarcau',name:p.name,id:p.id,mode:S.mode,level:S.level,date:S.daily||today(),time:S.time,mistakes:S.mistakes,hints:S.hints};
+  const body={family:p.family||'tarcau',name:p.name,id:p.id,mode:S.mode,level:S.level,date:S.daily||today(),time:S.time,mistakes:S.mistakes,hints:(S.hints||0)+(S.helps||0)};
   fetch(LB_API+'/score',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(()=>loadBoard()).catch(()=>{});
 }
 function renderLbShell(){
