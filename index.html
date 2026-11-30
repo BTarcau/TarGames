@@ -900,7 +900,7 @@ function loadBoard(){
     if(!rows.length)h='<div class="lbempty">'+(lbTab==='daily'?'No one has solved today\'s daily yet. Be the first.':'No times yet.')+'</div>';
     rows.forEach((r,k)=>{h+='<div class="lbrow'+(p&&r.id===p.id?' me':'')+'"><span class="rk">'+(lbTab==='best'?(LVNAME[r.level]||''):(k+1))+'</span><span class="nm"></span><span class="tm">'+fmt(r.time)+'</span></div>';});
     $('lbList').innerHTML=h;$('lbList').dataset.tab=lbTab;
-    $('lbList').querySelectorAll('.nm').forEach((el,k)=>{const r=rows[k];el.textContent=r.name;if(lbTab==='daily'&&(r.mistakes||r.hints)){const s=document.createElement('small');s.textContent=(r.mistakes?r.mistakes+' mistake'+(r.mistakes>1?'s':''):'')+(r.mistakes&&r.hints?', ':'')+(r.hints?r.hints+' hint'+(r.hints>1?'s':''):'');el.appendChild(s);}});
+    $('lbList').querySelectorAll('.nm').forEach((el,k)=>{const r=rows[k];el.textContent=r.name;if(lbTab==='daily'&&(r.mistakes||r.hints)){const s=document.createElement('small');s.textContent=(r.mistakes?r.mistakes+' mistake'+(r.mistakes>1?'s':''):'')+(r.mistakes&&r.hints?', ':'')+(r.hints?'used help':'');el.appendChild(s);}});
     $('lbNote').textContent=lbTab==='daily'?'Everyone gets the same puzzle today.':'Fastest solve on each level.';
   }).catch(()=>{$('lbNote').textContent='Couldn\'t reach the leaderboard. Check your connection.';});
 }
