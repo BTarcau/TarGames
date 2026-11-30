@@ -414,6 +414,7 @@ function withBusy(fn){
 }
 function activate(game){
   S=game;G=E.geom(S.N);HELP=null;
+  if(S.started===undefined)S.started=S.time>0||!!S.counted;
   if(sel<0||sel>=G.C||S.given[sel])sel=S.vals.findIndex(v=>!v);
   store.set('sudoku-mode',S.mode);
   if(MODES[S.mode].group!=='daily')store.set('sudoku-last-'+MODES[S.mode].group,S.mode);
@@ -426,7 +427,8 @@ function activate(game){
 function openMode(mode){
   if(S)save();
   const saved=store.get(gameKey(mode),null);
-  const fresh=saved&&saved.sol&&saved.N&&(mode==='daily'?saved.daily===today():!saved.done);
+  const touched=g=>g.counted||g.vals.some((v,i)=>v&&!g.given[i])||g.notes.some(Boolean);
+  const fresh=saved&&saved.sol&&saved.N&&(mode==='daily'?saved.daily===today():(!saved.done&&touched(saved)));
   if(fresh){activate(saved);return;}
   withBusy(()=>activate(makeGame(mode)));
 }
@@ -437,14 +439,16 @@ function newGame(){
   const mode=S.mode;withBusy(()=>activate(makeGame(mode)));
 }
 
-function startTimer(){clearInterval(tick);tick=setInterval(()=>{if(S&&!S.done&&!document.hidden&&(view==='play'||view==='kids')){S.time++;$('timer').textContent=fmt(S.time);if(S.time%5===0)save();}},1000);}
+function startTimer(){clearInterval(tick);tick=setInterval(()=>{if(S&&S.started&&!S.done&&!document.hidden&&(view==='play'||view==='kids')){S.time++;$('timer').textContent=fmt(S.time);if(S.time%5===0)save();}},1000);}
 function snapshot(){S.hist.push({v:S.vals.slice(),n:S.notes.slice()});if(S.hist.length>200)S.hist.shift();}
+function startClock(){if(S&&!S.started&&!S.done){S.started=true;save();}}
 function markPlayed(){if(S.counted)return;S.counted=true;const all=getStats();all[S.mode].played++;putStats(all);}
 function isComplete(d){let n=0;for(let i=0;i<G.C;i++)if(S.vals[i]===d&&S.sol[i]===d)n++;return n>=S.N;}
 
 function place(d,asNote){
   if(!S||S.done||sel<0||S.given[sel]||S.vals[sel]===S.sol[sel]||d>S.N)return;
   if(isComplete(d))return;
+  startClock();
   if(asNote||notesMode){
     if(S.vals[sel])return;
     snapshot();S.notes[sel]^=(1<<d);S.usedNotes=true;
@@ -462,7 +466,7 @@ function hint(){
   if(!S||S.done)return;
   let i=sel;
   if(i<0||S.given[i]||S.vals[i]===S.sol[i]){const e=[];for(let k=0;k<G.C;k++)if(S.vals[k]!==S.sol[k])e.push(k);if(!e.length)return;i=e[Math.floor(Math.random()*e.length)];sel=i;}
-  clearHelp();S.hints++;markPlayed();
+  clearHelp();startClock();S.hints++;markPlayed();
   snapshot();S.vals[i]=S.sol[i];S.notes[i]=0;for(const p of G.PEERS[i])S.notes[p]&=~(1<<S.sol[i]);
   afterCorrect(i);save();render();
 }
@@ -575,7 +579,7 @@ function findHelp(){
 function help(){
   if(!S||S.done)return;
   if(HELP){HELP=null;render();return;}
-  HELP=Object.assign({unit:[],why:[],x:[],lock:null},findHelp());
+  startClock();HELP=Object.assign({unit:[],why:[],x:[],lock:null},findHelp());
   if(HELP.target>=0)sel=HELP.target;
   if(HELP.kind!=='wrong'&&HELP.kind!=='none'){S.helps=(S.helps||0)+1;markPlayed();save();}
   render();
@@ -722,7 +726,7 @@ function buildBoard(){
   boardEl.dataset.n=N;boardEl.style.gridTemplateColumns='repeat('+N+',minmax(0,1fr))';
   for(let i=0;i<G.C;i++){
     const c=document.createElement('button');c.type='button';c.setAttribute('role','gridcell');c.tabIndex=-1;
-    c.addEventListener('click',()=>{sel=i;render();});
+    c.addEventListener('click',()=>{sel=i;startClock();render();});
     boardEl.appendChild(c);cells.push(c);
   }
   padEl.innerHTML='';padBtns=[];padEl.dataset.n=N;padEl.style.gridTemplateColumns='repeat('+N+',1fr)';
