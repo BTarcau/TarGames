@@ -3,7 +3,13 @@
 //
 // POST /score   {family, name, id, mode, level, date, time, mistakes, hints}
 // GET  /daily?family=…&date=YYYY-MM-DD   -> {rows:[{id,name,time,mistakes,hints}]}  fastest first
-// GET  /best?family=…                    -> {rows:[{level,id,name,time}]}         fastest per level
+// GET  /best?family=…[&all=1]           -> {rows:[{level,id,name,time}]}         fastest per level (all=1: everyone)
+// GET  /players?family=…                 -> {players:[{id,name,dailies,levels}]}
+// Admin (opened in the app with the four-corner gesture; no PIN by choice):
+// POST /admin/delete-daily  {family, date, id}
+// POST /admin/delete-best   {family, level, id}
+// POST /admin/rename        {family, id, name}
+// POST /admin/remove-player {family, id}
 
 const ORIGINS = ['https://btarcau.github.io'];
 const LEVELS = ['easy', 'medium', 'hard', 'expert', 'k6', 'k4'];
@@ -69,11 +75,76 @@ export default {
     if (req.method === 'GET' && url.pathname === '/best') {
       const best = (await env.SCORES.get(`b:${family}`, 'json')) || {};
       const rows = [];
+      const all = url.searchParams.get('all') === '1';
       for (const lv of LEVELS) {
         const ps = Object.entries(best[lv] || {}).map(([id, v]) => ({ level: lv, id, ...v })).sort((a, b) => a.time - b.time);
-        if (ps.length) rows.push(ps[0]);
+        if (all) rows.push(...ps); else if (ps.length) rows.push(ps[0]);
       }
       return json(req, { rows });
+    }
+
+    // Every daily key for a family (dailies expire after 60 days).
+    const dailyKeys = async fam => {
+      const keys = []; let cursor;
+      do { const r = await env.SCORES.list({ prefix: `d:${fam}:`, cursor }); keys.push(...r.keys.map(k => k.name)); cursor = r.list_complete ? null : r.cursor; } while (cursor);
+      return keys;
+    };
+    const DAY_TTL = { expirationTtl: 60 * 60 * 24 * 60 };
+
+    if (req.method === 'GET' && url.pathname === '/players') {
+      const players = {};
+      const best = (await env.SCORES.get(`b:${family}`, 'json')) || {};
+      for (const lv of Object.keys(best)) for (const [id, v] of Object.entries(best[lv])) {
+        const p = players[id] = players[id] || { id, name: v.name, dailies: 0, levels: 0 }; p.levels++; p.name = v.name;
+      }
+      for (const key of await dailyKeys(family)) {
+        const day = (await env.SCORES.get(key, 'json')) || {};
+        for (const [id, v] of Object.entries(day)) { const p = players[id] = players[id] || { id, name: v.name, dailies: 0, levels: 0 }; p.dailies++; }
+      }
+      return json(req, { players: Object.values(players).sort((a, b) => a.name.localeCompare(b.name)) });
+    }
+
+    if (req.method === 'POST' && url.pathname.startsWith('/admin/')) {
+      let b;
+      try { b = await req.json(); } catch { return json(req, { error: 'Send JSON.' }, 400); }
+      const fam = clean(b.family || 'tarcau', 30).toLowerCase();
+      const id = clean(b.id, 40);
+      if (!id) return json(req, { error: 'Which player? Send an id.' }, 400);
+      const bkey = `b:${fam}`;
+      const action = url.pathname.slice(7);
+
+      if (action === 'delete-daily') {
+        const date = String(b.date);
+        if (!isDate(date)) return json(req, { error: 'Send a date as YYYY-MM-DD.' }, 400);
+        const key = `d:${fam}:${date}`, day = (await env.SCORES.get(key, 'json')) || {};
+        if (!day[id]) return json(req, { error: 'That score is already gone.' }, 404);
+        delete day[id];
+        await env.SCORES.put(key, JSON.stringify(day), DAY_TTL);
+        return json(req, { ok: true });
+      }
+      if (action === 'delete-best') {
+        const level = String(b.level);
+        const best = (await env.SCORES.get(bkey, 'json')) || {};
+        if (!best[level] || !best[level][id]) return json(req, { error: 'That time is already gone.' }, 404);
+        delete best[level][id];
+        await env.SCORES.put(bkey, JSON.stringify(best));
+        return json(req, { ok: true });
+      }
+      if (action === 'rename' || action === 'remove-player') {
+        const name = clean(b.name, 20);
+        if (action === 'rename' && !name) return json(req, { error: 'Send the new name.' }, 400);
+        const best = (await env.SCORES.get(bkey, 'json')) || {};
+        for (const lv of Object.keys(best)) if (best[lv][id]) { if (action === 'rename') best[lv][id].name = name; else delete best[lv][id]; }
+        await env.SCORES.put(bkey, JSON.stringify(best));
+        for (const key of await dailyKeys(fam)) {
+          const day = (await env.SCORES.get(key, 'json')) || {};
+          if (!day[id]) continue;
+          if (action === 'rename') day[id].name = name; else delete day[id];
+          await env.SCORES.put(key, JSON.stringify(day), DAY_TTL);
+        }
+        return json(req, { ok: true });
+      }
+      return json(req, { error: 'Unknown admin action.' }, 404);
     }
 
     return json(req, { error: 'Not found.' }, 404);
