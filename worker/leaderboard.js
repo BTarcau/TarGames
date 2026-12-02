@@ -54,8 +54,9 @@ export default {
         day[id] = prev && prev.time <= time ? { ...prev, name } : entry;
         await env.SCORES.put(key, JSON.stringify(day), { expirationTtl: 60 * 60 * 24 * 60 });
       }
-      // More than 5 Helps or 3 Reveals: the solve still shows on the daily, but not in best times.
-      const bestOk = (b.helps | 0) <= 5 && (b.reveals | 0) <= 3;
+      // Any mistake, more than 5 Helps or more than 3 Reveals: the solve still shows on the daily,
+      // but not in best times.
+      const bestOk = (b.mistakes | 0) === 0 && (b.helps | 0) <= 5 && (b.reveals | 0) <= 3;
       const bkey = `b:${fam}`;
       const best = (await env.SCORES.get(bkey, 'json')) || {};
       best[level] = best[level] || {};
