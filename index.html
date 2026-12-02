@@ -382,6 +382,7 @@ const $=id=>document.getElementById(id);
 const boardEl=$('board'),padEl=$('pad');
 
 // Leaderboard server (Cloudflare Worker). Empty = leaderboard hidden.
+const MAX_HELPS=5,MAX_REVEALS=3; // above these, a solve doesn't count toward best times
 const LB_API='https://sudoku-leaderboard.a1-stucco-invoicer.workers.dev';
 
 const MODES={
@@ -670,14 +671,16 @@ function sound(kind,n){
 function win(origin){
   S.done=true;
   const all=getStats(),st=all[S.mode];
-  const prev=st.best,isBest=prev==null||S.time<prev;
+  // more than 5 Helps or 3 Reveals: still a solve, but the time can't be a best time
+  const bestOk=(S.helps||0)<=MAX_HELPS&&(S.hints||0)<=MAX_REVEALS;
+  const prev=st.best,isBest=bestOk&&(prev==null||S.time<prev);
   st.solved++;st.time+=S.time;if(isBest)st.best=S.time;
   const perfect=!S.mistakes&&!S.hints&&!S.helps;if(perfect)st.perfect++;
   if(S.mode==='daily'){const d=S.daily;st.streak=(st.lastDate===dayBefore(d))?st.streak+1:(st.lastDate===d?st.streak:1);st.lastDate=d;}
   else st.streak++;
   if(st.streak>st.bestStreak)st.bestStreak=st.streak;
   putStats(all);
-  S.isBest=isBest;S.prevBest=prev;save();
+  S.isBest=isBest;S.prevBest=prev;S.bestOk=bestOk;save();
   ripple(origin);sound('win');setTimeout(confetti,250);
   checkAchievements(all);
   reportScore();
@@ -687,7 +690,7 @@ function showBanner(){
   if(!S||!S.done){$('banner').hidden=true;return;}
   const name=S.mode==='daily'?'Daily ('+LVNAME[S.level]+')':LVNAME[S.level];
   $('bannerTitle').textContent=S.mode==='daily'?'Daily solved':'Solved';
-  $('bannerText').innerHTML=name+' in '+fmt(S.time)+' with '+S.mistakes+' mistake'+(S.mistakes===1?'':'s')+'. '+(S.isBest?'<span class="newbest">New best time!</span>':(S.prevBest!=null?'Best: '+fmt(S.prevBest)+'.':''))+(S.mode==='daily'?' A new one arrives tomorrow.':'');
+  $('bannerText').innerHTML=name+' in '+fmt(S.time)+' with '+S.mistakes+' mistake'+(S.mistakes===1?'':'s')+'. '+(S.isBest?'<span class="newbest">New best time!</span>':(S.bestOk===false?'Not counted for best time (more than '+MAX_HELPS+' Helps or '+MAX_REVEALS+' Reveals).':(S.prevBest!=null?'Best: '+fmt(S.prevBest)+'.':'')))+(S.mode==='daily'?' A new one arrives tomorrow.':'');
   $('againBtn').textContent=S.mode==='daily'?'Play Classic':'New puzzle';
   $('banner').hidden=false;
 }
@@ -925,7 +928,7 @@ function armOrRun(btn,label,run){
 }
 function reportScore(){
   const p=player();if(!LB_API||!p)return;
-  const body={family:p.family||'tarcau',name:p.name,id:p.id,mode:S.mode,level:S.level,date:S.daily||today(),time:S.time,mistakes:S.mistakes,hints:(S.hints||0)+(S.helps||0)};
+  const body={family:p.family||'tarcau',name:p.name,id:p.id,mode:S.mode,level:S.level,date:S.daily||today(),time:S.time,mistakes:S.mistakes,hints:(S.hints||0)+(S.helps||0),helps:S.helps||0,reveals:S.hints||0};
   fetch(LB_API+'/score',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(()=>loadBoard()).catch(()=>{});
 }
 function renderLbShell(){
