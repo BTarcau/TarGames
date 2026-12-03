@@ -185,7 +185,7 @@ private struct HiveWatermark: View {
     /// it's the lightest; the pale box of Clover and the straw of Heather need the most.
     private static let strength = 0.6
     /// How strongly every painting shows on dark paper.
-    private static let dimmed = 0.24
+    private static let dimmed = 0.29
     private static let strengths: [String: Double] = ["bluebell": 0.46, "clover": 0.78, "heather": 0.78]
     /// Bluebell's stone wall is dense all over, so it's shown closer in, on the comb in the gap
     /// between the stones.
