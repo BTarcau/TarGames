@@ -23,6 +23,13 @@ final class GameSession: Identifiable {
     private(set) var claimTick = 0
     private(set) var winTick = 0
 
+    /// The turn whose dice this phone has thrown on screen. The engine rolls when a turn starts;
+    /// the player then throws them in 3D to see what they got (not saved: reopening shows the throw again).
+    var thrownTurn: Int?
+    /// The dice the last reroll on this phone rolled again, bumped with `rerollTick`.
+    private(set) var lastReroll: [Int] = []
+    private(set) var rerollTick = 0
+
     /// Solo: while the wasps' turn is being shown, the table as it stood partway through it
     /// (the real `state` is already past it). nil the rest of the time.
     private(set) var shownState: GameState?
@@ -124,6 +131,15 @@ final class GameSession: Identifiable {
     /// Makes a move. Returns false if the engine refused it.
     @discardableResult
     func apply(_ action: Action, by seat: Int) -> Bool {
+        let made = make(action, by: seat)
+        if made, case .reroll(let dice) = action {
+            lastReroll = dice
+            rerollTick += 1
+        }
+        return made
+    }
+
+    private func make(_ action: Action, by seat: Int) -> Bool {
         if let online { return seat == viewer && online.send(action) }
         let before = state
         guard let after = try? engine.apply(action, by: seat, to: before) else { return false }

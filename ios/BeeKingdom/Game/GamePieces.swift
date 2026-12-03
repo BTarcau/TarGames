@@ -97,8 +97,10 @@ struct ResourceTrack: View {
                     .fill(i < amount ? (resource == .nectar ? Theme.Card.nectarBottom : Theme.Card.pollenBottom) : Theme.panel)
                     .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
                     .frame(width: 14, height: 14)
+                    .scaleEffect(i < amount ? 1 : 0.85)
             }
             Text("\(amount)")
+                .contentTransition(.numericText(value: Double(amount)))
                 .font(.custom(Fell.smallCaps, size: 17, relativeTo: .body))
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)

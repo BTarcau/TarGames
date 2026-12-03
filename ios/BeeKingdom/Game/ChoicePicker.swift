@@ -45,6 +45,8 @@ struct ChoicePicker<Header: View>: View {
     @ViewBuilder var header: () -> Header
 
     @State private var prefix: [String] = []
+    /// Which steps were taken by themselves (the only option there), so Back skips over them.
+    @State private var automatic: [Bool] = []
 
     private struct Option: Identifiable {
         let key: String
@@ -92,8 +94,13 @@ struct ChoicePicker<Header: View>: View {
                             .foregroundStyle(Theme.muted)
                     }
                 }
+                // Nothing to go back to when every step so far was the only option.
+                if automatic.contains(false) {
                 Button {
                     prefix.removeLast()
+                    automatic.removeLast()
+                    // Back over steps that had only one option, too.
+                    while automatic.last == true { prefix.removeLast(); automatic.removeLast() }
                 } label: {
                     Label("Back", systemImage: "chevron.left")
                         .font(.fellCaps(17))
@@ -101,13 +108,14 @@ struct ChoicePicker<Header: View>: View {
                 }
                 .foregroundStyle(Theme.accent)
                 .accessibilityHint("Changes the last choice")
+                }
             }
 
             ScrollView {
                 VStack(spacing: 8) {
                     ForEach(options) { option in
                         Button {
-                            if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key) }
+                            if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
                         } label: {
                             HStack(alignment: .center, spacing: 10) {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -151,5 +159,15 @@ struct ChoicePicker<Header: View>: View {
         }
         .padding(18)
         .background(Theme.panel.ignoresSafeArea())
+        .onAppear(perform: skipSingleSteps)
+        .onChange(of: prefix) { skipSingleSteps() }
+    }
+
+    /// A step with only one way on (one bee at home, say) is taken without asking.
+    private func skipSingleSteps() {
+        while options.count == 1, options[0].leaf == nil {
+            prefix.append(options[0].key)
+            automatic.append(true)
+        }
     }
 }

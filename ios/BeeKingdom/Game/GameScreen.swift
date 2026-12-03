@@ -61,7 +61,12 @@ struct GameScreen: View {
     @Bindable var session: GameSession
     let onLeave: () -> Void
 
-    private struct DiePick: Identifiable { let index: Int; var id: Int { index } }
+    private struct DiePick: Identifiable {
+        let index: Int
+        /// Only the moves onto this meadow (picked by tapping it while it glowed).
+        var meadow: Int? = nil
+        var id: Int { index }
+    }
     @State private var pickingDie: DiePick?
     @State private var showReroll = false
     @State private var showPress = false
@@ -73,6 +78,17 @@ struct GameScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var waspSpace
+    @Namespace private var diceSpace
+    /// The dice thrown in 3D right now.
+    @State private var toss: DiceThrow?
+    @State private var inTheAir: Set<Int> = []
+    /// Where each die sits in the tray, and each meadow on the table (window points).
+    @State private var slots: [Int: CGRect] = [:]
+    @State private var meadowFrames: [Int: CGRect] = [:]
+    @State private var trayTop: CGFloat = 0
+    /// The die picked while the meadows it can reach glow.
+    @State private var aiming: Int?
+    @State private var flight: BeeFlight?
 
     /// What's drawn: partway through the wasps' turn while it plays out.
     private var state: GameState { session.shown }
@@ -89,8 +105,9 @@ struct GameScreen: View {
                 if let online = session.online { OnlineBar(game: online) }
                 scoreChips
                 if session.isSolo { NestPanel(session: session, waspSpace: waspSpace).id("nest") }
-                meadows
-                diceTable
+                meadows.id("meadows")
+                // On your turn your dice are in the tray at the bottom.
+                if !isMyTurn { diceTable }
                 recentLog
                 HiveMat(session: session, seat: viewer, missionShown: $missionShown)
             }
@@ -101,10 +118,29 @@ struct GameScreen: View {
             // The wasps' turn happens up by the nest and the meadows.
             if showing { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { proxy.scrollTo("nest", anchor: .top) } }
         }
+        .onChange(of: aiming) { _, picked in
+            // The meadows a die can reach are where to look next.
+            if picked != nil { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { proxy.scrollTo("meadows", anchor: .top) } }
+        }
         }
         .background(Theme.background.ignoresSafeArea())
         .overlay { if session.showingNest { skipCatcher } }
-        .safeAreaInset(edge: .bottom) { if session.showingNest { waspBanner } }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if session.showingNest { waspBanner } else if isMyTurn { tray }
+        }
+        .overlay {
+            ZStack {
+                if let toss {
+                    DiceThrowView(toss: toss) { landed() }
+                }
+                if let flight { BeeFlightView(flight: flight) }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .deviceShaken)) { _ in throwDice() }
+        .onChange(of: session.rerollTick) { throwRerolled() }
+        .onChange(of: state.turn) { aiming = nil }
         .onAppear { session.reduceMotion = reduceMotion }
         .onChange(of: reduceMotion) { session.reduceMotion = reduceMotion }
         .sheet(isPresented: waspDieBinding) {
@@ -114,7 +150,7 @@ struct GameScreen: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $pickingDie) { pick in
-            dieSheet(pick.index)
+            dieSheet(pick.index, meadow: pick.meadow)
                 .presentationDetents([.medium, .large])
                 .presentationBackground(Theme.panel)
         }
@@ -237,15 +273,29 @@ struct GameScreen: View {
             GeometryReader { geo in
                 let w = floor((geo.size.width - 16) / 3)
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: 8), count: 3), spacing: 12) {
+                    let targets = aimTargets
                     ForEach(state.table, id: \.self) { m in
-                        Button { openMeadow = session.engine.meadow(m) } label: {
+                        let lit = targets.contains(m)
+                        let dimmed = aiming != nil && !lit
+                        Button { tapMeadow(m) } label: {
                             MeadowSlot(session: session, meadow: m, width: w, waspSpace: waspSpace)
+                                .overlay {
+                                    if lit, let i = aiming, state.dice.indices.contains(i) {
+                                        AimGlow(width: w, face: state.dice[i].face, color: session.color(viewer))
+                                    }
+                                }
+                                .scaleEffect(lit ? 1.03 : 1)
+                                .opacity(dimmed ? 0.35 : 1)
+                                .saturation(dimmed ? 0.2 : 1)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { meadowFrames[m] = $0 }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityHint(lit ? "Your die can go here" : "")
                     }
                 }
             }
             .frame(height: meadowGridHeight)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: aiming)
             Text("\(state.deck.count) meadows left in the deck")
                 .font(.fellItalic(14, .footnote))
                 .foregroundStyle(Theme.muted)
@@ -339,19 +389,16 @@ struct GameScreen: View {
         .buttonStyle(PaperButtonStyle(kind: .primary))
     }
 
-    private func dieSheet(_ i: Int) -> some View {
+    private func dieSheet(_ i: Int, meadow: Int? = nil) -> some View {
         let face = state.dice.indices.contains(i) ? state.dice[i].face : .fly
-        let actions = legal.compactMap { a -> Action? in
-            if case .useDie(let j, let e) = a, state.dice.indices.contains(j), state.dice[j].face == face { return .useDie(i, e) }
-            return nil
-        }
+        let actions = dieActions(i).filter { meadow == nil || target(of: $0) == meadow }
         let choices = session.choices(actions, seat: viewer) { a in
             if case .useDie(_, let e) = a { return d.steps(e, face: face, seat: viewer) }
             return []
         }
         return ChoicePicker(choices: choices, onPick: { action in
             pickingDie = nil
-            session.apply(action, by: viewer)
+            use(action, die: i)
         }, onCancel: { pickingDie = nil }) {
             HStack(alignment: .top, spacing: 12) {
                 DieView(face: face, size: 48)
@@ -361,6 +408,180 @@ struct GameScreen: View {
                 }
             }
             .accessibilityElement(children: .combine)
+        }
+    }
+
+    // MARK: the tray, throwing the dice, and using them
+
+    private var tray: some View {
+        TurnTray(session: session, seat: viewer, needsThrow: needsThrow, inTheAir: inTheAir, aiming: aiming,
+                 diceSpace: diceSpace, slots: $slots,
+                 onThrow: throwDice,
+                 onPick: pickDie,
+                 onMore: { i in aiming = nil; pickingDie = DiePick(index: i) },
+                 onReroll: { aiming = nil; showReroll = true },
+                 onPress: { aiming = nil; showPress = true },
+                 onEnd: {
+                     aiming = nil
+                     let canUse = legal.contains { if case .useDie = $0 { true } else { false } }
+                     if canUse { confirmEnd = true } else { session.apply(.endTurn, by: viewer) }
+                 })
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { trayTop = $0 }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// The engine rolled this turn's dice when it began; they're shown once the player throws them.
+    private var needsThrow: Bool {
+        isMyTurn && session.thrownTurn != state.turn && !state.dice.isEmpty && !state.dice.contains(where: \.used)
+    }
+
+    /// Tap or shake: the dice fly up out of the tray, bounce and land on what was rolled.
+    private func throwDice() {
+        guard needsThrow, toss == nil else { return }
+        let dice = state.dice.indices.filter { !state.dice[$0].used }
+        guard !reduceMotion, let toss = plannedThrow(of: dice) else {
+            withAnimation(.easeInOut(duration: 0.2)) { session.thrownTurn = state.turn }
+            return
+        }
+        inTheAir = Set(dice)
+        self.toss = toss
+    }
+
+    /// After a reroll, the dice rolled again are thrown the same way.
+    private func throwRerolled() {
+        guard isMyTurn, !reduceMotion, toss == nil else { return }
+        let dice = session.lastReroll.filter { state.dice.indices.contains($0) && !state.dice[$0].used }
+        guard let toss = plannedThrow(of: dice) else { return }
+        inTheAir = Set(dice)
+        self.toss = toss
+    }
+
+    private func plannedThrow(of dice: [Int]) -> DiceThrow? {
+        let spots = dice.compactMap { slots[$0] }
+        guard !dice.isEmpty, spots.count == dice.count, trayTop > 200 else { return nil }
+        let width = UIScreen.main.bounds.width
+        let table = CGRect(x: 12, y: 110, width: width - 24, height: max(200, trayTop - 130))
+        return DiceThrow(dice: dice.enumerated().map { k, i in
+            let c = CGPoint(x: spots[k].midX, y: spots[k].midY)
+            return DiceThrow.Die(face: state.dice[i].face, from: c, to: c)
+        }, size: TurnTray.dieSize(count: state.dice.count), table: table)
+    }
+
+    /// The thrown dice are down in the tray: the flat ones take over.
+    private func landed() {
+        if needsThrow { session.thrownTurn = state.turn }
+        toss = nil
+        inTheAir = []
+        if UIAccessibility.isVoiceOverRunning {
+            let faces = state.dice.filter { !$0.used }.map { d.faceName($0.face) }
+            AccessibilityNotification.Announcement("You rolled " + faces.joined(separator: ", ")).post()
+        }
+    }
+
+    /// The moves die `i` can make (any die with the same face can make them).
+    private func dieActions(_ i: Int) -> [Action] {
+        guard state.dice.indices.contains(i) else { return [] }
+        let face = state.dice[i].face
+        return legal.compactMap { a -> Action? in
+            if case .useDie(let j, let e) = a, state.dice.indices.contains(j), state.dice[j].face == face { return .useDie(i, e) }
+            return nil
+        }
+    }
+
+    /// The meadow on the table a die move lands on or climbs, if it's one place.
+    private func target(of a: Action) -> Int? {
+        guard case .useDie(_, let e) = a else { return nil }
+        switch e {
+        case .fly(_, let to, _):
+            switch to {
+            case .flower(let m), .track(let m): return m
+            case .home: return nil
+            }
+        case .advance(let bee):
+            let bees = state.players[viewer].bees
+            return bees.indices.contains(bee) ? bees[bee].meadow : nil
+        default:
+            return nil
+        }
+    }
+
+    private var aimTargets: Set<Int> {
+        guard let i = aiming else { return [] }
+        return Set(dieActions(i).compactMap(target(of:)))
+    }
+
+    private func steps(_ a: Action, face: Face) -> [String] {
+        if case .useDie(_, let e) = a { return d.steps(e, face: face, seat: viewer) }
+        return []
+    }
+
+    /// A die picked in the tray: one move is made straight away; moves onto meadows light those
+    /// meadows up to tap; anything else opens the list.
+    private func pickDie(_ i: Int) {
+        if aiming == i { aiming = nil; return }
+        let actions = dieActions(i)
+        let face = state.dice[i].face
+        let choices = session.choices(actions, seat: viewer) { steps($0, face: face) }
+        if choices.count == 1 {
+            use(choices[0].action, die: i)
+            return
+        }
+        // Moves onto meadows: light those meadows up. Anything else (flying a bee home, say)
+        // stays in the list, a tap away from the tray.
+        let onTable = actions.contains { target(of: $0).map(state.table.contains) ?? false }
+        if onTable && !UIAccessibility.isVoiceOverRunning {
+            aiming = i
+        } else {
+            aiming = nil
+            pickingDie = DiePick(index: i)
+        }
+    }
+
+    private func tapMeadow(_ m: Int) {
+        guard let i = aiming else {
+            openMeadow = session.engine.meadow(m)
+            return
+        }
+        aiming = nil
+        guard aimTargets.union(Set(dieActions(i).compactMap(target(of:)))).contains(m) else { return }
+        let actions = dieActions(i).filter { target(of: $0) == m }
+        let face = state.dice[i].face
+        let choices = session.choices(actions, seat: viewer) { steps($0, face: face) }
+        if choices.count == 1 {
+            use(choices[0].action, die: i)
+        } else {
+            pickingDie = DiePick(index: i, meadow: m)
+        }
+    }
+
+    /// Makes a die's move: a bee flies there first if it's a Fly; everything else moves into place.
+    private func use(_ action: Action, die i: Int) {
+        pickingDie = nil
+        aiming = nil
+        let settle: Animation? = reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.2)
+        if !reduceMotion, case .useDie(_, .fly(let bee, let to, _)) = action, let m = target(of: action),
+           let die = slots[i], let card = meadowFrames[m] {
+            // Where a bee sits on a meadow card: on the flower, or on the track below it.
+            func spot(onFlower: Bool, of card: CGRect) -> CGPoint {
+                onFlower ? CGPoint(x: card.midX, y: card.minY + card.width * 0.6)
+                         : CGPoint(x: card.midX, y: card.maxY - MeadowSlot.trackHeight / 2)
+            }
+            let end: CGPoint
+            if case .flower = to { end = spot(onFlower: true, of: card) } else { end = spot(onFlower: false, of: card) }
+            // A bee already out on a meadow takes off from there; one at home comes from the die.
+            var start = CGPoint(x: die.midX, y: die.midY)
+            let bees = state.players[viewer].bees
+            if bees.indices.contains(bee), let here = bees[bee].meadow, let from = meadowFrames[here] {
+                if case .flower = bees[bee] { start = spot(onFlower: true, of: from) } else { start = spot(onFlower: false, of: from) }
+            }
+            flight = BeeFlight(from: start, to: end, color: session.color(viewer))
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(BeeFlight.duration))
+                withAnimation(settle) { session.apply(action, by: viewer) }
+                flight = nil
+            }
+        } else {
+            withAnimation(settle) { session.apply(action, by: viewer) }
         }
     }
 
@@ -545,14 +766,15 @@ struct ScoreChip: View {
                     .lineLimit(1)
                 Spacer(minLength: 2)
                 Text("\(points)")
+                    .contentTransition(.numericText(value: Double(points)))
                     .font(.fellCaps(22, .title3))
                     .monospacedDigit()
                     .foregroundStyle(Theme.ink)
             }
             HStack(spacing: 8) {
                 Label("\(session.describer.levelName(seat: seat))", systemImage: "crown")
-                HStack(spacing: 2) { ResourceIcon(resource: .nectar, size: 11); Text("\(p.nectar)") }
-                HStack(spacing: 2) { ResourceIcon(resource: .pollen, size: 11); Text("\(p.pollen)") }
+                HStack(spacing: 2) { ResourceIcon(resource: .nectar, size: 11); Text("\(p.nectar)").contentTransition(.numericText(value: Double(p.nectar))) }
+                HStack(spacing: 2) { ResourceIcon(resource: .pollen, size: 11); Text("\(p.pollen)").contentTransition(.numericText(value: Double(p.pollen))) }
                 HStack(spacing: 2) { Image(systemName: "seal"); Text("\(p.claimed.count)") }
             }
             .labelStyle(TightLabel())
