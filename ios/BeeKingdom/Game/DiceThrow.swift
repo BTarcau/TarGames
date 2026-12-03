@@ -3,9 +3,10 @@ import SwiftUI
 import UIKit
 import BeeKingdomCore
 
-/// One throw of the dice in 3D: they fly up out of the tray, bounce on the table, come to rest
-/// on the faces the engine already rolled, wait a moment, then slide down into their places in
-/// the tray, where the flat dice take over. Positions are in window points.
+/// One throw of the dice in 3D: they shoot out of the tray in every direction, tumble across the
+/// table, roll to a stop within a second showing the faces the engine already rolled, wait a
+/// moment, then slide down into their places in the tray, where the flat dice take over.
+/// Positions are in window points.
 struct DiceThrow: Equatable {
     struct Die: Equatable {
         var face: Face
@@ -62,6 +63,7 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
     private var edge: Float = 52
     private var frames: [[DiceSim.Pose]] = []
     private var startTime: TimeInterval?
+    private var restFrame = 0
     private var finished = false
 
     @MainActor
@@ -128,6 +130,7 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
         edge = sim.edge
         lock.lock()
         frames = planned
+        restFrame = sim.restFrame
         startTime = nil
         finished = false
         lock.unlock()
@@ -170,7 +173,7 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
         var k = Int((time - startTime!) * DiceSim.rate * Self.speed)
         #if DEBUG
         // Testing: `-freezeDice` stops the throw where the dice come to rest.
-        if Self.freeze { k = min(k, DiceSim.restFrame) }
+        if Self.freeze { k = min(k, restFrame) }
         if Self.freezeEnd { k = min(k, count - 2) }
         #endif
         apply(frame: k)
@@ -183,15 +186,17 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
 
 // MARK: - The throw, worked out ahead of time
 
-/// A small rigid-body simulation of the dice, good enough to look like a real throw, steered at
-/// the end so each die lands on its rolled face. World units are screen points: x across, z down
-/// the screen, y up towards the camera above the table.
+/// A rigid-body simulation of the dice as real cubes: they shoot out of the tray in every
+/// direction, hit the table on their corners and edges, tumble, knock into each other and roll
+/// to a stop on whatever side they happen to land on. The pictures are then put on the cube so
+/// that the side on top is the face the engine rolled, which looks the same as a real throw.
+/// World units are screen points: x across, z down the screen, y up towards the camera.
 struct DiceSim {
     struct Pose { var position: SIMD3<Float>; var orientation: simd_quatf }
 
     static let rate: Double = 120
-    /// The frame where the dice are at rest, just before they slide into the tray.
-    static let restFrame = Int(1.35 * rate) + Int(0.32 * rate) + 2
+    /// The dice have all stopped by this long after the throw.
+    static let longestRoll = 1.0
     let toss: DiceThrow
     let screen: CGSize
     /// The camera looks straight down from here; the screen's height fits its view at table level.
@@ -200,6 +205,8 @@ struct DiceSim {
     var edge: Float { Float(toss.size) }
     /// When each die hits the table, and how hard (0–1): for the haptics.
     private(set) var impacts: [(time: Double, strength: Double)] = []
+    /// The frame where the dice are all at rest, just before they slide into the tray.
+    private(set) var restFrame = 0
 
     init(toss: DiceThrow, screen: CGSize) {
         self.toss = toss
@@ -226,99 +233,96 @@ struct DiceSim {
         return simd_quatf(angle: yaw, axis: SIMD3(0, 1, 0)) * base
     }
 
+    /// The turn of the cube onto itself that puts side `a` where side `b` was.
+    static func turn(side a: Int, onto b: Int) -> simd_quatf {
+        let from = faceNormals[a], to = faceNormals[b]
+        let d = simd_dot(from, to)
+        if d > 0.5 { return simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)) }
+        if d < -0.5 { return simd_quatf(angle: .pi, axis: abs(from.x) > 0.5 ? SIMD3(0, 1, 0) : SIMD3(1, 0, 0)) }
+        return simd_quatf(angle: .pi / 2, axis: simd_cross(from, to))
+    }
+
+    /// Which side of the box is on top, and how far off level it is (the cosine).
+    static func sideOnTop(_ q: simd_quatf) -> (side: Int, level: Float) {
+        var best = 0, level: Float = -2
+        for k in 0..<6 {
+            let y = q.act(faceNormals[k]).y
+            if y > level { level = y; best = k }
+        }
+        return (best, level)
+    }
+
+    /// One die on its way.
+    private struct Body {
+        var p: SIMD3<Float>, v: SIMD3<Float>, q: simd_quatf, w: SIMD3<Float>
+        var entered = false
+        var calm = 0
+        /// Set once it has stopped: when, and how it lay just before it was squared up.
+        var asleep: (frame: Int, from: Pose)?
+    }
+
+    private struct Attempt {
+        var poses: [[Pose]]
+        var impacts: [(time: Double, strength: Double)]
+        /// The frame each die stopped at; nil if it was still moving at the end.
+        var stopped: [Int?]
+        var allIn: Bool
+        var good: Bool { allIn && !stopped.contains { $0 == nil } }
+    }
+
     mutating func run() -> [[Pose]] {
         var rng = SystemRandomNumberGenerator()
-        func r(_ a: Float, _ b: Float) -> Float { Float.random(in: a...b, using: &rng) }
+        return run(using: &rng)
+    }
+
+    mutating func run<G: RandomNumberGenerator>(using rng: inout G) -> [[Pose]] {
         let e = edge, h = e / 2
         let n = toss.dice.count
-        let dt: Float = Float(1 / Self.rate)
-        let g: Float = 5200
-        let flight = Int(1.35 * Self.rate)          // tumbling and bouncing
-        let settle = Int(0.32 * Self.rate)          // easing onto the rolled face
         let hold = Int(0.05 * Self.rate)            // 50 ms at rest
         let pull = Int(0.38 * Self.rate)            // sliding down into the tray
-        let table = toss.table
-        let lo = world(CGPoint(x: table.minX, y: table.minY), height: e)
-        let hi = world(CGPoint(x: table.maxX, y: table.maxY), height: e)
 
-        var p = toss.dice.map { d -> SIMD3<Float> in let w = world(d.from, height: e); return SIMD3(w.x, h + 4, w.y) }
-        var v = toss.dice.map { _ in SIMD3<Float>(r(-260, 260), r(650, 950), -r(1500, 2100)) }
-        var q = toss.dice.map { _ in simd_quatf(angle: r(0, .pi * 2), axis: simd_normalize(SIMD3(r(-1, 1), r(-1, 1), r(-1, 1)) + 0.001)) }
-        var w = toss.dice.map { _ in SIMD3<Float>(r(-24, 24), r(-10, 10), r(-24, 24)) }
-        var entered = Array(repeating: false, count: n)
-        var poses = Array(repeating: [Pose](), count: n)
-        let corners: [SIMD3<Float>] = [-1, 1].flatMap { x in [-1, 1].flatMap { y in [-1, 1].map { z in SIMD3<Float>(x, y, z) * h } } }
-
-        for step in 0..<flight {
-            for i in 0..<n {
-                v[i].y -= g * dt
-                p[i] += v[i] * dt
-                let spin = simd_length(w[i])
-                if spin > 0.0001 { q[i] = simd_normalize(simd_quatf(angle: spin * dt, axis: w[i] / spin) * q[i]) }
-
-                // The table.
-                let lowest = corners.map { q[i].act($0).y }.min()! + p[i].y
-                if lowest < 0 {
-                    p[i].y -= lowest
-                    if v[i].y < -60 {
-                        impacts.append((Double(step) / Self.rate, Double(min(1, -v[i].y / 900))))
-                        v[i].y = -v[i].y * 0.42
-                        v[i].x *= 0.78; v[i].z *= 0.78
-                        w[i] = w[i] * 0.55 + SIMD3(r(-6, 6), r(-3, 3), r(-6, 6)) * min(1, simd_length(v[i]) / 600)
-                    } else {
-                        v[i].y = max(0, v[i].y)
-                        v[i].x *= 0.94; v[i].z *= 0.94
-                        w[i] *= 0.9
-                    }
-                }
-                // The edges of the table area. The dice start in the tray below it, so its
-                // bottom edge only counts once they're in.
-                if p[i].z < hi.y { entered[i] = true }
-                if p[i].x < lo.x + h { p[i].x = lo.x + h; v[i].x = abs(v[i].x) * 0.6 }
-                if p[i].x > hi.x - h { p[i].x = hi.x - h; v[i].x = -abs(v[i].x) * 0.6 }
-                if p[i].z < lo.y + h { p[i].z = lo.y + h; v[i].z = abs(v[i].z) * 0.6 }
-                if entered[i], p[i].z > hi.y - h { p[i].z = hi.y - h; v[i].z = -abs(v[i].z) * 0.6 }
-            }
-            // Dice knocking into each other, as round-ish things.
-            for i in 0..<n { for j in (i + 1)..<max(i + 1, n) {
-                var d = SIMD2(p[i].x - p[j].x, p[i].z - p[j].z)
-                let dist = simd_length(d)
-                if dist < e * 1.05, dist > 0.001 {
-                    d /= dist
-                    let push = (e * 1.05 - dist) / 2
-                    p[i].x += d.x * push; p[i].z += d.y * push
-                    p[j].x -= d.x * push; p[j].z -= d.y * push
-                    let rel = (v[i].x - v[j].x) * d.x + (v[i].z - v[j].z) * d.y
-                    if rel < 0 {
-                        v[i].x -= rel * d.x * 0.9; v[i].z -= rel * d.y * 0.9
-                        v[j].x += rel * d.x * 0.9; v[j].z += rel * d.y * 0.9
-                        w[i] += SIMD3(r(-4, 4), 0, r(-4, 4)); w[j] += SIMD3(r(-4, 4), 0, r(-4, 4))
-                    }
-                }
-            } }
-            for i in 0..<n { poses[i].append(Pose(position: p[i], orientation: q[i])) }
+        // Real dice sometimes roll on for longer than we want to wait, or end up leaning on each
+        // other. Throw again (nobody sees these) until one comes to rest properly in time.
+        var best = attempt(using: &rng)
+        var tries = 1
+        while !best.good, tries < 60 {
+            let next = attempt(using: &rng)
+            let unsettled = { (a: Attempt) in a.stopped.filter { $0 == nil }.count + (a.allIn ? 0 : n) }
+            if next.good || unsettled(next) < unsettled(best) { best = next }
+            tries += 1
         }
+        var poses = best.poses
+        impacts = best.impacts
 
-        // Settle onto the rolled face, turned whichever way is closest to how the die lies.
+        // Once the last die has stopped there's nothing more to watch.
+        let flight = poses.first?.count ?? 0
+        let last = best.stopped.map { $0 ?? flight }.max() ?? flight
+        let keep = min(flight, last + Int(0.1 * Self.rate))
         for i in 0..<n {
-            let from = poses[i].last!
-            let yaw = stride(from: Float(0), to: .pi * 2, by: .pi / 18).min { a, b in
-                abs(simd_dot(Self.resting(toss.dice[i].face, yaw: a).vector, from.orientation.vector))
-                    > abs(simd_dot(Self.resting(toss.dice[i].face, yaw: b).vector, from.orientation.vector))
-            }!
-            let rest = Self.resting(toss.dice[i].face, yaw: yaw)
-            var drift = SIMD2(v[i].x, v[i].z) * dt
-            var spot = SIMD2(from.position.x, from.position.z)
-            for k in 1...settle {
-                let t = Float(k) / Float(settle)
-                let s = t * t * (3 - 2 * t)
-                spot += drift; drift *= 0.9
-                spot.x = min(max(spot.x, lo.x + h), hi.x - h)
-                spot.y = min(max(spot.y, lo.y + h), hi.y - h)
-                let bounce = sin(t * .pi) * 10 * (1 - t)
-                poses[i].append(Pose(position: SIMD3(spot.x, from.position.y + (h - from.position.y) * s + bounce, spot.y),
-                                     orientation: simd_slerp(from.orientation, rest, s)))
+            poses[i].removeLast(flight - keep)
+            // A die that was still moving at the end is eased flat. Rare.
+            if best.stopped[i] == nil, let end = poses[i].last {
+                let flat = Self.squaredUp(end, half: h)
+                let ease = min(keep - 1, Int(0.16 * Self.rate))
+                for k in 0...ease {
+                    let t = Float(k) / Float(max(1, ease)), s = t * t * (3 - 2 * t)
+                    let at = keep - 1 - ease + k
+                    poses[i][at] = Pose(position: SIMD3(poses[i][at].position.x * (1 - s) + flat.position.x * s,
+                                                        poses[i][at].position.y * (1 - s) + flat.position.y * s,
+                                                        poses[i][at].position.z * (1 - s) + flat.position.z * s),
+                                        orientation: simd_slerp(poses[i][at].orientation, flat.orientation, s))
+                }
             }
+        }
+        restFrame = keep + 2
+
+        for i in 0..<n {
+            // Put the rolled face on whichever side ended up on top.
+            let landed = Self.sideOnTop(poses[i].last!.orientation).side
+            let wanted = DiceFaces.order.firstIndex(of: toss.dice[i].face) ?? 0
+            let relabel = Self.turn(side: wanted, onto: landed)
+            for k in poses[i].indices { poses[i][k].orientation = poses[i][k].orientation * relabel }
+
             let rested = poses[i].last!
             for _ in 0..<hold { poses[i].append(rested) }
             // Down into the tray, straightening up on the way.
@@ -333,6 +337,153 @@ struct DiceSim {
             }
         }
         return poses
+    }
+
+    /// The same pose with the side on top made exactly level, sitting on the table.
+    private static func squaredUp(_ pose: Pose, half h: Float) -> Pose {
+        let top = pose.orientation.act(faceNormals[sideOnTop(pose.orientation).side])
+        let level = simd_quatf(from: simd_normalize(top), to: SIMD3(0, 1, 0))
+        return Pose(position: SIMD3(pose.position.x, h, pose.position.z), orientation: simd_normalize(level * pose.orientation))
+    }
+
+    /// One throw, start to finish.
+    private func attempt<G: RandomNumberGenerator>(using rng: inout G) -> Attempt {
+        func r(_ a: Float, _ b: Float) -> Float { Float.random(in: a...b, using: &rng) }
+        let e = edge, h = e / 2
+        let n = toss.dice.count
+        let frames = Int(Self.longestRoll * Self.rate)
+        let substeps = 4
+        let dt = Float(1 / Self.rate) / Float(substeps)
+        let g: Float = 11000
+        let inertia = e * e / 6                     // a cube of mass 1
+        let grip: Float = 0.55                      // friction on the table
+        let table = toss.table
+        let lo = world(CGPoint(x: table.minX, y: table.minY), height: e)
+        let hi = world(CGPoint(x: table.maxX, y: table.maxY), height: e)
+        let up = SIMD3<Float>(0, 1, 0)
+        let corners: [SIMD3<Float>] = [-1, 1].flatMap { x in [-1, 1].flatMap { y in [-1, 1].map { z in SIMD3<Float>(x, y, z) * h } } }
+
+        // Out of the tray like a handful thrown from a cup: each die its own way across the
+        // table, its own speed, its own spin.
+        var dice = toss.dice.map { d -> Body in
+            let start = world(d.from, height: e)
+            let heading = r(-1.15, 1.15)            // up to about 65° either side of straight up the screen
+            let speed = r(900, 2500)
+            return Body(p: SIMD3(start.x, h + 4, start.y),
+                        v: SIMD3(sin(heading) * speed, r(1100, 1900), -cos(heading) * speed),
+                        q: simd_quatf(angle: r(0, .pi * 2), axis: simd_normalize(SIMD3(r(-1, 1), r(-1, 1), r(-1, 1)) + 0.001)),
+                        w: SIMD3(r(-28, 28), r(-14, 14), r(-28, 28)))
+        }
+        var poses = Array(repeating: [Pose](), count: n)
+        var hits: [(time: Double, strength: Double)] = []
+
+        for frame in 0..<frames {
+            for _ in 0..<substeps {
+                for i in 0..<n where dice[i].asleep == nil {
+                    var d = dice[i]
+                    d.v.y -= g * dt
+                    d.p += d.v * dt
+                    let spin = simd_length(d.w)
+                    if spin > 0.0001 { d.q = simd_normalize(simd_quatf(angle: spin * dt, axis: d.w / spin) * d.q) }
+
+                    // The table, met corner by corner.
+                    let turned = simd_float3x3(d.q)
+                    let arms = corners.map { turned * $0 }
+                    var touching = false
+                    for pass in 0..<2 {
+                        for arm in arms where d.p.y + arm.y < 0 {
+                            touching = true
+                            let u = d.v + simd_cross(d.w, arm)
+                            guard u.y < 0 else { continue }
+                            let lever = simd_cross(arm, up)
+                            let bounce: Float = pass == 0 && u.y < -260 ? 0.36 : 0
+                            let jn = -(1 + bounce) * u.y / (1 + simd_length_squared(lever) / inertia)
+                            var impulse = up * jn
+                            let slide = SIMD3(u.x, 0, u.z), sliding = simd_length(slide)
+                            if sliding > 0.001 {
+                                let along = slide / sliding
+                                let leverAlong = simd_cross(arm, along)
+                                impulse -= along * min(grip * jn, sliding / (1 + simd_length_squared(leverAlong) / inertia))
+                            }
+                            d.v += impulse
+                            d.w += simd_cross(arm, impulse) / inertia
+                            if pass == 0, u.y < -320 {
+                                hits.append((Double(frame) / Self.rate, Double(min(1, -u.y / 1800))))
+                            }
+                        }
+                    }
+                    if touching {
+                        let lowest = arms.map(\.y).min()! + d.p.y
+                        if lowest < 0 { d.p.y -= lowest }
+                        // Rolling and sliding wear the die down.
+                        d.w *= 1 - 2.2 * dt
+                        d.v.x *= 1 - 1.4 * dt; d.v.z *= 1 - 1.4 * dt
+                    }
+
+                    // The edges of the table area. The dice start in the tray below it, so its
+                    // bottom edge only counts once they're in.
+                    if d.p.z < hi.y - h { d.entered = true }
+                    var knocked = false
+                    if d.p.x < lo.x + h { d.p.x = lo.x + h; d.v.x = abs(d.v.x) * 0.55; knocked = true }
+                    if d.p.x > hi.x - h { d.p.x = hi.x - h; d.v.x = -abs(d.v.x) * 0.55; knocked = true }
+                    if d.p.z < lo.y + h { d.p.z = lo.y + h; d.v.z = abs(d.v.z) * 0.55; knocked = true }
+                    if d.entered, d.p.z > hi.y - h { d.p.z = hi.y - h; d.v.z = -abs(d.v.z) * 0.55; knocked = true }
+                    if knocked { d.w = d.w * 0.7 + SIMD3(r(-5, 5), r(-5, 5), r(-5, 5)) }
+
+                    // Lying flat and all but still: it has stopped.
+                    let calm = touching && simd_length(d.v) < 28 && simd_length(d.w) < 0.9 && Self.sideOnTop(d.q).level > 0.9975
+                    d.calm = calm ? d.calm + 1 : 0
+                    if d.calm >= 6, d.entered {
+                        let lying = Pose(position: d.p, orientation: d.q)
+                        let flat = Self.squaredUp(lying, half: h)
+                        d.asleep = (frame, lying)
+                        d.p = flat.position; d.q = flat.orientation
+                        d.v = .zero; d.w = .zero
+                    }
+                    dice[i] = d
+                }
+
+                // Dice knocking into each other, as round-ish things.
+                for i in 0..<n { for j in (i + 1)..<max(i + 1, n) {
+                    if dice[i].asleep != nil, dice[j].asleep != nil { continue }
+                    guard abs(dice[i].p.y - dice[j].p.y) < e else { continue }
+                    var gap = SIMD2(dice[i].p.x - dice[j].p.x, dice[i].p.z - dice[j].p.z)
+                    let dist = simd_length(gap)
+                    guard dist < e * 1.08, dist > 0.001 else { continue }
+                    gap /= dist
+                    let push = (e * 1.08 - dist) / 2
+                    dice[i].p.x += gap.x * push; dice[i].p.z += gap.y * push
+                    dice[j].p.x -= gap.x * push; dice[j].p.z -= gap.y * push
+                    let closing = (dice[i].v.x - dice[j].v.x) * gap.x + (dice[i].v.z - dice[j].v.z) * gap.y
+                    if closing < 0 {
+                        let kick = closing * 0.85
+                        dice[i].v.x -= kick * gap.x; dice[i].v.z -= kick * gap.y
+                        dice[j].v.x += kick * gap.x; dice[j].v.z += kick * gap.y
+                        let jolt = min(1, -closing / 500)
+                        dice[i].w += SIMD3(r(-7, 7), r(-3, 3), r(-7, 7)) * jolt
+                        dice[j].w += SIMD3(r(-7, 7), r(-3, 3), r(-7, 7)) * jolt
+                        if closing < -40 { hits.append((Double(frame) / Self.rate, Double(min(1, -closing / 1800)))) }
+                    }
+                    // A die that was lying still gets going again.
+                    if closing < -25 || push > 0.6 {
+                        dice[i].asleep = nil; dice[i].calm = 0
+                        dice[j].asleep = nil; dice[j].calm = 0
+                    }
+                } }
+            }
+            for i in 0..<n {
+                let now = Pose(position: dice[i].p, orientation: dice[i].q)
+                if let rest = dice[i].asleep {
+                    // Squared up over a few frames, too little to see.
+                    let t = min(1, Float(frame - rest.frame + 1) / 8)
+                    poses[i].append(Pose(position: rest.from.position + (now.position - rest.from.position) * t,
+                                         orientation: simd_slerp(rest.from.orientation, now.orientation, t)))
+                } else {
+                    poses[i].append(now)
+                }
+            }
+        }
+        return Attempt(poses: poses, impacts: hits, stopped: dice.map { $0.asleep?.frame }, allIn: !dice.contains { !$0.entered })
     }
 }
 
