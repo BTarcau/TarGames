@@ -31,6 +31,7 @@ struct NewGameView: View {
                     }
 
                     Button {
+                        OwnerName.remember(names[0])
                         onStart((0..<count).map { (name: displayName($0), hive: hives[$0]) })
                     } label: {
                         Text("Start the game").frame(maxWidth: .infinity)
@@ -49,6 +50,8 @@ struct NewGameView: View {
         }
         .onAppear {
             if hives.isEmpty { hives = cards.hives.prefix(4).map(\.id) }
+            // The phone's owner is usually player 1.
+            if names[0].isEmpty { names[0] = OwnerName.suggestion }
         }
     }
 
@@ -197,6 +200,7 @@ struct SoloSetupView: View {
 
                     Button {
                         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        OwnerName.remember(n)
                         onStart(n.isEmpty ? "You" : String(n.prefix(16)), hive, min(strength, cards.paperNest.strengths.count - 1))
                     } label: {
                         Text("Start against the wasps").frame(maxWidth: .infinity)
@@ -211,6 +215,9 @@ struct SoloSetupView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) }
             }
+        }
+        .onAppear {
+            if name.isEmpty { name = OwnerName.suggestion }
         }
     }
 }
