@@ -94,7 +94,7 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
  </main>
 
  <section class="view" id="view-lb" aria-labelledby="lbTitle" hidden>
-  <div class="viewhead"><h1 id="lbTitle">Leaderboard</h1><button type="button" class="linkbtn" id="lbRename"></button></div>
+  <div class="viewhead"><div class="titles"><a class="backlink" href="../">‹ Menu</a><h1 id="lbTitle">Leaderboard</h1></div><button type="button" class="linkbtn" id="lbRename"></button></div>
   <div class="panel">
     <form class="nameform" id="nameForm" hidden>
       <input id="nameInput" maxlength="20" placeholder="Your name, like Dad or Corrie" autocomplete="nickname">
@@ -110,12 +110,12 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
  </section>
 
  <section class="view" id="view-ach" aria-labelledby="achTitle" hidden>
-  <div class="viewhead"><h1 id="achTitle">Awards</h1><p id="achCount"></p></div>
+  <div class="viewhead"><div class="titles"><a class="backlink" href="../">‹ Menu</a><h1 id="achTitle">Awards</h1></div><p id="achCount"></p></div>
   <div class="badges" id="badges"></div>
  </section>
 
  <section class="view" id="view-stats" aria-labelledby="statsTitle" hidden>
-  <div class="viewhead"><h1 id="statsTitle">Stats</h1></div>
+  <div class="viewhead"><div class="titles"><a class="backlink" href="../">‹ Menu</a><h1 id="statsTitle">Stats</h1></div></div>
   <div class="seg statmodes" id="statModes" role="group" aria-label="Which stats">
     <button data-mode="daily">Daily</button><button data-mode="easy">Easy</button><button data-mode="hard">Hard</button>
   </div>
