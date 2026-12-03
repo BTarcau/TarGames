@@ -111,6 +111,8 @@ struct HiveMat: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // The hive's painting, faint, down the right side of the card behind everything.
+        .background { HiveWatermark(hive: session.hive(seat).id).padding(-14) }
         .paperPanel(padding: 14)
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(session.color(seat).opacity(0.55), lineWidth: 1.5))
         .animation(.spring(duration: 0.45, bounce: 0.2), value: p.bees)
@@ -126,25 +128,85 @@ struct HiveMat: View {
     private func missionRow(_ p: PlayerState) -> some View {
         if let index = p.mission {
             let mission = session.cards.missions[index]
-            Button {
-                withAnimation { missionShown.toggle() }
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Image(systemName: missionShown ? "eye.slash" : "eye")
-                        Text(missionShown ? "Your mission: \(mission.name) (\(mission.bonusText(players: session.state.players.count)))" : "Show my secret mission")
-                            .font(.fellCaps(17))
+            if session.sharesDevice {
+                // Passing one phone: hidden until you tap, so the others don't see it.
+                Button {
+                    withAnimation { missionShown.toggle() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Image(systemName: missionShown ? "eye.slash" : "eye")
+                            Text(missionShown ? missionTitle(mission) : "Show my secret mission")
+                                .font(.fellCaps(17))
+                        }
+                        if missionShown {
+                            Text(mission.goal).font(.fell(16, .subheadline))
+                        }
                     }
-                    if missionShown {
-                        Text(mission.goal).font(.fell(16, .subheadline))
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(missionShown ? "Hides it" : "Only you should look")
+            } else {
+                // Your own phone (online or solo): nobody else sees this screen, so it's always shown.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(missionTitle(mission)).font(.fellCaps(17))
+                    Text(mission.goal).font(.fell(16, .subheadline))
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func missionTitle(_ mission: Mission) -> String {
+        "Your mission: \(mission.name) (\(mission.bonusText(players: session.state.players.count)))"
+    }
+}
+
+/// The hive's painting as a watermark: faint, filling the right side of the hive card from top
+/// to bottom and fading out towards the words on the left.
+private struct HiveWatermark: View {
+    let hive: String
+    @Environment(\.colorScheme) private var scheme
+
+    /// How far each painting is pushed off the card's right edge, as a share of its width.
+    /// Heather: about a fifth of the skep's body is past the edge.
+    private static let pastTheEdge: [String: CGFloat] = ["heather": 0.23]
+
+    var body: some View {
+        if let image = Paintings.image("art/hives/\(hive).jpg") {
+            GeometryReader { geo in
+                let width = min(geo.size.width * 0.72, max(geo.size.height, geo.size.width * 0.5))
+                Group {
+                    if scheme == .dark {
+                        // On dark paper the painting is shown as pale lines, like an engraving.
+                        Image(uiImage: image).resizable().scaledToFill()
+                            .frame(width: width, height: geo.size.height)
+                            .clipped()
+                            .grayscale(1).colorInvert()
+                            .blendMode(.screen)
+                            .opacity(0.3)
+                    } else {
+                        Image(uiImage: image).resizable().scaledToFill()
+                            .frame(width: width, height: geo.size.height)
+                            .clipped()
+                            .blendMode(.multiply)
+                            .opacity(0.34)
                     }
                 }
-                .foregroundStyle(Theme.accent)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+                .mask {
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.45)],
+                                   startPoint: .leading, endPoint: .trailing)
+                }
+                .offset(x: width * (Self.pastTheEdge[hive] ?? 0))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(missionShown ? "Hides it" : "Only you should look")
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 }
