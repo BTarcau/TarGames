@@ -128,41 +128,26 @@ struct HiveMat: View {
     private func missionRow(_ p: PlayerState) -> some View {
         if let index = p.mission {
             let mission = session.cards.missions[index]
-            if session.sharesDevice {
-                // Passing one phone: hidden until you tap, so the others don't see it.
-                Button {
-                    withAnimation { missionShown.toggle() }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Image(systemName: missionShown ? "eye.slash" : "eye")
-                            Text(missionShown ? missionTitle(mission) : "Show my secret mission")
-                                .font(.fellCaps(17))
-                        }
-                        if missionShown {
-                            Text(mission.goal).font(.fell(16, .subheadline))
-                        }
-                    }
-                    .foregroundStyle(Theme.accent)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(missionShown ? "Hides it" : "Only you should look")
-            } else {
-                // Your own phone (online or solo): nobody else sees this screen, so it's always shown.
+            Button {
+                withAnimation { missionShown.toggle() }
+            } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(missionTitle(mission)).font(.fellCaps(17))
-                    Text(mission.goal).font(.fell(16, .subheadline))
+                    HStack {
+                        Image(systemName: missionShown ? "eye.slash" : "eye")
+                        Text(missionShown ? "Your mission: \(mission.name) (\(mission.bonusText(players: session.state.players.count)))" : "Show my secret mission")
+                            .font(.fellCaps(17))
+                    }
+                    if missionShown {
+                        Text(mission.goal).font(.fell(16, .subheadline))
+                    }
                 }
+                .foregroundStyle(Theme.accent)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .accessibilityElement(children: .combine)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityHint(missionShown ? "Hides it" : "Only you should look")
         }
-    }
-
-    private func missionTitle(_ mission: Mission) -> String {
-        "Your mission: \(mission.name) (\(mission.bonusText(players: session.state.players.count)))"
     }
 }
 
