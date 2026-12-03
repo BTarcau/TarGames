@@ -14,8 +14,9 @@
 // TG.enterGame in shared/core.js); its back link clears that. So opening TarGames goes straight
 // back to the game someone was in, and shows this menu only after they pressed back.
 var GAMES=[
-  {id:'sudoku',name:'Sudoku',href:'sudoku/',icon:'sudoku/icon-512.png'},
-  {id:'trail',name:'Trail',href:'trail/',icon:'trail/icon-512.png'}
+  // dailyKey: where the game saves today's Daily, for the "done" dot on its icon
+  {id:'sudoku',name:'Sudoku',href:'sudoku/',icon:'sudoku/icon-512.png',dailyKey:'sudoku-g-daily'},
+  {id:'trail',name:'Trail',href:'trail/',icon:'trail/icon-512.png',dailyKey:'trail-g-daily'}
 ];
 (function(){try{
   var id=JSON.parse(localStorage.getItem('tg-game'));
@@ -26,7 +27,10 @@ var GAMES=[
 <style>
 body{min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
 .games{display:grid;grid-template-columns:repeat(2,minmax(0,170px));gap:clamp(20px,7vw,40px);justify-content:center;width:100%}
-.game{display:block;border-radius:24%;line-height:0;-webkit-tap-highlight-color:transparent}
+.game{position:relative;display:block;border-radius:24%;line-height:0;-webkit-tap-highlight-color:transparent}
+/* Today's Daily is done: a green dot with a check on the icon's corner */
+.game .done{position:absolute;top:-7px;right:-7px;width:30px;height:30px;border-radius:50%;background:var(--good);border:3px solid var(--bg);box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+.game .done svg{width:14px;height:14px;stroke:#fff;stroke-width:3.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .game img{width:100%;height:auto;aspect-ratio:1/1;display:block;border-radius:24%;box-shadow:0 6px 18px rgba(10,20,40,.18)}
 .game:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
 @media (prefers-reduced-motion: no-preference){.game img{transition:transform .12s}.game:active img{transform:scale(.95)}}
@@ -39,11 +43,22 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;align
 (function(){
 'use strict';
 const nav=document.getElementById('games');
-for(const g of GAMES){
-  const a=document.createElement('a');a.className='game';a.href=g.href;a.setAttribute('aria-label',g.name);
-  const img=document.createElement('img');img.src=g.icon;img.alt='';img.width=170;img.height=170;
-  a.appendChild(img);nav.appendChild(a);
+const CHECK='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
+function dailyDone(g){const d=TG.store.get(g.dailyKey,null);return !!(d&&d.daily===TG.today()&&d.done);}
+function render(){
+  nav.innerHTML='';
+  for(const g of GAMES){
+    const done=dailyDone(g);
+    const a=document.createElement('a');a.className='game';a.href=g.href;a.setAttribute('aria-label',g.name+(done?', today\'s daily done':''));
+    const img=document.createElement('img');img.src=g.icon;img.alt='';img.width=170;img.height=170;a.appendChild(img);
+    if(done){const dot=document.createElement('span');dot.className='done';dot.innerHTML=CHECK;a.appendChild(dot);}
+    nav.appendChild(a);
+  }
 }
+render();
+// coming back to the menu (or past midnight) refreshes the dots
+window.addEventListener('pageshow',e=>{if(e.persisted)render();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
 TG.lockZoom();
 TG.watchUpdates({files:['./','shared/core.js','shared/base.css'],key:'hub-build'});
 })();
