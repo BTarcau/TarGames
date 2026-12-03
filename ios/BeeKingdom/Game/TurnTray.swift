@@ -59,7 +59,24 @@ struct TurnTray: View {
         .overlay(alignment: .top) {
             Capsule().fill(Theme.Card.honeyLine.opacity(0.6)).frame(width: 40, height: 4).padding(.top, 5)
         }
+        // Before the throw, what each face of the die is for floats above the tray.
+        .overlay(alignment: .top) {
+            if showsLegend {
+                DiceLegend(describer: session.describer)
+                    .padding(.horizontal, 12)
+                    .fixedSize(horizontal: false, vertical: true)
+                    // A zero-high frame on the tray's top edge: the legend hangs up from it.
+                    .frame(height: 0, alignment: .bottom)
+                    .offset(y: -10)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.25), value: showsLegend)
     }
+
+    /// The dice are waiting to be thrown and none are in the air yet.
+    private var showsLegend: Bool { needsThrow && inTheAir.isEmpty }
 
     // MARK: dice
 
