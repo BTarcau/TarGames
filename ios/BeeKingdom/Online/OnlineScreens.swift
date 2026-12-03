@@ -11,6 +11,7 @@ struct OnlineLobbyView: View {
 
     @AppStorage("onlineHive") private var hive = "amber"
     @AppStorage("onlinePlayers") private var players = 3
+    @AppStorage("onlineFollowEachDie") private var followEachDie = true
     @State private var codeText = ""
     @State private var working = false
     @State private var problem: String?
@@ -36,7 +37,7 @@ struct OnlineLobbyView: View {
                     if !hub.matches.isEmpty { yourGames }
                     newGame
                     joinGame
-                    Text("Each player plays on their own iPhone, whenever it's their go. You get a notification when it's your turn, and you can nudge someone who's slow. Follows wait 5 hours and turns 24 hours before the game passes for that player.")
+                    Text("Each player plays on their own iPhone, whenever it's their go. You get a notification when it's your turn, and you can nudge someone who's slow. Follows wait 5 hours and turns 24 hours before the game passes for that player. To stop a game early, anyone can ask from the game menu; it ends when everyone agrees.")
                         .font(.fellItalic(15, .footnote))
                         .foregroundStyle(Theme.muted)
                 }
@@ -57,7 +58,7 @@ struct OnlineLobbyView: View {
             .sheet(isPresented: $inviting) {
                 InviteScreen(players: players) { record in
                     inviting = false
-                    hub.started(record, hive: hive)
+                    hub.started(record, hive: hive, followEachDie: followEachDie)
                 } onCancel: { inviting = false }
                 .ignoresSafeArea()
             }
@@ -128,6 +129,7 @@ struct OnlineLobbyView: View {
             }
             .frame(minHeight: 44)
             HivePicker(cards: cards, hive: $hive)
+            followChoice
             if let startedCode {
                 codeCard(startedCode)
             }
@@ -141,7 +143,7 @@ struct OnlineLobbyView: View {
                 .accessibilityHint("Opens Game Center to invite friends, or to send an invite in Messages")
             }
             Button {
-                Task { await run { startedCode = try await hub.startWithCode(players: players, hive: hive) } }
+                Task { await run { startedCode = try await hub.startWithCode(players: players, hive: hive, followEachDie: followEachDie) } }
             } label: {
                 Label("Start with a join code", systemImage: "number").frame(maxWidth: .infinity)
             }
@@ -150,6 +152,24 @@ struct OnlineLobbyView: View {
         }
         .paperPanel()
         .disabled(!hub.isSignedIn)
+    }
+
+    /// When the others decide whether to follow: after each die (the table rule) or after the turn.
+    private var followChoice: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Following").font(.fellCaps(18, .headline)).foregroundStyle(Theme.ink)
+            Picker("Following", selection: $followEachDie) {
+                Text("After each die").tag(true)
+                Text("After the turn").tag(false)
+            }
+            .pickerStyle(.segmented)
+            Text(followEachDie
+                 ? "As at the table: the others decide after every die you use. The game goes back and forth between phones more often."
+                 : "Quicker online: you play your whole turn, then the others decide on all your dice at once.")
+                .font(.fellItalic(15, .footnote))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func codeCard(_ code: Int) -> some View {
@@ -277,6 +297,7 @@ struct OnlineBar: View {
                         .buttonStyle(PaperButtonStyle(kind: .outline))
                 }
             }
+            if let vote = game.endVote { endVoteRow(vote) }
             if !game.isSetUp {
                 Label("Setting up the game…", systemImage: "hourglass").font(.fell(16, .subheadline))
             } else if let seat = s.decider, seat != game.localSeat {
@@ -331,6 +352,35 @@ struct OnlineBar: View {
         .foregroundStyle(Theme.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
         .paperPanel()
+    }
+
+    /// Someone asked to end the game: this player's answer, or who it's still waiting on.
+    @ViewBuilder private func endVoteRow(_ vote: EndVote) -> some View {
+        let names = game.session.names
+        let asker = vote.proposer == game.localSeat ? "You" : names[vote.proposer]
+        VStack(alignment: .leading, spacing: 8) {
+            if game.endVoteWaitsOnMe {
+                Label("\(asker) asked to end this game. It ends, with no winner, if everyone agrees.", systemImage: "flag.slash")
+                    .font(.fell(17, .body))
+                HStack(spacing: 8) {
+                    Button("Agree to end", systemImage: "checkmark") { game.answerEnd(agree: true) }
+                        .buttonStyle(PaperButtonStyle(kind: .outline))
+                        .accessibilityHint("If everyone agrees, the game ends with no winner")
+                    Button("Keep playing", systemImage: "arrow.uturn.backward") { game.answerEnd(agree: false) }
+                        .buttonStyle(PaperButtonStyle(kind: .primary))
+                        .accessibilityHint("The game carries on and the request is dropped")
+                }
+            } else {
+                let waiting = game.endVoteWaitingOn.map { $0 == game.localSeat ? "you" : names[$0] }
+                Label("\(asker) asked to end this game. Waiting for \(ListFormatter.localizedString(byJoining: waiting)) to agree.",
+                      systemImage: "flag.slash")
+                    .font(.fell(16, .subheadline))
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.honey.opacity(0.3), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func waitingText(_ seat: Int, _ name: String, _ s: GameState) -> String {
@@ -417,5 +467,42 @@ struct OnlineWaitingView: View {
             .padding(16)
         }
         .background(Theme.background.ignoresSafeArea())
+    }
+}
+
+
+/// An online game everyone agreed to end early: no winner, and it doesn't count in the awards.
+struct EndedEarlyView: View {
+    let session: GameSession
+    let onDone: () -> Void
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            Image(systemName: "flag.slash").font(.system(size: 44)).foregroundStyle(Theme.muted)
+            Text("Game ended early").font(Fell.title(30, relativeTo: .title)).foregroundStyle(Theme.ink)
+            Text("Everyone agreed to stop. There's no winner, and it doesn't count in your awards.")
+                .font(.fell(18, .body))
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+            VStack(spacing: 6) {
+                ForEach(session.state.players.indices, id: \.self) { seat in
+                    HStack {
+                        BeeToken(color: session.color(seat), size: 22)
+                        Text(session.names[seat]).font(.fell(18, .body))
+                        Spacer()
+                        Text("\(session.engine.score(session.state.players[seat])) points").font(.fellItalic(17, .body))
+                    }
+                    .foregroundStyle(Theme.ink)
+                }
+            }
+            .paperPanel()
+            Spacer()
+            Button("Back to the Play screen", action: onDone)
+                .buttonStyle(PaperButtonStyle(kind: .primary))
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background)
     }
 }

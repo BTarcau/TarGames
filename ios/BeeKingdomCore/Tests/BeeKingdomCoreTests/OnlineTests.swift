@@ -4,8 +4,8 @@ import Testing
 
 private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
-private func onlineStarted(_ engine: Engine, players: Int = 3, seed: UInt64 = 7) throws -> GameState {
-    var s = engine.newOnlineGame(hives: Array(hiveIDs.prefix(players)), seed: seed)
+private func onlineStarted(_ engine: Engine, players: Int = 3, seed: UInt64 = 7, eachDie: Bool = false) throws -> GameState {
+    var s = engine.newOnlineGame(hives: Array(hiveIDs.prefix(players)), seed: seed, followEachDie: eachDie)
     for seat in 0..<players { s = try engine.apply(.keepMission(0), by: seat, to: s) }
     return s
 }
@@ -20,7 +20,7 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int, now:
 
 @Test func eachSeatSeesOnlyItsOwnMission() throws {
     let engine = Engine(cards: cardSet)
-    let s = engine.newOnlineGame(hives: Array(hiveIDs.prefix(3)), seed: 11)
+    let s = engine.newOnlineGame(hives: Array(hiveIDs.prefix(3)), seed: 11, followEachDie: false)
     for seat in 0..<3 {
         let v = engine.view(s, for: seat)
         #expect(v.players[seat].missionChoices == s.players[seat].missionChoices)
@@ -46,14 +46,14 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int, now:
     let engine = Engine(cards: cardSet)
     var s = playRandomGame(engine, players: 3, seed: 4)
     #expect(s.isOver)
-    s.online = OnlineFollows()
+    s.online = OnlineFollows(eachDie: false)
     let v = engine.view(s, for: 0)
     #expect(v.players.map(\.mission) == s.players.map(\.mission))
 }
 
 @Test func viewsOfferTheSameChoicesAsTheFullGame() throws {
     let engine = Engine(cards: cardSet)
-    var s = engine.newOnlineGame(hives: Array(hiveIDs.prefix(3)), seed: 21)
+    var s = engine.newOnlineGame(hives: Array(hiveIDs.prefix(3)), seed: 21, followEachDie: true)
     var chooser = SeededRandom(seed: 3)
     for _ in 0..<300 {
         guard let seat = s.decider else { break }
@@ -69,7 +69,7 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int, now:
     let engine = Engine(cards: cardSet)
     var host = OnlineHost(engine: engine,
                           match: OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(3)),
-                                                     names: ["A", "B", "C"], seed: 5, now: t0))
+                                                     names: ["A", "B", "C"], seed: 5, followEachDie: false, now: t0))
     // Seat 1's phone sends a move for seat 0.
     #expect(rejection(host, SeatMove(seat: 0, action: .keepMission(0), move: 0), from: 1, now: t0) == OnlineError.notYourSeat)
     // Seat 1 acting when it's seat 0's decision.
@@ -107,7 +107,7 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int, now:
     s = try engine.apply(.follow(.gather), by: 2, to: s)
     #expect(s.phase == .playing && s.active == 1 && s.turn == 2)
     #expect(s.players[1].stats.follows == 1 && s.players[2].stats.follows == 1)
-    #expect(s.online == OnlineFollows())
+    #expect(s.online == OnlineFollows(eachDie: false))
 }
 
 @Test func aFollowerWhoCantPayIsSkipped() throws {
@@ -156,7 +156,7 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int, now:
     let engine = Engine(cards: cardSet)
     var host = OnlineHost(engine: engine,
                           match: OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(3)),
-                                                     names: ["A", "B", "C"], seed: 9, now: t0))
+                                                     names: ["A", "B", "C"], seed: 9, followEachDie: false, now: t0))
     // Mission choice: 24 hours, then the first mission is kept.
     let first = host.match.state.players[0].missionChoices[0]
     do { let late = host.passIfLate(now: t0.addingTimeInterval(23 * 3600)); #expect(!late) }
@@ -194,7 +194,7 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int, now:
 @Test func matchDataFitsInGameCenter() throws {
     let engine = Engine(cards: cardSet)
     var match = OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(5)),
-                                    names: (1...5).map { "Player \($0)" }, seed: 1, now: t0)
+                                    names: (1...5).map { "Player \($0)" }, seed: 1, followEachDie: true, now: t0)
     match.state = playRandomGame(engine, players: 5, seed: 12)
     match.recent = Array(repeating: SeatMove(seat: 0, action: .useDie(0, .fly(bee: 0, to: .track(1), power: nil)), move: 1),
                          count: OnlineMatch.recentKept)
@@ -210,10 +210,10 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int, now:
 /// match data, as with Game Center's turn-based matches. Some moves arrive from the wrong phone,
 /// twice, or out of turn, and some decisions run out of time.
 @discardableResult
-private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64) throws -> OnlineMatch {
+private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64, eachDie: Bool) throws -> OnlineMatch {
     var now = t0
     var saved = try OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(players)),
-                                        names: (0..<players).map { "P\($0)" }, seed: seed, now: now).encoded()
+                                        names: (0..<players).map { "P\($0)" }, seed: seed, followEachDie: eachDie, now: now).encoded()
     var chooser = SeededRandom(seed: seed &* 17 &+ 3)
     var moves = 0
     while true {
@@ -245,7 +245,8 @@ private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64) throws
             }
         }
         checkInvariants(engine, host.match.state, seed: seed)
-        if case .following(_, let queue, _) = host.match.state.phase { #expect(queue.count == 1) }
+        // After the turn, one follower at a time decides; after each die, everyone in turn.
+        if !eachDie, case .following(_, let queue, _) = host.match.state.phase { #expect(queue.count == 1) }
         saved = try host.match.encoded()
         #expect(saved.count < 64_000)
     }
@@ -256,7 +257,8 @@ private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64) throws
 func randomOnlineGamesAlwaysFinish(players: Int) throws {
     let engine = Engine(cards: cardSet)
     for seed in TestDepth.seeds(100) {
-        let match = try playOnlineGame(engine, players: players, seed: seed &+ UInt64(players) * 70_000)
+        // Half the games follow after each die, half after the turn.
+        let match = try playOnlineGame(engine, players: players, seed: seed &+ UInt64(players) * 70_000, eachDie: seed % 2 == 0)
         guard let result = match.state.result else { Issue.record("seed \(seed) never ended"); return }
         #expect(!result.winners.isEmpty)
         #expect(match.state.online != nil)
@@ -273,4 +275,80 @@ func randomOnlineGamesAlwaysFinish(players: Int) throws {
     json["online"] = nil
     let old = try JSONSerialization.data(withJSONObject: json)
     #expect(try JSONDecoder().decode(GameState.self, from: old) == s)
+}
+
+
+// MARK: - Following after each die
+
+@Test func followingAfterEachDieAsksTheOthersRightAway() throws {
+    let engine = Engine(cards: cardSet)
+    var s = withDice(try onlineStarted(engine, eachDie: true), [.nectar, .pollen])
+    for seat in s.players.indices { s.players[seat].pollen = 5 }
+    s = try engine.apply(.useDie(0, .gather), by: 0, to: s)
+    // Both others may follow the first die before the second is used.
+    #expect(s.phase == .following(face: .nectar, queue: [1, 2], cost: 1))
+    s = try engine.apply(.follow(.gather), by: 1, to: s)
+    #expect(s.phase == .following(face: .nectar, queue: [2], cost: 1))
+    s = try engine.apply(.pass, by: 2, to: s)
+    #expect(s.phase == .playing && s.decider == 0)
+    s = try engine.apply(.useDie(1, .gather), by: 0, to: s)
+    #expect(s.phase == .following(face: .pollen, queue: [1, 2], cost: 1))
+    s = try engine.apply(.pass, by: 1, to: s)
+    s = try engine.apply(.pass, by: 2, to: s)
+    s = try engine.apply(.endTurn, by: 0, to: s)
+    // Nobody is asked again after the turn.
+    #expect(s.phase == .playing && s.active == 1)
+    #expect(s.online == OnlineFollows(eachDie: true))
+}
+
+@Test func onlineGamesFromBeforeTheChoiceFollowAfterTheTurn() throws {
+    let engine = Engine(cards: cardSet)
+    let s = try onlineStarted(engine, eachDie: false)
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as! [String: Any]
+    var online = json["online"] as! [String: Any]
+    online["eachDie"] = nil
+    json["online"] = online
+    let old = try JSONDecoder().decode(GameState.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(old.online?.afterTurn == true)
+    #expect(old.followsAfterTurn)
+}
+
+// MARK: - Ending early
+
+@Test func everyoneMustAgreeToEndEarly() throws {
+    let engine = Engine(cards: cardSet)
+    var host = OnlineHost(engine: engine,
+                          match: OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(3)),
+                                                     names: ["A", "B", "C"], seed: 5, followEachDie: true, now: t0))
+    let all = [0, 1, 2]
+    host.proposeEnd(by: 0, stillIn: all)
+    #expect(host.match.endVote == EndVote(proposer: 0, agreed: [0]))
+    #expect(!host.endVoteWaits(on: 0) && host.endVoteWaits(on: 1))
+    host.answerEnd(by: 1, agree: true, stillIn: all)
+    #expect(!host.match.isEndedEarly)
+    // One "keep playing" drops it.
+    host.answerEnd(by: 2, agree: false, stillIn: all)
+    #expect(host.match.endVote == nil && !host.match.isEndedEarly)
+
+    host.proposeEnd(by: 2, stillIn: all)
+    host.answerEnd(by: 0, agree: true, stillIn: all)
+    host.answerEnd(by: 1, agree: true, stillIn: all)
+    #expect(host.match.isEndedEarly && host.match.endVote == nil)
+    #expect(host.match.deadline == nil)
+    // Nothing more can be played, and nobody is passed for.
+    #expect(rejection(host, SeatMove(seat: 0, action: .keepMission(0), move: host.match.moves), from: 0, now: t0) == .endedEarly)
+    do { let late = host.passIfLate(now: t0.addingTimeInterval(1_000_000)); #expect(!late) }
+    let data = try host.match.encoded()
+    #expect(try OnlineMatch.decoded(from: data).isEndedEarly)
+}
+
+@Test func playersWhoLeftDontHoldUpEndingEarly() throws {
+    let engine = Engine(cards: cardSet)
+    var host = OnlineHost(engine: engine,
+                          match: OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(3)),
+                                                     names: ["A", "B", "C"], seed: 5, followEachDie: true, now: t0))
+    host.proposeEnd(by: 0, stillIn: [0, 1, 2])
+    // Seat 2 leaves: once seat 1 agrees, that's everyone still in.
+    host.answerEnd(by: 1, agree: true, stillIn: [0, 1])
+    #expect(host.match.isEndedEarly)
 }

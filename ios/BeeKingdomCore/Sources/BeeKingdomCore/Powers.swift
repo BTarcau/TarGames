@@ -329,8 +329,8 @@ extension Engine {
         case (.reuseDie, .reuse(let d, let effect)):
             resolve(effect, face: s.dice[d].face, ctx: inner, in: &s)
         case (.perFollower(let r), _):
-            if ctx.hasDice(s) && s.online != nil {
-                // Online the follows come after the turn, so this pays out once they're in.
+            if ctx.hasDice(s) && s.followsAfterTurn {
+                // Following after the turn, so this pays out once they're in.
                 s.online!.perFollower.append(r)
             } else {
                 gain(ctx.hasDice(s) ? s.followedBy.count : 0, r, seat: seat, in: &s)

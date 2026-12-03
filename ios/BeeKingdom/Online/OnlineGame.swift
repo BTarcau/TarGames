@@ -21,6 +21,8 @@ final class OnlineGame: Identifiable {
     private let engine: Engine
     /// Which hive the player who starts the game asked for.
     private let startingHive: String?
+    /// How the player who starts the game wants following to work.
+    private let startingFollowEachDie: Bool
 
     nonisolated let id: String
     var localSeat: Int { record.localSeat ?? 0 }
@@ -31,14 +33,16 @@ final class OnlineGame: Identifiable {
 
     private var ticker: Task<Void, Never>?
 
-    init(record: MatchRecord, transport: MatchTransport, cards: CardSet, startingHive: String? = nil) {
+    init(record: MatchRecord, transport: MatchTransport, cards: CardSet, startingHive: String? = nil,
+         startingFollowEachDie: Bool = true) {
         self.record = record
         self.id = record.id
         self.transport = transport
         self.engine = Engine(cards: cards)
         self.startingHive = startingHive
+        self.startingFollowEachDie = startingFollowEachDie
         let names = record.participants.indices.map { "Player \($0 + 1)" }
-        let placeholder = engine.newOnlineGame(hives: Array(cards.hives.prefix(record.participants.count).map(\.id)), seed: 1)
+        let placeholder = engine.newOnlineGame(hives: Array(cards.hives.prefix(record.participants.count).map(\.id)), seed: 1, followEachDie: true)
         session = GameSession(engine: engine, names: names, state: placeholder, viewer: record.localSeat)
         session.savesToDisk = false
         session.online = self
@@ -90,7 +94,7 @@ final class OnlineGame: Identifiable {
             p.isLocal ? transport.playerName : (p.name ?? "Player \(seat + 1)")
         }
         match = OnlineHost.newMatch(engine: engine, hives: Array(hives.prefix(n)), names: names,
-                                    seed: .random(in: 1...UInt64.max), now: .now)
+                                    seed: .random(in: 1...UInt64.max), followEachDie: startingFollowEachDie, now: .now)
         match?.joinCode = record.code.map { JoinCode.text(players: n, code: $0) }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-shortLimits") {
@@ -126,11 +130,13 @@ final class OnlineGame: Identifiable {
         return true
     }
 
-    /// Passes for players who left, or whose time ran out. Returns whether anything changed.
+    /// Passes for players who left, or whose time ran out, and ends the game if the players
+    /// left have all agreed to end it. Returns whether anything changed.
     private func hostStep() -> Bool {
         guard let m = match else { return false }
         var host = OnlineHost(engine: engine, match: m)
-        var changed = false
+        host.checkEndVote(stillIn: stillIn)
+        var changed = host.match != m
         for _ in 0..<200 {
             guard let d = host.match.state.decider else { break }
             let left = record.participants.indices.contains(d) && record.participants[d].status == .left
@@ -148,7 +154,10 @@ final class OnlineGame: Identifiable {
         defer { sending = false }
         do {
             let data = try m.encoded()
-            if let result = m.state.result {
+            if m.isEndedEarly {
+                // No winner: every seat counts as tied with Game Center.
+                try await transport.end(data, in: id, winners: Array(record.participants.indices))
+            } else if let result = m.state.result {
                 try await transport.end(data, in: id, winners: result.winners)
             } else if let next = m.state.decider, next != localSeat {
                 let timeout = max(60, (m.deadline ?? .now).timeIntervalSinceNow)
@@ -165,7 +174,15 @@ final class OnlineGame: Identifiable {
 
     private func message(for seat: Int, in m: OnlineMatch) -> String {
         let name = m.names[seat]
-        if m.state.phase.isFollowing { return "\(name), \(m.names[m.state.active]) finished a turn in Bee Kingdom: follow or pass." }
+        if let vote = m.endVote, !vote.agreed.contains(seat) {
+            return "\(name), \(m.names[vote.proposer]) wants to end your Bee Kingdom game. Do you agree?"
+        }
+        if m.state.phase.isFollowing {
+            let active = m.names[m.state.active]
+            return m.state.online?.afterTurn == false
+                ? "\(name), \(active) used a die in Bee Kingdom: follow or pass."
+                : "\(name), \(active) finished a turn in Bee Kingdom: follow or pass."
+        }
         if case .choosingMission = m.state.phase { return "\(name), pick your secret mission in Bee Kingdom." }
         return "\(name), it's your turn in Bee Kingdom."
     }
@@ -199,6 +216,43 @@ final class OnlineGame: Identifiable {
         if UIAccessibility.isVoiceOverRunning {
             AccessibilityNotification.Announcement(session.state.phase.isFollowing ? "Your follows" : "Your turn").post()
         }
+    }
+
+    // MARK: - Ending the game early
+
+    /// The seats still playing: a player who left doesn't hold up a vote to end the game.
+    var stillIn: [Int] {
+        record.participants.indices.filter { record.participants[$0].isLocal || record.participants[$0].status == .joined }
+    }
+
+    var isEndedEarly: Bool { match?.isEndedEarly == true }
+    var endVote: EndVote? { match?.endVote }
+    /// The game is open on this phone's move and someone has asked to end it.
+    var endVoteWaitsOnMe: Bool {
+        guard let m = match, record.isLocalTurn else { return false }
+        return OnlineHost(engine: engine, match: m).endVoteWaits(on: localSeat)
+    }
+    /// Players still to answer a proposal to end the game.
+    var endVoteWaitingOn: [Int] {
+        guard let vote = match?.endVote else { return [] }
+        return stillIn.filter { !vote.agreed.contains($0) }
+    }
+    /// Asking to end the game is saved with the game, so it can only be done while this phone holds it.
+    var canProposeEnd: Bool { record.isLocalTurn && match?.endVote == nil && !isEndedEarly && match?.state.isOver == false }
+
+    /// Asks the others to end the game early.
+    func proposeEnd() { changeVote { $0.proposeEnd(by: localSeat, stillIn: stillIn) } }
+
+    /// Answers a proposal to end the game early.
+    func answerEnd(agree: Bool) { changeVote { $0.answerEnd(by: localSeat, agree: agree, stillIn: stillIn) } }
+
+    private func changeVote(_ change: (inout OnlineHost) -> Void) {
+        guard let m = match, record.isLocalTurn else { return }
+        var host = OnlineHost(engine: engine, match: m)
+        change(&host)
+        match = host.match
+        publish()
+        Task { await submit() }
     }
 
     // MARK: - Nudges and leaving

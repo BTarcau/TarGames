@@ -7,8 +7,9 @@ import Foundation
 // Game Center's turn-based matches the host is whoever's decision it is, so the host moves from
 // phone to phone with the game: any phone can become the host from the last saved `OnlineMatch`.
 //
-// Following works differently online. Asking every other phone after each die would mean up to
-// nine hand-offs a turn, so the active player plays their whole turn first. Then each other player,
+// Following online is picked when the game is started. After each die (the table rule): the game
+// goes to each other phone after every die the active player uses, which can mean many hand-offs
+// a turn. After the turn: the active player plays their whole turn first, then each other player,
 // in seat order after them, decides on all of that turn's dice in one go (die by die, seeing each
 // result), before the next player's turn starts. See bees/PLAN.md, Phase 4.
 
@@ -21,6 +22,9 @@ public struct FollowOffer: Codable, Hashable, Sendable {
 
 /// An online game's following state.
 public struct OnlineFollows: Codable, Hashable, Sendable {
+    /// Follows come after each die, as at the table. Nil in games started before this was a
+    /// choice, which follow after the turn.
+    public var eachDie: Bool? = nil
     /// The dice the active player has used this turn, in order.
     public var offers: [FollowOffer] = []
     /// Seats still to decide after the turn, the one deciding first.
@@ -30,14 +34,25 @@ public struct OnlineFollows: Codable, Hashable, Sendable {
     /// Lily of the Valley and Crocus Hollow used this turn: they pay out once the follows are in.
     public var perFollower: [Resource] = []
 
-    public init() {}
+    public init(eachDie: Bool) { self.eachDie = eachDie }
+
+    /// The others decide after the turn, on all of its dice at once.
+    public var afterTurn: Bool { eachDie != true }
+
+    /// Ready for the next turn, keeping the game's follow rule.
+    func cleared() -> OnlineFollows { OnlineFollows(eachDie: eachDie ?? false) }
+}
+
+extension GameState {
+    /// An online game whose follows wait for the end of the turn.
+    var followsAfterTurn: Bool { online?.afterTurn ?? false }
 }
 
 extension Engine {
-    /// A new online game: like `newGame`, but following is decided after each turn.
-    public func newOnlineGame(hives: [String], seed: UInt64) -> GameState {
+    /// A new online game: like `newGame`, with following after each die or after the turn.
+    public func newOnlineGame(hives: [String], seed: UInt64, followEachDie: Bool) -> GameState {
         var s = newGame(hives: hives, seed: seed)
-        s.online = OnlineFollows()
+        s.online = OnlineFollows(eachDie: followEachDie)
         return s
     }
 
@@ -75,7 +90,7 @@ extension Engine {
         let active = s.active
         for r in s.online!.perFollower { gain(s.followedBy.count, r, seat: active, in: &s) }
         if !s.online!.perFollower.isEmpty { checkTarget(&s, actor: active) }
-        s.online = OnlineFollows()
+        s.online = s.online!.cleared()
         s.phase = .playing
         endTurn(&s)
     }
@@ -162,6 +177,13 @@ public struct OnlineMatch: Codable, Hashable, Sendable {
     /// Shorter time limits, for testing (nil: `followLimit` and `turnLimit`).
     public var followSeconds: TimeInterval? = nil
     public var turnSeconds: TimeInterval? = nil
+    /// Someone asked to end the game early, and who has agreed so far.
+    public var endVote: EndVote? = nil
+    /// Everyone agreed to end the game early: it's over with no winner. (Optional so games saved
+    /// before this still load.)
+    public var endedEarly: Bool? = nil
+
+    public var isEndedEarly: Bool { endedEarly == true }
 
     public static let recentKept = 40
 
@@ -174,7 +196,7 @@ public struct OnlineMatch: Codable, Hashable, Sendable {
 
     /// When the current decision runs out.
     public var deadline: Date? {
-        guard !state.isOver else { return nil }
+        guard !state.isOver, !isEndedEarly else { return nil }
         if case .following = state.phase { return since.addingTimeInterval(followSeconds ?? Self.followLimit) }
         return since.addingTimeInterval(turnSeconds ?? Self.turnLimit)
     }
@@ -191,6 +213,15 @@ public struct OnlineMatch: Codable, Hashable, Sendable {
     }
 }
 
+/// A proposal to end an online game early. It ends when every player still in the game agrees;
+/// one "keep playing" drops it. Only the phone holding the game can save, so each player answers
+/// the next time the game comes to them.
+public struct EndVote: Codable, Hashable, Sendable {
+    public var proposer: Int
+    /// Seats that agreed, the proposer first.
+    public var agreed: [Int]
+}
+
 public enum OnlineError: Error, Equatable, Sendable {
     /// A phone tried to act for a seat that isn't its own.
     case notYourSeat
@@ -198,6 +229,8 @@ public enum OnlineError: Error, Equatable, Sendable {
     case stale
     /// The engine turned it down (not their decision, or not a legal move).
     case engine(EngineError)
+    /// Everyone agreed to end the game early.
+    case endedEarly
 }
 
 /// The phone running the game. Checks that each move comes from the phone of the seat it's for,
@@ -212,13 +245,15 @@ public struct OnlineHost: Sendable {
     }
 
     /// Starts a new online game.
-    public static func newMatch(engine: Engine, hives: [String], names: [String], seed: UInt64, now: Date) -> OnlineMatch {
-        OnlineMatch(state: engine.newOnlineGame(hives: hives, seed: seed), names: names, now: now)
+    public static func newMatch(engine: Engine, hives: [String], names: [String], seed: UInt64,
+                                followEachDie: Bool, now: Date) -> OnlineMatch {
+        OnlineMatch(state: engine.newOnlineGame(hives: hives, seed: seed, followEachDie: followEachDie), names: names, now: now)
     }
 
     /// Applies a move sent by the phone playing seat `sender`.
     public mutating func receive(_ m: SeatMove, from sender: Int, now: Date) throws {
         guard m.seat == sender else { throw OnlineError.notYourSeat }
+        guard !match.isEndedEarly else { throw OnlineError.endedEarly }
         guard m.move == match.moves else { throw OnlineError.stale }
         try apply(m, now: now)
     }
@@ -227,7 +262,7 @@ public struct OnlineHost: Sendable {
     /// Returns whether it did.
     @discardableResult
     public mutating func passIfLate(now: Date) -> Bool {
-        guard let deadline = match.deadline, now >= deadline,
+        guard !match.isEndedEarly, let deadline = match.deadline, now >= deadline,
               let seat = match.state.decider, let action = engine.defaultAction(in: match.state) else { return false }
         match.timeouts[seat] += 1
         try? apply(SeatMove(seat: seat, action: action, move: match.moves), now: now)
@@ -247,6 +282,38 @@ public struct OnlineHost: Sendable {
         // A new decision gets a fresh clock: a new seat, a new turn, or a follow after a turn.
         // A follower's several dice share one clock, and so do the moves of one turn.
         if match.state.clockKey != before { match.since = now }
+    }
+
+    // MARK: Ending early
+
+    /// `seat` asks the others to end the game early. `stillIn`: the seats still playing (not left).
+    public mutating func proposeEnd(by seat: Int, stillIn: [Int]) {
+        guard !match.state.isOver, !match.isEndedEarly, match.endVote == nil else { return }
+        match.endVote = EndVote(proposer: seat, agreed: [seat])
+        checkEndVote(stillIn: stillIn)
+    }
+
+    /// `seat` answers the proposal: agreeing adds them, and ends the game once everyone still in
+    /// has agreed; keep playing drops the proposal.
+    public mutating func answerEnd(by seat: Int, agree: Bool, stillIn: [Int]) {
+        guard var vote = match.endVote else { return }
+        guard agree else { match.endVote = nil; return }
+        if !vote.agreed.contains(seat) { vote.agreed.append(seat) }
+        match.endVote = vote
+        checkEndVote(stillIn: stillIn)
+    }
+
+    /// Ends the game if everyone still in has agreed (players who left don't hold it up).
+    public mutating func checkEndVote(stillIn: [Int]) {
+        guard let vote = match.endVote, stillIn.allSatisfy(vote.agreed.contains) else { return }
+        match.endVote = nil
+        match.endedEarly = true
+    }
+
+    /// Whether `seat` has a proposal to end the game waiting for their answer.
+    public func endVoteWaits(on seat: Int) -> Bool {
+        guard let vote = match.endVote else { return false }
+        return !vote.agreed.contains(seat)
     }
 
     /// What the phone playing `seat` gets to see.

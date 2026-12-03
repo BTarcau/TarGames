@@ -9,7 +9,9 @@ struct GameFlowView: View {
 
     var body: some View {
         Group {
-            if session.state.result != nil {
+            if session.online?.isEndedEarly == true {
+                EndedEarlyView(session: session, onDone: onFinished)
+            } else if session.state.result != nil {
                 EndScreen(session: session, onDone: onFinished)
             } else if let online = session.online, !online.isSetUp || (session.state.isChoosingMission && session.decider != session.viewer) {
                 OnlineWaitingView(game: online, onLeave: onLeave)
@@ -75,6 +77,7 @@ struct GameScreen: View {
     @State private var missionShown = false
     @State private var confirmEnd = false
     @State private var confirmQuit = false
+    @State private var confirmEndEarly = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var waspSpace
@@ -207,6 +210,11 @@ struct GameScreen: View {
                           return "You still have \(left) \(left == 1 ? "die" : "dice") to use."
                       }(),
                       confirm: "End turn") { session.apply(.endTurn, by: viewer) }
+        .paperConfirm("Ask to end the game?", isPresented: $confirmEndEarly,
+                      message: "Each player is asked on their next move. If everyone agrees, the game ends with no winner and doesn't count in your awards. One \"keep playing\" and it carries on.",
+                      confirm: "Ask everyone", cancel: "Keep playing") {
+            session.online?.proposeEnd()
+        }
         .paperConfirm("Quit this game?", isPresented: $confirmQuit,
                       message: "You leave the online game for good. The others carry on, and the game passes for you from now on.",
                       confirm: "Quit the game", cancel: "Stay in") {
@@ -221,7 +229,12 @@ struct GameScreen: View {
             Menu {
                 Button(session.isOnline ? "Back to the Play screen" : "Leave (the game is saved)", systemImage: "door.left.hand.open", action: onLeave)
                 Button("What happened", systemImage: "list.bullet") { showLog = true }
-                if session.isOnline {
+                if let online = session.online {
+                    if online.endVote == nil {
+                        Button(online.canProposeEnd ? "Ask everyone to end the game" : "Ask to end the game (on your move)",
+                               systemImage: "flag.slash") { confirmEndEarly = true }
+                            .disabled(!online.canProposeEnd)
+                    }
                     Button("Quit this game", systemImage: "xmark.circle", role: .destructive) { confirmQuit = true }
                 }
                 #if DEBUG
@@ -259,7 +272,7 @@ struct GameScreen: View {
 
     private var headerTitle: String {
         if session.isNest(state.active) { return "The wasps' turn" }
-        // Online, the others follow after the turn: say whose follows they are.
+        // Online: say whose follows they are.
         if session.isOnline, state.isFollowing, let seat = state.decider {
             if seat == viewer { return "Your follows" }
             return viewer == state.active ? "Follows on your turn" : "\(session.names[seat])'s follows"

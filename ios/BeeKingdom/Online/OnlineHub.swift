@@ -127,16 +127,17 @@ final class OnlineHub {
 
     // MARK: - Starting and joining
 
-    func open(_ record: MatchRecord, startingHive: String? = nil) {
-        open = OnlineGame(record: record, transport: transport, cards: cards, startingHive: startingHive)
+    func open(_ record: MatchRecord, startingHive: String? = nil, followEachDie: Bool = true) {
+        open = OnlineGame(record: record, transport: transport, cards: cards, startingHive: startingHive,
+                          startingFollowEachDie: followEachDie)
     }
 
     /// A new game, with a code for the others to join with.
-    func startWithCode(players: Int, hive: String) async throws -> Int {
+    func startWithCode(players: Int, hive: String, followEachDie: Bool) async throws -> Int {
         let code = Int.random(in: 1000...9999)
         let record = try await transport.findMatch(players: players, code: code)
         remember(record)
-        open(record, startingHive: hive)
+        open(record, startingHive: hive, followEachDie: followEachDie)
         return code
     }
 
@@ -147,9 +148,9 @@ final class OnlineHub {
     }
 
     /// A game started from Game Center's invite screen.
-    func started(_ record: MatchRecord, hive: String) {
+    func started(_ record: MatchRecord, hive: String, followEachDie: Bool) {
         remember(record)
-        open(record, startingHive: hive)
+        open(record, startingHive: hive, followEachDie: followEachDie)
     }
 
     private func remember(_ record: MatchRecord) {
@@ -170,11 +171,15 @@ final class OnlineHub {
         let names = match?.names ?? r.participants.map { $0.name ?? "?" }
         let others = names.enumerated().filter { $0.offset != r.localSeat }.map(\.element)
         let title = "With " + ListFormatter.localizedString(byJoining: others)
+        if match?.isEndedEarly == true { return (title, "Ended early · everyone agreed") }
         if r.isOver {
             if let result = match?.state.result {
                 return (title, "Finished · won by " + ListFormatter.localizedString(byJoining: result.winners.map { names[$0] }))
             }
             return (title, "Finished")
+        }
+        if let vote = match?.endVote, let seat = r.localSeat, !vote.agreed.contains(seat), r.isLocalTurn {
+            return (title, "\(names[vote.proposer]) wants to end it")
         }
         if r.isLocalTurn { return (title, "Your move") }
         if let seat = r.currentSeat { return (title, "Waiting for \(names.indices.contains(seat) ? names[seat] : "a player")") }

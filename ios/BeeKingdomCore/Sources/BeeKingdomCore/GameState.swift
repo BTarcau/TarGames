@@ -27,7 +27,7 @@ public struct GameState: Codable, Hashable, Sendable {
     public var rng: SeededRandom
     /// Set in a solo game against the Paper Nest.
     public var solo: Solo? = nil
-    /// Set in an online game (each player on their own phone): follows are decided after the turn.
+    /// Set in an online game (each player on their own phone), with how it follows.
     public var online: OnlineFollows? = nil
 
     /// The seat that has to decide next, or nil when the game is over.

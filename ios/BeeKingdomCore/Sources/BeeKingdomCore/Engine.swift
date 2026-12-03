@@ -241,8 +241,8 @@ public struct Engine: Sendable {
             let anyAction = resolve(effect, face: face, ctx: PowerContext(seat: seat, die: i, depth: 0), in: &s)
             checkTarget(&s, actor: seat)
             // Orange Grove: the others follow the action it took, for free.
-            if s.online != nil {
-                // Online: the others decide after the turn, all of its dice at once.
+            if s.followsAfterTurn {
+                // Online, following after the turn: the others decide then, all of its dice at once.
                 s.online!.offers.append(FollowOffer(face: anyAction ?? face, cost: followCost(free: anyAction != nil, s)))
             } else {
                 beginFollowing(anyAction ?? face, free: anyAction != nil, in: &s)
@@ -264,18 +264,18 @@ public struct Engine: Sendable {
             checkTarget(&s, actor: seat)
 
         case .endTurn:
-            if s.online != nil { beginOnlineFollows(&s) } else { endTurn(&s) }
+            if s.followsAfterTurn { beginOnlineFollows(&s) } else { endTurn(&s) }
 
         case .follow(let effect):
             guard case .following(let face, var queue, let cost) = s.phase else { break }
             s = followed(effect, by: seat, in: s)
-            if s.online != nil { nextOnlineFollow(&s); break }
+            if s.followsAfterTurn { nextOnlineFollow(&s); break }
             queue.removeFirst()
             continueFollowing(face, queue, cost: cost, in: &s)
 
         case .pass:
             guard case .following(let face, var queue, let cost) = s.phase else { break }
-            if s.online != nil { nextOnlineFollow(&s); break }
+            if s.followsAfterTurn { nextOnlineFollow(&s); break }
             queue.removeFirst()
             continueFollowing(face, queue, cost: cost, in: &s)
 
