@@ -17,6 +17,12 @@ public struct GameState: Codable, Hashable, Sendable {
     public var turn: Int
     /// Someone has reached the target score: the game ends when the round is finished.
     public var finalRound: Bool
+    /// The first seat to reach the target score (for the First Light mission).
+    public var firstToTarget: Int?
+    /// Seats that have followed one of the active player's dice this turn.
+    public var followedBy: [Int]
+    /// Once-a-turn powers already used this turn, as seat × 100 + meadow number.
+    public var onceUsed: [Int]
     public var result: GameResult?
     public var rng: SeededRandom
 
@@ -25,7 +31,7 @@ public struct GameState: Codable, Hashable, Sendable {
         switch phase {
         case .choosingMission(let seat): seat
         case .playing: active
-        case .following(_, let queue): queue.first
+        case .following(_, let queue, _): queue.first
         case .over: nil
         }
     }
@@ -38,9 +44,9 @@ public enum Phase: Codable, Hashable, Sendable {
     case choosingMission(seat: Int)
     /// The active player is using dice.
     case playing
-    /// The active player just used a die with this face; the seats in `queue` may each pay Pollen
-    /// to copy it, first in the queue deciding first.
-    case following(face: Face, queue: [Int])
+    /// The active player just used a die with this face; the seats in `queue` may each pay `cost`
+    /// Pollen to copy it, first in the queue deciding first.
+    case following(face: Face, queue: [Int], cost: Int)
     case over
 }
 
@@ -103,6 +109,15 @@ public enum Face: String, Codable, Hashable, Sendable, CaseIterable {
 public struct Die: Codable, Hashable, Sendable {
     public var face: Face
     public var used: Bool
+    /// Used up without doing its action: put in the Honey Press or set aside (Mustard Field).
+    /// Such a die can't be used again with Linden Lane.
+    public var spent: Bool = false
+
+    public init(face: Face, used: Bool = false, spent: Bool = false) {
+        self.face = face
+        self.used = used
+        self.spent = spent
+    }
 }
 
 public struct GameResult: Codable, Hashable, Sendable {
@@ -110,6 +125,8 @@ public struct GameResult: Codable, Hashable, Sendable {
     public var scores: [Int]
     /// Whether each seat's kept mission was met.
     public var missionsMet: [Bool]
+    /// Mission points each seat got (the tie bonus when tied with 3 or more players).
+    public var missionPoints: [Int]
     public var winners: [Int]
     /// The top score was shared and the tiebreaker decided it.
     public var wonOnTiebreak: Bool
