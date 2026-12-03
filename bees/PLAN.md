@@ -2,7 +2,7 @@
 
 **Decided 2026-12-03:** Bee Kingdom will be a native iPhone app written in Swift (SwiftUI), for the App Store. The web pages in `bees/` and `design/` stay as the design prototype and card reference; the app is built in a new `ios/` folder.
 
-Where things stand: Phase 0 is done. The app runs on the iPhone simulator with all 40 painted cards, in light and dark mode. The game itself isn't playable yet. Card points, powers and mission bonuses are blank until they're matched by card number from the photos of the original cards.
+Where things stand: Phases 0 and 1 are done. The app runs on the iPhone simulator with all 40 painted cards, in light and dark mode, and the rules engine plays whole games in tests. There are no game screens yet (Phase 2). Card points, powers and mission bonuses are blank until they're matched by card number from the photos of the original cards.
 
 This Mac has what's needed: Xcode 27.2, Swift 6.4 and iPhone simulators. Each phase ends with something you can run on the simulator or your own iPhone. Phases 1–3 run on one phone with no network, so the rules get settled before online play makes bugs harder to find.
 
@@ -28,7 +28,7 @@ This Mac has what's needed: Xcode 27.2, Swift 6.4 and iPhone simulators. Each ph
 
 **How it ended up:** `ios/BeeKingdom.xcodeproj` (open it in Xcode and press Run) and the `ios/BeeKingdomCore` package (`swift test` there). A build step copies `bees/cards.json` and the paintings from `bees/art/` into the app, so they live in one place. Edit card data in `bees/cards.json`, then run `python3 design/cards-to-js.py` to refresh the web's `cards.js`. The app icon is the straw skep in heather. Fonts are registered at launch from `ios/BeeKingdom/Fonts/`.
 
-## Phase 1 — Rules engine (in `BeeKingdomCore`, no screens)
+## Phase 1 — Rules engine (in `BeeKingdomCore`, no screens) ✓ done 2026-12-03
 
 A pure state machine: `newGame(players:seed:)`, `legalActions(for:)`, `apply(_:) -> GameState`. Deterministic, with a seeded dice roller, so the same seed and moves always give the same game. Online play reuses it as is.
 
@@ -46,6 +46,21 @@ A pure state machine: `newGame(players:seed:)`, `legalActions(for:)`, `apply(_:)
 **Tests:** Swift Testing, run with `swift test`: scripted games with known totals, plus thousands of random legal games to catch stuck states.
 
 **Done when:** random games always finish with a winner and no illegal state.
+
+**How it ended up:** `Engine` in `ios/BeeKingdomCore/Sources/BeeKingdomCore/`: `newGame(hives:seed:)`, `legalActions(in:for:)`, `apply(_:by:to:)`. The state (`GameState`) is a plain value that can be saved as JSON and sent to another phone; the dice come from a seeded generator kept inside it. `swift test` in `ios/BeeKingdomCore` runs 25 tests: one per rule, plus 2,000 random games (400 for each of 1–5 players) that check after every move that no meadow is lost or doubled, resources stay between 0 and 7, and every game ends with a winner. Random games last about 20–27 rounds with 2–5 players.
+
+Stand-ins until the card photos are in (Phase 3): a meadow with blank points is worth 2–4 and its track is 2–4 steps; a blank mission bonus is 3. Powers are short codes in the `power` field of `cards.json`: `nectar+2`, `pollen+1`, `dance`, `buzz`, `advance` (any track), `fly`. Other codes do nothing until written.
+
+Rule choices to check against the rulebook (each is one number or line in `Rules` or `Engine`):
+- A reroll costs 1 Nectar and rerolls any of your unused dice. Following costs 1 Pollen.
+- Meadows on the table: number of players + 2.
+- Sip Nectar counts bees landed on Nectar flowers plus bees at home. Bees on claim tracks don't gather.
+- A bee joining a claim track starts on step 0 and claims the meadow when it moves past the last step. Claiming sends every bee at that meadow home, everyone's.
+- Growing the hive is paid all in Nectar or all in Pollen, adds bees at once and dice from your next turn.
+- Followers decide one at a time in seat order after the active player.
+- Ties: most meadows claimed, then most Nectar and Pollen left; still tied means a shared win.
+- "Most" missions need at least one, and a tie for the most counts for everyone tied.
+- Hives don't have their own actions yet, so Tend the Garden only uses claimed meadows' powers.
 
 ## Phase 2 — Playable on one phone (pass-and-play, for testing)
 

@@ -21,11 +21,11 @@ public struct CardSet: Decodable, Sendable {
     }
 }
 
-public enum Resource: String, Decodable, Sendable {
+public enum Resource: String, Codable, Hashable, Sendable, CaseIterable {
     case nectar = "N", pollen = "P"
 }
 
-public enum ClaimTrack: String, Decodable, Sendable {
+public enum ClaimTrack: String, Codable, Hashable, Sendable {
     case waggleDance = "dance", buzz = "buzz"
     public var name: String { self == .waggleDance ? "Waggle Dance" : "Buzz" }
 }
