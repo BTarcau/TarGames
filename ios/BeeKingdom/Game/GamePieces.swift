@@ -149,32 +149,41 @@ struct SectionLabel: View {
 struct PaperButtonStyle: ButtonStyle {
     enum Kind { case primary, outline, honey, quiet }
     var kind: Kind = .outline
+    /// Rounded corners instead of a pill, for buttons that may run to more than one line.
+    var corner: CGFloat? = nil
+    var fontSize: CGFloat = 18
 
     func makeBody(configuration: Configuration) -> some View {
-        PaperButtonBody(configuration: configuration, kind: kind)
+        PaperButtonBody(configuration: configuration, kind: kind, corner: corner, fontSize: fontSize)
     }
 
     private struct PaperButtonBody: View {
         let configuration: Configuration
         let kind: Kind
+        let corner: CGFloat?
+        let fontSize: CGFloat
         @Environment(\.isEnabled) private var enabled
+
+        private var shape: AnyShape {
+            if let corner { AnyShape(RoundedRectangle(cornerRadius: corner, style: .continuous)) } else { AnyShape(Capsule()) }
+        }
 
         var body: some View {
             configuration.label
-                .font(.custom(Fell.smallCaps, size: 18, relativeTo: .headline))
+                .font(.custom(Fell.smallCaps, size: fontSize, relativeTo: .headline))
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, corner == nil ? 14 : 8)
                 .frame(minHeight: 46)
                 .foregroundStyle(kind == .primary ? Theme.onAccent : Theme.ink)
                 .background {
                     switch kind {
-                    case .primary: Capsule().fill(Theme.accent)
-                    case .honey: Capsule().fill(Theme.honey)
-                    case .outline: Capsule().strokeBorder(Theme.ink.opacity(0.6), lineWidth: 1.2)
-                    case .quiet: Capsule().fill(Theme.panel)
+                    case .primary: shape.fill(Theme.accent)
+                    case .honey: shape.fill(Theme.honey)
+                    case .outline: shape.stroke(Theme.ink.opacity(0.6), lineWidth: 1.2)
+                    case .quiet: shape.fill(Theme.panel)
                     }
                 }
-                .contentShape(Capsule())
+                .contentShape(shape)
                 .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
         }
     }

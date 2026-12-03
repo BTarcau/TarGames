@@ -262,32 +262,44 @@ private struct PageMoves: View {
             if options.count > 3 {
                 Button(action: onList) { Text("Choose how · \(options.count) ways").frame(maxWidth: .infinity) }
                     .buttonStyle(PaperButtonStyle(kind: .primary))
+            } else if options.count == 2 {
+                // Two ways: side by side, the same height.
+                HStack(spacing: 8) {
+                    ForEach(Array(options.enumerated()), id: \.element.id) { k, option in
+                        optionButton(option, primary: k == 0, compact: true)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
             } else {
                 ForEach(Array(options.enumerated()), id: \.element.id) { k, option in
-                    Button {
-                        if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
-                    } label: {
-                        VStack(spacing: 0) {
-                            Text(label(option)).lineLimit(2).minimumScaleFactor(0.75)
-                            if let leaf = option.leaf {
-                                Text(leaf.outcome.isEmpty ? MoveWords.nothing(leaf.action) : leaf.outcome)
-                                    .font(.fellItalic(14, .footnote))
-                                    .opacity(0.85)
-                            } else {
-                                Text("then choose which").font(.fellItalic(14, .footnote)).opacity(0.85)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 3)
-                    }
-                    .buttonStyle(PaperButtonStyle(kind: k == 0 ? .primary : .outline))
-                    .accessibilityHint(option.leaf == nil ? "More to choose" : "Does it now")
+                    optionButton(option, primary: k == 0, compact: false)
                 }
             }
         }
         .onAppear(perform: skipSingleSteps)
         .onChange(of: prefix) { skipSingleSteps() }
         .animation(.easeOut(duration: 0.18), value: prefix)
+    }
+
+    private func optionButton(_ option: Option, primary: Bool, compact: Bool) -> some View {
+        Button {
+            if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
+        } label: {
+            VStack(spacing: 1) {
+                Text(label(option)).lineLimit(compact ? 3 : 2).minimumScaleFactor(0.75)
+                if let leaf = option.leaf {
+                    Text(leaf.outcome.isEmpty ? MoveWords.nothing(leaf.action) : leaf.outcome)
+                        .font(.fellItalic(compact ? 12 : 14, .footnote))
+                        .opacity(0.85)
+                } else {
+                    Text("then choose which").font(.fellItalic(compact ? 12 : 14, .footnote)).opacity(0.85)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, compact ? 6 : 3)
+        }
+        .buttonStyle(PaperButtonStyle(kind: primary ? .primary : .outline, corner: 12, fontSize: compact ? 15 : 18))
+        .accessibilityHint(option.leaf == nil ? "More to choose" : "Does it now")
     }
 
     /// The only move on the card says all of what it does; otherwise the step is the label.

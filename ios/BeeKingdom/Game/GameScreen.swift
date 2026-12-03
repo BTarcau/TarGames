@@ -771,13 +771,23 @@ struct GameScreen: View {
                 .font(.fell(16, .subheadline))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            if let online = state.online, online.offers.count > 1 {
-                Text("Die \(online.offer + 1) of \(online.offers.count) from \(session.names[state.active])'s turn")
-                    .font(.fellItalic(15, .subheadline))
-                    .foregroundStyle(Theme.muted)
-            }
-            if let deadline = session.online?.deadline {
-                Countdown(deadline: deadline, prefix: "Passes by itself in")
+            // Which die this is and how long is left, on one line.
+            let which: String? = state.online.flatMap { $0.offers.count > 1 ? "Die \($0.offer + 1) of \($0.offers.count)" : nil }
+            let deadline = session.online?.deadline
+            if which != nil || deadline != nil {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let which {
+                        Text(which)
+                            .font(.fellItalic(15, .subheadline))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    Spacer(minLength: 4)
+                    if let deadline {
+                        Countdown(deadline: deadline, prefix: "Passes by itself in")
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
         }
     }
