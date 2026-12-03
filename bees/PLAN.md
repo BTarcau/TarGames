@@ -2,7 +2,7 @@
 
 **Decided 2026-12-03:** Bee Kingdom will be a native iPhone app written in Swift (SwiftUI), for the App Store. The web pages in `bees/` and `design/` stay as the design prototype and card reference; the app is built in a new `ios/` folder.
 
-Where things stand: Phases 0–3 are done, and Phase 4 (online play) is built and tested on simulators; it still needs a test on real iPhones (see Phase 4). The app runs with all 40 painted cards, in light and dark mode; pass-and-play, solo against the Paper Nest and online play each on their own iPhone.
+Where things stand: Phases 0–3 are done, and Phase 4 (online play) is built and tested on simulators; a first game on real devices (an iPhone and an iPad, through Game Center) worked; a fuller test with three players is still to come (see Phase 4). The app runs with all 40 painted cards, in light and dark mode; pass-and-play, solo against the Paper Nest and online play each on their own iPhone.
 
 **Decided 2026-12-03:** the iPhone app ships as **TarGames**, with Bee Kingdom as one game inside it (Sudoku and Trail may join later). Bundle ID `com.targames.app` on the Ben Tarcau developer team (T5C5GL2LW4), App Store Connect record "TarGames" (SKU `targames`) with Game Center on.
 
@@ -190,6 +190,8 @@ The other choice is our own Cloudflare server, like the family leaderboard. It w
 3. Play a few rounds: each player should get a notification when it's their turn or their follows, and Remind should reach the other phone.
 4. Close the app on one phone in the middle of its turn, then open it again and carry on; and leave one phone closed past a follow's 5 hours to see the game pass for it (or build with `-shortLimits` set in the scheme to try it in a minute).
 5. Put one phone on mobile data and the others on Wi-Fi.
+
+**Real-device test, 2026-12-03:** an online game between the iPhone 18 Pro Max (Bee One) and Lilly's iPad (Bee Two), signed in to Game Center with sandbox accounts and installed from Xcode, worked. Still to try: a third player, the join code, the 5-hour pass and a phone on mobile data.
 
 ## Phase 5 — Awards, stats and leaderboard
 
