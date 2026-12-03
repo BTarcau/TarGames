@@ -128,26 +128,41 @@ struct HiveMat: View {
     private func missionRow(_ p: PlayerState) -> some View {
         if let index = p.mission {
             let mission = session.cards.missions[index]
-            Button {
-                withAnimation { missionShown.toggle() }
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Image(systemName: missionShown ? "eye.slash" : "eye")
-                        Text(missionShown ? "Your mission: \(mission.name) (\(mission.bonusText(players: session.state.players.count)))" : "Show my secret mission")
-                            .font(.fellCaps(17))
+            if session.sharesDevice {
+                // Passing one phone: hidden until you tap, so the others don't see it.
+                Button {
+                    withAnimation { missionShown.toggle() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Image(systemName: missionShown ? "eye.slash" : "eye")
+                            Text(missionShown ? missionTitle(mission) : "Show my secret mission")
+                                .font(.fellCaps(17))
+                        }
+                        if missionShown {
+                            Text(mission.goal).font(.fell(16, .subheadline))
+                        }
                     }
-                    if missionShown {
-                        Text(mission.goal).font(.fell(16, .subheadline))
-                    }
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(Theme.accent)
+                .buttonStyle(.plain)
+                .accessibilityHint(missionShown ? "Hides it" : "Only you should look")
+            } else {
+                // Your own phone (online or solo): nobody else sees this screen, so it's always shown.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(missionTitle(mission)).font(.fellCaps(17))
+                    Text(mission.goal).font(.fell(16, .subheadline))
+                }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(missionShown ? "Hides it" : "Only you should look")
         }
+    }
+
+    private func missionTitle(_ mission: Mission) -> String {
+        "Your mission: \(mission.name) (\(mission.bonusText(players: session.state.players.count)))"
     }
 }
 
@@ -157,9 +172,13 @@ private struct HiveWatermark: View {
     let hive: String
     @Environment(\.colorScheme) private var scheme
 
-    /// How far each painting is pushed off the card's right edge, as a share of its width.
-    /// Heather: about a fifth of the skep's body is past the edge.
-    private static let pastTheEdge: [String: CGFloat] = ["heather": 0.23]
+    /// How far each painting is pushed off the card's right edge, as a share of its width, so
+    /// its main shape sits clear of the words. Heather and Amber: about a fifth of the skep's
+    /// body, or the oak's trunk, is past the edge. Clover: the box just crosses it. Bluebell's
+    /// wall fills its painting, so it moves as far as Heather. Rosehip's comb is already clear.
+    private static let pastTheEdge: [String: CGFloat] = ["heather": 0.23, "amber": 0.33, "clover": 0.18, "bluebell": 0.23]
+    /// Bluebell's stone wall is dense all over, so it's drawn fainter than the others.
+    private static let faint: [String: Double] = ["bluebell": 0.26]
 
     var body: some View {
         if let image = Paintings.image("art/hives/\(hive).jpg") {
@@ -179,7 +198,7 @@ private struct HiveWatermark: View {
                             .frame(width: width, height: geo.size.height)
                             .clipped()
                             .blendMode(.multiply)
-                            .opacity(0.34)
+                            .opacity(Self.faint[hive] ?? 0.34)
                     }
                 }
                 .mask {

@@ -104,6 +104,8 @@ final class GameSession: Identifiable {
     /// Set for an online game: moves go to the host instead of straight to the engine.
     weak var online: OnlineGame?
     var isOnline: Bool { online != nil }
+    /// Several players passing one phone: the only game where a mission has to be hidden on screen.
+    var sharesDevice: Bool { !isOnline && !isSolo }
     /// Online: how many moves had been made when the state last arrived.
     private var onlineMoves: Int?
 
