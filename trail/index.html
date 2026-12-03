@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Trail">
+<meta name="theme-color" content="#2f5bd3">
+<title>Trail</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Lexend:wght@300;400;600&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<style>
+/* Layout: one centered column — header, level tabs, rules, square board, tools, then the extras */
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.titles{min-width:0}
+.playsub{font-size:.8rem;color:var(--muted);margin-top:1px}
+.playsub b{color:var(--ink);font-weight:600}
+.levels button{font-size:.85rem;display:flex;align-items:center;justify-content:center;gap:5px}
+.levels .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.levels button[aria-pressed="true"] .dot{background:var(--on-accent)}
+.stats{display:flex;gap:14px;font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums;flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
+.stats b{color:var(--ink);font-weight:600}
+.newbest{color:var(--good);font-weight:600}
+.rules{margin:0;font-size:.82rem;color:var(--muted);line-height:1.4}
+.rules b{color:var(--ink);font-weight:600}
+
+.tboard{width:100%;aspect-ratio:1/1;background:var(--paper);border:2px solid var(--line-strong);border-radius:14px;overflow:hidden;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+.tboard svg{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
+.tboard .grid{stroke:var(--line);stroke-width:2}
+.tboard .on{fill:var(--accent-soft)}
+.tboard .trail{fill:none;stroke:var(--accent);stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.tboard .num circle{fill:var(--paper);stroke:var(--line-strong);stroke-width:4}
+.tboard .num text{fill:var(--ink);font:700 40px var(--display);text-anchor:middle;dominant-baseline:central}
+.tboard .num.hit circle{fill:var(--accent);stroke:var(--accent)}
+.tboard .num.hit text{fill:var(--on-accent)}
+.tboard .num.next circle{stroke:var(--gold);stroke-width:7}
+.tboard .head{fill:var(--accent)}
+.tboard.won .trail{stroke:var(--good)}
+.tboard.won .on{fill:var(--good-soft)}
+.tboard.won .num.hit circle{fill:var(--good);stroke:var(--good)}
+
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tool{display:flex;justify-content:center;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:10px 0;font:400 .82rem var(--body);cursor:pointer;white-space:nowrap}
+.tool svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool:disabled{opacity:.4;cursor:default}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.foot label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.foot button{font:500 .85rem var(--body);border:1px solid var(--line-strong);background:transparent;color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+.banner{background:var(--paper);border:1px solid var(--good);border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.banner strong{font-family:var(--display);font-size:1.1rem;color:var(--good)}
+.banner .sub{font-size:.85rem;color:var(--muted)}
+.banner button{font:500 .85rem var(--body);border:0;background:var(--good);color:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.statmodes{grid-template-columns:repeat(3,1fr)}
+.tabbar .tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (min-width:700px){.wrap{max-width:560px}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+ <main class="view" id="view-play">
+  <header>
+    <div class="titles"><a class="backlink" href="../">‹ All games</a><h1>Trail</h1><div class="playsub" id="playSub" hidden></div></div>
+    <div class="stats"><span>Time <b id="timer">0:00</b></span><span>Best <b id="best">–</b></span></div>
+  </header>
+
+  <div class="seg levels" id="levels" role="group" aria-label="Level" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <button data-mode="daily">Daily<span class="dot" id="dailyDot" hidden></span></button>
+    <button data-mode="easy">Easy</button>
+    <button data-mode="hard">Hard</button>
+  </div>
+
+  <div id="banner" class="banner" hidden>
+    <div><strong id="bannerTitle">Solved</strong><div class="sub" id="bannerText"></div></div>
+    <button id="againBtn">New puzzle</button>
+  </div>
+
+  <p class="rules" id="rules">Start at <b>1</b> and drag one trail through <b>every square</b>, passing the numbers in order. Drag back to undo a step.</p>
+
+  <div class="tboard" id="board"><svg id="svg" role="img" aria-label="Trail board"></svg></div>
+
+  <div class="tools">
+    <button class="tool" id="undoBtn"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>Undo</button>
+    <button class="tool" id="clearBtn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Start over</button>
+    <button class="tool" id="hintBtn"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
+  </div>
+
+  <div class="foot">
+    <label><input type="checkbox" id="soundOn" checked> Sound</label>
+    <button id="newBtn">New puzzle</button>
+  </div>
+ </main>
+
+ <section class="view" id="view-lb" aria-labelledby="lbTitle" hidden>
+  <div class="viewhead"><h1 id="lbTitle">Leaderboard</h1><button type="button" class="linkbtn" id="lbRename"></button></div>
+  <div class="panel">
+    <form class="nameform" id="nameForm" hidden>
+      <input id="nameInput" maxlength="20" placeholder="Your name, like Dad or Corrie" autocomplete="nickname">
+      <button type="submit">Join</button>
+    </form>
+    <div class="seg lbtabs" role="group" aria-label="Leaderboard">
+      <button id="lb-daily" aria-pressed="true">Today's daily</button>
+      <button id="lb-best" aria-pressed="false">Best times</button>
+    </div>
+    <div class="board-lb" id="lbList"></div>
+    <div class="lbnote" id="lbNote"></div>
+  </div>
+ </section>
+
+ <section class="view" id="view-ach" aria-labelledby="achTitle" hidden>
+  <div class="viewhead"><h1 id="achTitle">Awards</h1><p id="achCount"></p></div>
+  <div class="badges" id="badges"></div>
+ </section>
+
+ <section class="view" id="view-stats" aria-labelledby="statsTitle" hidden>
+  <div class="viewhead"><h1 id="statsTitle">Stats</h1></div>
+  <div class="seg statmodes" id="statModes" role="group" aria-label="Which stats">
+    <button data-mode="daily">Daily</button><button data-mode="easy">Easy</button><button data-mode="hard">Hard</button>
+  </div>
+  <div class="panel">
+    <div class="panelhead"><h2 id="perfTitle">Easy stats</h2></div>
+    <div class="perfgrid">
+      <div><span>Played</span><b id="stPlayed">0</b></div>
+      <div><span>Solved</span><b id="stSolved">0</b><em id="stRate"></em></div>
+      <div><span>Best time</span><b id="stBest">–</b></div>
+      <div><span>Average time</span><b id="stAvg">–</b></div>
+      <div><span>Perfect</span><b id="stPerfect">0</b><em>no hints</em></div>
+      <div><span id="stStreakLbl">Win streak</span><b id="stStreak">0</b><em id="stBestStreak"></em></div>
+    </div>
+  </div>
+ </section>
+</div>
+
+<nav class="tabbar" aria-label="Sections">
+  <div class="tabs">
+    <button type="button" data-view="play"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 8v8h8V8"/></svg>Play</button>
+    <button type="button" data-view="lb" id="tab-lb"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>Leaders</button>
+    <button type="button" data-view="ach"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M9 8.6 6.5 3h4l1.5 3.2L13.5 3h4L15 8.6"/></svg>Awards<span class="tdot" id="achDot" hidden></span></button>
+    <button type="button" data-view="stats"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>Stats</button>
+  </div>
+</nav>
+
+<script src="../shared/core.js"></script>
+<script src="engine.js"></script>
+<script>
+(function(){
+'use strict';
+const T=window.TrailEngine;
+const {store,today,dayBefore,fmt}=TG;
+const $=id=>document.getElementById(id);
+const GAME='trail',MAX_HINTS=3; // more hints than this: the solve can't be a best time
+const MODES={daily:'Daily',easy:'Easy',hard:'Hard'};
+const svg=$('svg'),NS='http://www.w3.org/2000/svg';
+
+// ---------- stats ----------
+function blankStats(){return {played:0,solved:0,time:0,perfect:0,best:null,streak:0,bestStreak:0,lastDate:null};}
+function getStats(){const all=store.get('trail-stats',{})||{};for(const m in MODES)all[m]=Object.assign(blankStats(),all[m]||{});return all;}
+function putStats(all){store.set('trail-stats',all);}
+function dailyStreakNow(st){if(!st.lastDate)return 0;const t=today();return (st.lastDate===t||st.lastDate===dayBefore(t))?st.streak:0;}
+
+// ---------- game state ----------
+// S.path is the list of squares on the trail so far, starting at the 1.
+let S=null,tick=null,view='play';
+const key=m=>'trail-g-'+m;
+function save(){if(S)store.set(key(S.mode),S);}
+function makeGame(mode){
+  const p=mode==='daily'?T.daily(today()):T.generate(mode);
+  return {mode,N:p.N,nums:p.nums,sol:p.sol,K:p.K,daily:p.daily||null,path:[],hist:[],hints:0,time:0,started:false,done:false,counted:false};
+}
+function openMode(mode){
+  if(S)save();
+  const g=store.get(key(mode),null);
+  const fresh=g&&g.sol&&(mode==='daily'?g.daily===today():(!g.done&&g.path.length>0));
+  if(fresh){activate(g);return;}
+  TG.withBusy('Making a puzzle…',()=>activate(makeGame(mode)));
+}
+function activate(g){S=g;store.set('trail-mode',S.mode);showView('play');buildBoard();render();startTimer();save();}
+function newGame(){
+  if(!S||S.mode==='daily')return;
+  if(!S.done&&S.counted){const all=getStats();all[S.mode].streak=0;putStats(all);}
+  const m=S.mode;TG.withBusy('Making a puzzle…',()=>activate(makeGame(m)));
+}
+function startTimer(){clearInterval(tick);tick=setInterval(()=>{if(S&&S.started&&!S.done&&!document.hidden&&view==='play'){S.time++;$('timer').textContent=fmt(S.time);if(S.time%5===0)save();}},1000);}
+function startClock(){if(!S.started){S.started=true;}if(!S.counted){S.counted=true;const all=getStats();all[S.mode].played++;putStats(all);}}
+
+// ---------- trail rules ----------
+const C=()=>S.N*S.N;
+function nextNumber(){let n=1;for(const c of S.path)if(S.nums[c])n++;return n;}
+function head(){return S.path[S.path.length-1];}
+function canAdd(c){
+  if(S.path.includes(c))return false;
+  if(!S.path.length)return S.nums[c]===1;
+  if(S.nums[head()]===S.K)return false; // the last number ends the trail
+  if(!T.adjacent(S.N,head(),c))return false;
+  return !S.nums[c]||S.nums[c]===nextNumber();
+}
+function snapshot(){S.hist.push(S.path.slice());if(S.hist.length>200)S.hist.shift();}
+function checkWin(){if(S.path.length===C()&&S.nums[head()]===S.K)win();}
+
+// ---------- drawing ----------
+let cellEls=[],trailEl=null,headEl=null,numEls=[];
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function center(c){return [(c%S.N)*100+50,Math.floor(c/S.N)*100+50];}
+function buildBoard(){
+  const N=S.N;svg.innerHTML='';svg.setAttribute('viewBox','0 0 '+N*100+' '+N*100);
+  cellEls=[];numEls=[];
+  for(let c=0;c<N*N;c++)cellEls.push(el('rect',{x:(c%N)*100,y:Math.floor(c/N)*100,width:100,height:100,fill:'transparent'},svg));
+  const g=el('g',{class:'grid'},svg);
+  for(let k=1;k<N;k++){el('line',{x1:k*100,y1:0,x2:k*100,y2:N*100},g);el('line',{x1:0,y1:k*100,x2:N*100,y2:k*100},g);}
+  trailEl=el('polyline',{class:'trail','stroke-width':44},svg);
+  headEl=el('circle',{class:'head',r:16},svg);
+  for(let c=0;c<N*N;c++)if(S.nums[c]){
+    const [x,y]=center(c),grp=el('g',{class:'num'},svg);
+    el('circle',{cx:x,cy:y,r:31},grp);const t=el('text',{x,y},grp);t.textContent=S.nums[c];
+    numEls.push([c,grp]);
+  }
+}
+function render(){
+  if(!S)return;
+  const on=new Set(S.path);
+  cellEls.forEach((r,c)=>r.setAttribute('class',on.has(c)?'on':''));
+  trailEl.setAttribute('points',S.path.map(c=>center(c).join(',')).join(' '));
+  if(S.path.length&&!S.done){const [x,y]=center(head());headEl.setAttribute('cx',x);headEl.setAttribute('cy',y);headEl.style.display='';}else headEl.style.display='none';
+  const nx=nextNumber();
+  for(const [c,g] of numEls)g.setAttribute('class','num'+(on.has(c)?' hit':'')+(!S.done&&S.nums[c]===nx?' next':''));
+  $('board').classList.toggle('won',S.done);
+  svg.setAttribute('aria-label','Trail board, '+S.path.length+' of '+C()+' squares filled');
+  $('timer').textContent=fmt(S.time);
+  $('undoBtn').disabled=S.done||!S.hist.length;$('clearBtn').disabled=S.done||!S.path.length;$('hintBtn').disabled=S.done;
+  // mode bar
+  document.querySelectorAll('#levels button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
+  const d=store.get(key('daily'),null);$('dailyDot').hidden=!!(d&&d.daily===today()&&d.done);
+  const isDaily=S.mode==='daily',sub=$('playSub');sub.hidden=!isDaily;
+  if(isDaily){const [y,m,dd]=S.daily.split('-').map(Number);sub.innerHTML='<b></b> · '+S.N+'×'+S.N+(S.done?' · <span class="newbest">Solved</span>':'');sub.querySelector('b').textContent=new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}
+  $('newBtn').hidden=isDaily;$('rules').hidden=S.done;
+  const st=getStats()[S.mode];$('best').textContent=st.best==null?'–':fmt(st.best);
+  showBanner();
+}
+
+// ---------- dragging the trail ----------
+let dragging=false;
+function cellAt(e){
+  const r=svg.getBoundingClientRect(),N=S.N;
+  const col=Math.floor((e.clientX-r.left)/r.width*N),row=Math.floor((e.clientY-r.top)/r.height*N);
+  return (col<0||row<0||col>=N||row>=N)?-1:row*N+col;
+}
+// Move the trail's end toward square c: step back along the trail, or forward into a free square.
+function stepToward(c){
+  let moved=false;
+  for(let guard=0;guard<S.N*2;guard++){
+    if(!S.path.length||c===head())break;
+    const h=head(),idx=S.path.indexOf(c);
+    if(idx>=0){S.path.length=idx+1;moved=true;break;} // dragging back over the trail cuts it back to there
+    let nxt;
+    if(T.adjacent(S.N,h,c))nxt=c;
+    else{const hr=Math.floor(h/S.N),hc=h%S.N,cr=Math.floor(c/S.N),cc=c%S.N;
+      if(hr===cr)nxt=h+Math.sign(cc-hc);else if(hc===cc)nxt=h+S.N*Math.sign(cr-hr);else break;}
+    if(S.path.length>=2&&nxt===S.path[S.path.length-2]){S.path.pop();moved=true;continue;}
+    if(!canAdd(nxt))break;
+    S.path.push(nxt);moved=true;
+  }
+  return moved;
+}
+svg.addEventListener('pointerdown',e=>{
+  if(!S||S.done)return;
+  const c=cellAt(e);if(c<0)return;
+  e.preventDefault();svg.setPointerCapture(e.pointerId);
+  const idx=S.path.indexOf(c);
+  if(idx>=0){if(idx!==S.path.length-1){snapshot();S.path.length=idx+1;}}
+  else if(!S.path.length){if(S.nums[c]!==1)return;snapshot();S.path.push(c);}
+  else{snapshot();if(!stepToward(c)){S.hist.pop();}}
+  startClock();dragging=true;render();save();checkWin();
+});
+svg.addEventListener('pointermove',e=>{
+  if(!dragging||!S||S.done)return;
+  const c=cellAt(e);if(c<0)return;
+  if(stepToward(c)){render();checkWin();}
+});
+const endDrag=()=>{if(dragging){dragging=false;
+  // drop an undo step that changed nothing
+  const h=S.hist[S.hist.length-1];if(h&&h.length===S.path.length&&h.every((x,k)=>x===S.path[k]))S.hist.pop();
+  save();render();}};
+svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
+
+// ---------- tools ----------
+$('undoBtn').addEventListener('click',()=>{if(!S||S.done||!S.hist.length)return;S.path=S.hist.pop();save();render();});
+$('clearBtn').addEventListener('click',()=>{if(!S||S.done||!S.path.length)return;snapshot();S.path=[];save();render();});
+// Hint: cut the trail back to where it last matched the answer, then add the next three squares.
+$('hintBtn').addEventListener('click',()=>{
+  if(!S||S.done)return;
+  let k=0;while(k<S.path.length&&S.path[k]===S.sol[k])k++;
+  snapshot();startClock();S.hints++;
+  S.path=S.sol.slice(0,Math.min(C(),Math.max(k,1)+3));
+  save();render();checkWin();
+});
+$('newBtn').addEventListener('click',newGame);
+$('againBtn').addEventListener('click',()=>{if(S.mode==='daily')openMode(store.get('trail-last-level','easy'));else newGame();});
+$('levels').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b&&b.dataset.mode!==S.mode){if(b.dataset.mode!=='daily')store.set('trail-last-level',b.dataset.mode);openMode(b.dataset.mode);}});
+$('soundOn').checked=store.get('trail-sound',true)!==false;
+$('soundOn').addEventListener('change',e=>store.set('trail-sound',e.target.checked));
+const sound=k=>{if($('soundOn').checked)TG.sound(k);};
+
+// ---------- winning ----------
+function win(){
+  S.done=true;dragging=false;
+  const all=getStats(),st=all[S.mode];
+  const bestOk=S.hints<=MAX_HINTS,prev=st.best,isBest=bestOk&&(prev==null||S.time<prev);
+  st.solved++;st.time+=S.time;if(isBest)st.best=S.time;
+  if(!S.hints)st.perfect++;
+  if(S.mode==='daily'){const d=S.daily;st.streak=(st.lastDate===dayBefore(d))?st.streak+1:(st.lastDate===d?st.streak:1);st.lastDate=d;}else st.streak++;
+  if(st.streak>st.bestStreak)st.bestStreak=st.streak;
+  putStats(all);
+  S.isBest=isBest;S.prevBest=prev;S.bestOk=bestOk;save();
+  sound('win');setTimeout(TG.confetti,250);
+  checkAchievements(all);reportScore();render();
+}
+function showBanner(){
+  if(!S||!S.done){$('banner').hidden=true;return;}
+  $('bannerTitle').textContent=S.mode==='daily'?'Daily solved':'Solved';
+  $('bannerText').innerHTML=MODES[S.mode]+' in '+fmt(S.time)+(S.hints?' with '+S.hints+' hint'+(S.hints>1?'s':''):'')+'. '+(S.isBest?'<span class="newbest">New best time!</span>':(S.bestOk===false?'Not counted for best time (more than '+MAX_HINTS+' hints).':(S.prevBest!=null?'Best: '+fmt(S.prevBest)+'.':'')))+(S.mode==='daily'?' A new one arrives tomorrow.':'');
+  $('againBtn').textContent=S.mode==='daily'?'Play Easy or Hard':'New puzzle';
+  $('banner').hidden=false;
+}
+
+// ---------- awards ----------
+const ACH=[
+  {id:'first',name:'First trail',desc:'Solve any puzzle',test:c=>true},
+  {id:'easy',name:'Warm-up',desc:'Solve an Easy puzzle',test:c=>c.mode==='easy'},
+  {id:'hard',name:'Long way round',desc:'Solve a Hard puzzle',test:c=>c.mode==='hard'},
+  {id:'daily1',name:'First daily',desc:'Solve a daily puzzle',test:c=>c.mode==='daily'},
+  {id:'clean',name:'No help needed',desc:'Solve without hints',test:c=>!c.hints},
+  {id:'cleanHard',name:'Pathfinder',desc:'Hard without hints',test:c=>c.mode==='hard'&&!c.hints},
+  {id:'quickEasy',name:'Quick feet',desc:'Easy in under 30 seconds',test:c=>c.mode==='easy'&&c.time<30},
+  {id:'quickHard',name:'Sprinter',desc:'Hard in under 2 minutes',test:c=>c.mode==='hard'&&c.time<120},
+  {id:'week',name:'Full week',desc:'7-day daily streak',test:c=>c.dailyStreak>=7},
+  {id:'ten',name:'Ten trails',desc:'Solve 10 puzzles',test:c=>c.total>=10},
+  {id:'fifty',name:'Fifty trails',desc:'Solve 50 puzzles',test:c=>c.total>=50}
+];
+function checkAchievements(all){
+  const got=store.get('trail-ach',{})||{};
+  let total=0;for(const m in MODES)total+=all[m].solved;
+  const c={mode:S.mode,time:S.time,hints:S.hints,total,dailyStreak:dailyStreakNow(all.daily)};
+  const fresh=[];for(const a of ACH)if(!got[a.id]&&a.test(c)){got[a.id]=Date.now();fresh.push(a);}
+  if(fresh.length){store.set('trail-ach',got);fresh.forEach((a,k)=>setTimeout(()=>TG.achievementToast(a.name),900+k*1400));}
+  renderBadges();
+}
+function renderBadges(){
+  const got=store.get('trail-ach',{})||{};let n=0,on='',off='';
+  for(const a of ACH){const g=!!got[a.id];if(g)n++;const h='<div class="badge'+(g?' on':'')+'">'+TG.MEDAL+'<div><b>'+a.name+'</b><small>'+a.desc+'</small></div></div>';if(g)on+=h;else off+=h;}
+  $('badges').innerHTML=on+off;$('achCount').textContent=n+' of '+ACH.length+' earned';
+  $('achDot').hidden=n<=store.get('trail-ach-seen',0);
+}
+
+// ---------- stats view ----------
+let statMode=null;
+$('statModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b){statMode=b.dataset.mode;renderStats();}});
+function renderStats(){
+  const m=statMode||S.mode,st=getStats()[m],isDaily=m==='daily';
+  $('statModes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+  $('perfTitle').textContent=MODES[m]+' stats';
+  $('stPlayed').textContent=st.played;$('stSolved').textContent=st.solved;
+  $('stRate').textContent=st.played?Math.round(100*st.solved/st.played)+'% solved':'';
+  $('stBest').textContent=st.best==null?'–':fmt(st.best);
+  $('stAvg').textContent=st.solved?fmt(Math.round(st.time/st.solved)):'–';
+  $('stPerfect').textContent=st.perfect;
+  $('stStreakLbl').textContent=isDaily?'Day streak':'Win streak';
+  $('stStreak').textContent=isDaily?dailyStreakNow(st):st.streak;
+  $('stBestStreak').textContent='longest '+st.bestStreak;
+}
+
+// ---------- family leaderboard (managed from Sudoku's admin mode) ----------
+let lbTab='daily';
+function reportScore(){
+  const p=TG.player();if(!TG.LB_API||!p)return;
+  TG.api(GAME,'/score',{name:p.name,id:p.id,mode:S.mode,level:S.mode,date:S.daily||today(),time:Math.max(1,S.time),mistakes:0,hints:S.hints,helps:0,reveals:S.hints}).then(()=>{if(view==='lb')loadBoard();}).catch(()=>{});
+}
+function loadBoard(){
+  const p=TG.player();
+  $('nameForm').hidden=!!p;$('lbRename').textContent=p?'Playing as '+p.name+' · change':'';
+  $('lb-daily').setAttribute('aria-pressed',lbTab==='daily');$('lb-best').setAttribute('aria-pressed',lbTab==='best');
+  const url=lbTab==='daily'?TG.lbUrl(GAME,'/daily',{date:today()}):TG.lbUrl(GAME,'/best');
+  $('lbNote').textContent='Loading…';
+  fetch(url).then(r=>r.json()).then(data=>{
+    const rows=data.rows||[];let h='';
+    if(!rows.length)h='<div class="lbempty">'+(lbTab==='daily'?'No one has solved today\'s daily yet. Be the first.':'No times yet.')+'</div>';
+    rows.forEach((r,k)=>{h+='<div class="lbrow'+(p&&r.id===p.id?' me':'')+'"><span class="rk">'+(lbTab==='best'?(MODES[r.level]||''):(k+1))+'</span><span class="nm"></span><span class="tm">'+fmt(r.time)+'</span></div>';});
+    $('lbList').innerHTML=h;$('lbList').dataset.tab=lbTab;
+    $('lbList').querySelectorAll('.nm').forEach((el,k)=>{const r=rows[k];el.textContent=r.name;
+      if(lbTab==='daily'&&r.hints){const b=document.createElement('span');b.className='lbbadge h';b.textContent='H';b.title='Used hints';el.appendChild(b);}});
+    $('lbNote').textContent=lbTab==='daily'?'Everyone gets the same puzzle today.':'Fastest solve on each level.';
+  }).catch(()=>{$('lbNote').textContent='Couldn\'t reach the leaderboard. Check your connection.';});
+}
+$('nameForm').addEventListener('submit',e=>{e.preventDefault();const n=$('nameInput').value.trim().slice(0,20);if(!n)return;TG.setPlayer(n);loadBoard();});
+$('lbRename').addEventListener('click',()=>{const p=TG.player();$('nameForm').hidden=false;$('nameInput').value=p?p.name:'';$('nameInput').focus();});
+$('lb-daily').addEventListener('click',()=>{lbTab='daily';loadBoard();});
+$('lb-best').addEventListener('click',()=>{lbTab='best';loadBoard();});
+if(!TG.LB_API)$('tab-lb').hidden=true;
+
+// ---------- views ----------
+function showView(v){
+  view=v;
+  $('view-play').hidden=v!=='play';$('view-lb').hidden=v!=='lb';$('view-ach').hidden=v!=='ach';$('view-stats').hidden=v!=='stats';
+  document.querySelectorAll('.tabbar button').forEach(b=>{if(b.dataset.view===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  if(v==='lb')loadBoard();
+  if(v==='ach'){store.set('trail-ach-seen',Object.keys(store.get('trail-ach',{})||{}).length);renderBadges();}
+  if(v==='stats'){statMode=S?S.mode:null;renderStats();}
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.tabbar button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+TG.lockZoom();
+TG.watchUpdates({files:['./','engine.js','../shared/core.js','../shared/base.css'],key:'trail-build',beforeReload:save,idle:()=>!S||S.done||!S.started});
+
+// ---------- start ----------
+renderBadges();
+openMode(store.get('trail-mode','easy'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&S.mode==='daily'&&S.daily!==today())openMode('daily');});
+})();
+</script>
+</body>
+</html>
