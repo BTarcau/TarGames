@@ -231,7 +231,12 @@ public struct Engine: Sendable {
             let anyAction = resolve(effect, face: face, ctx: PowerContext(seat: seat, die: i, depth: 0), in: &s)
             checkTarget(&s, actor: seat)
             // Orange Grove: the others follow the action it took, for free.
-            beginFollowing(anyAction ?? face, free: anyAction != nil, in: &s)
+            if s.online != nil {
+                // Online: the others decide after the turn, all of its dice at once.
+                s.online!.offers.append(FollowOffer(face: anyAction ?? face, cost: followCost(free: anyAction != nil, s)))
+            } else {
+                beginFollowing(anyAction ?? face, free: anyAction != nil, in: &s)
+            }
 
         case .reroll(let dice):
             s.players[seat].nectar -= rules.rerollCost
@@ -249,16 +254,18 @@ public struct Engine: Sendable {
             checkTarget(&s, actor: seat)
 
         case .endTurn:
-            endTurn(&s)
+            if s.online != nil { beginOnlineFollows(&s) } else { endTurn(&s) }
 
         case .follow(let effect):
             guard case .following(let face, var queue, let cost) = s.phase else { break }
             s = followed(effect, by: seat, in: s)
+            if s.online != nil { nextOnlineFollow(&s); break }
             queue.removeFirst()
             continueFollowing(face, queue, cost: cost, in: &s)
 
         case .pass:
             guard case .following(let face, var queue, let cost) = s.phase else { break }
+            if s.online != nil { nextOnlineFollow(&s); break }
             queue.removeFirst()
             continueFollowing(face, queue, cost: cost, in: &s)
 
@@ -325,9 +332,13 @@ public struct Engine: Sendable {
         let n = s.players.count
         // The Paper Nest never follows.
         let queue = (1..<n).map { (s.active + $0) % n }.filter { !s.players[$0].isNest }
+        continueFollowing(face, queue, cost: followCost(free: free, s), in: &s)
+    }
+
+    /// What following the active player's die costs: 2 Pollen against Sunflower Field, nothing after Orange Grove.
+    func followCost(free: Bool, _ s: GameState) -> Int {
         let dear = s.players[s.active].claimed.contains { powers[$0] == .dearFollows }
-        let cost = free ? 0 : rules.followCost + (dear ? 1 : 0)
-        continueFollowing(face, queue, cost: cost, in: &s)
+        return free ? 0 : rules.followCost + (dear ? 1 : 0)
     }
 
     /// Leave out anyone who can't pay or has nothing the die would do (checked again after each

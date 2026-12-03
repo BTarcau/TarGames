@@ -316,7 +316,12 @@ extension Engine {
         case (.reuseDie, .reuse(let d, let effect)):
             resolve(effect, face: s.dice[d].face, ctx: inner, in: &s)
         case (.perFollower(let r), _):
-            gain(ctx.hasDice(s) ? s.followedBy.count : 0, r, seat: seat, in: &s)
+            if ctx.hasDice(s) && s.online != nil {
+                // Online the follows come after the turn, so this pays out once they're in.
+                s.online!.perFollower.append(r)
+            } else {
+                gain(ctx.hasDice(s) ? s.followedBy.count : 0, r, seat: seat, in: &s)
+            }
         case (.perBeeHome(let r), _):
             gain(s.players[seat].bees.filter { $0 == .home }.count, r, seat: seat, in: &s)
         case (.everyoneAdvances, _):
