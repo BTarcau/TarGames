@@ -1,5 +1,5 @@
 // Cloudflare builds the family leaderboard Worker from this file on every push.
-// The Sudoku site itself is served by GitHub Pages, not by this Worker.
+// The TarGames site itself is served by GitHub Pages, not by this Worker.
 {
   "name": "sudoku-leaderboard",
   "main": "worker/leaderboard.js",

@@ -8,6 +8,7 @@
 // GET  /daily?game=…&family=…&date=YYYY-MM-DD -> {rows:[{id,name,time,mistakes,hints}]}  fastest first
 // GET  /best?game=…&family=…[&all=1]         -> {rows:[{level,id,name,time}]}         fastest per level (all=1: everyone)
 // GET  /players?family=…                      -> {players:[{id,name,dailies,levels}]}  across every game
+// GET  /version                               -> {version, games}  which build is running
 // Admin (opened in the app with a hidden gesture; no PIN by choice):
 // POST /admin/delete-daily  {game, family, date, id}
 // POST /admin/delete-best   {game, family, level, id}
@@ -18,6 +19,9 @@
 // the game's name; Sudoku keeps the keys it had before the suite (d:<family>:<date>, b:<family>).
 
 const ORIGINS = ['https://btarcau.github.io'];
+// Bump on each change. GET /version shows which build Cloudflare is running, to check that
+// pushes to the TarGames repo still deploy the Worker.
+const VERSION = '2026-12-02.1';
 const GAMES = {
   sudoku: { levels: ['easy', 'medium', 'hard', 'expert', 'k6', 'k4'] },
   trail: { levels: ['easy', 'hard', 'daily'] }   // the Daily is its own size, so it has its own best time
@@ -44,6 +48,7 @@ const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s);
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
+    if (req.method === 'GET' && new URL(req.url).pathname === '/version') return json(req, { version: VERSION, games: Object.keys(GAMES) });
     const url = new URL(req.url);
     const family = clean(url.searchParams.get('family') || 'tarcau', 30).toLowerCase();
     const pickGame = g => { g = String(g || 'sudoku').toLowerCase(); return GAMES[g] ? g : null; };
