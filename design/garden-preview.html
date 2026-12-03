@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bee Kingdom · Garden look preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lexend:wght@300;400;500;600&display=swap">
+<style>
+/* ---------- The garden tokens: these replace the colors in shared/base.css ---------- */
+.g{
+  --bg:#f3f6e9; --paper:#fffdf5; --ink:#2c2a1d; --muted:#6e7259;
+  --line:#e2e3cf; --line-strong:#5b5a3e;
+  --accent:#6a4bbd; --accent-soft:#ece5fa; --peer:#f5f2e3; --same:#ddd1f6;
+  --given:#2c2a1d; --entry:#6a4bbd; --note:#7a7d66; --bad:#cc3d34; --bad-soft:#fbe3df; --good:#3c8a35; --good-soft:#dcefd2;
+  --gold:#d99a0b; --gold-soft:#fdf0c8; --on-accent:#ffffff; --helped:#e0701b;
+  --honey:#f7c41f; --leaf:#5c9a3a; --petal:#f28a9c;
+  --glow1:rgba(247,196,31,.22); --glow2:rgba(167,139,230,.20); --glow3:rgba(120,190,90,.20);
+  --display:"Fredoka","Segoe UI",system-ui,sans-serif;
+  --body:"Lexend","Segoe UI",system-ui,sans-serif;
+}
+.g.dark{
+  --bg:#11180f; --paper:#1b2418; --ink:#ecebdc; --muted:#a3a88e;
+  --line:#2f3a2a; --line-strong:#8c9478;
+  --accent:#b9a3ff; --accent-soft:#2f2850; --peer:#212b1d; --same:#3a3263;
+  --given:#ecebdc; --entry:#c9b8ff; --note:#a3a88e; --bad:#ff8077; --bad-soft:#3d201d; --good:#7fcb6a; --good-soft:#1e3519;
+  --gold:#f3c24a; --gold-soft:#3a3117; --on-accent:#17112b; --helped:#f59a4a;
+  --honey:#f3c24a; --leaf:#6fae4c; --petal:#e98aa0;
+  --glow1:rgba(243,194,74,.13); --glow2:rgba(185,163,255,.12); --glow3:rgba(127,203,106,.10);
+}
+
+/* ---------- The page around the phones ---------- */
+*{box-sizing:border-box}
+body{margin:0;font-family:"Lexend",system-ui,sans-serif;color:#2c2a1d;background:#f7f8f1}
+.page{max-width:1320px;margin:0 auto;padding:36px 24px 80px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:8px}
+.top h1{font-family:"Fredoka",sans-serif;font-weight:700;font-size:2.3rem;margin:0;letter-spacing:-.01em}
+.top p{margin:6px 0 0;color:#6e7259;max-width:60ch;line-height:1.5}
+.toggle{display:flex;background:#fff;border:1px solid #e2e3cf;border-radius:999px;padding:4px}
+.toggle button{font:500 .85rem "Lexend";border:0;background:none;padding:8px 16px;border-radius:999px;cursor:pointer;color:#6e7259}
+.toggle button[aria-pressed="true"]{background:#6a4bbd;color:#fff}
+h2.sec{font-family:"Fredoka",sans-serif;font-size:1.35rem;margin:44px 0 4px}
+p.secnote{margin:0 0 18px;color:#6e7259;font-size:.92rem;line-height:1.5;max-width:75ch}
+
+/* swatches */
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sw div{border-radius:14px;overflow:hidden;border:1px solid #e2e3cf;background:#fff}
+.sw i{display:block;height:58px}
+.sw b{display:block;font-size:.85rem;padding:8px 10px 0}
+.sw small{display:block;font-size:.72rem;color:#6e7259;padding:2px 10px 10px;line-height:1.35}
+
+/* phones */
+.phones{display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+.ph{width:340px;flex:none;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ph>figcaption{font-size:.85rem;color:#6e7259;text-align:center;max-width:300px;line-height:1.4}
+.ph>figcaption b{color:#2c2a1d}
+.scr{position:relative;width:340px;height:720px;border-radius:44px;border:10px solid #23241b;overflow:hidden;box-shadow:0 18px 40px rgba(40,50,20,.22);
+  background:
+    radial-gradient(160px 160px at 12% 8%,var(--glow1),transparent 70%),
+    radial-gradient(200px 200px at 95% 30%,var(--glow2),transparent 70%),
+    radial-gradient(220px 220px at 20% 75%,var(--glow3),transparent 70%),
+    var(--bg);
+  color:var(--ink);font-family:var(--body);font-size:13px}
+.scr .in{position:absolute;inset:0;padding:30px 14px 74px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.notch{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:96px;height:22px;border-radius:12px;background:#23241b;z-index:5}
+
+/* shared bits, garden version */
+.back{font-size:.72rem;color:var(--muted);display:flex;align-items:center;gap:4px}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.hd h3{font-family:var(--display);font-weight:700;font-size:1.6rem;margin:0;line-height:1;display:flex;align-items:center;gap:6px}
+.hd .sub{font-size:.72rem;color:var(--muted);margin-top:3px}
+.hd .sub b{color:var(--ink);font-weight:600}
+.stats{font-size:.74rem;color:var(--muted);text-align:right;line-height:1.5}
+.stats b{color:var(--ink);font-weight:600}
+.seg{display:grid;gap:4px;background:var(--paper);padding:4px;border-radius:999px;border:1px solid var(--line)}
+.seg button{font:500 .78rem var(--body);border:0;background:none;color:var(--muted);padding:7px 0;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:4px}
+.seg button.on{background:var(--accent);color:var(--on-accent)}
+.seg .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.seg button.on .dot{background:var(--honey)}
+.tools{display:grid;gap:5px}
+.tool{display:flex;justify-content:center;align-items:center;gap:5px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:14px;padding:8px 0;font:400 .7rem var(--body)}
+.tool svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.tabbar{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-top:1px solid var(--line);display:grid;padding:6px 8px 16px;z-index:3}
+.tabbar span{display:flex;flex-direction:column;align-items:center;gap:2px;font:500 .6rem var(--body);color:var(--muted);position:relative}
+.tabbar svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbar span.on{color:var(--accent)}
+.tabbar span.on::before{content:"";position:absolute;top:-3px;width:44px;height:28px;border-radius:999px;background:var(--accent-soft);z-index:-1}
+.tabbar .tdot{position:absolute;top:0;left:calc(50% + 7px);width:7px;height:7px;border-radius:50%;background:var(--honey);border:2px solid var(--paper)}
+
+/* ---- menu ---- */
+.menu .in{padding:40px 22px 0;gap:0}
+.hello{display:flex;align-items:center;justify-content:space-between}
+.hello h3{font-family:var(--display);font-size:2rem;font-weight:700;margin:0;line-height:1}
+.hello p{margin:4px 0 0;color:var(--muted);font-size:.8rem}
+.flybee{position:relative;width:110px;height:70px}
+.flybee svg.path{position:absolute;inset:0}
+.flybee .b{position:absolute;right:0;top:4px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px;margin-top:26px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:7px;position:relative}
+.tile .ic{width:100%;aspect-ratio:1;border-radius:26%;overflow:hidden;box-shadow:0 6px 16px rgba(60,70,20,.18);line-height:0}
+.tile .ic svg{width:100%;height:100%}
+.tile b{font-family:var(--display);font-weight:600;font-size:1rem}
+.tile small{font-size:.66rem;color:var(--muted);margin-top:-6px}
+.hexdone{position:absolute;top:-8px;right:-6px;width:32px;height:36px}
+.tile.new .ic{outline:3px dashed var(--line);outline-offset:-3px;box-shadow:none;background:var(--paper);display:flex;align-items:center;justify-content:center}
+.meadow{position:absolute;left:0;right:0;bottom:0;height:150px;pointer-events:none}
+.meadow svg{width:100%;height:100%;display:block}
+.today{margin-top:22px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-size:.74rem;position:relative;z-index:2}
+.today b{font-family:var(--display);font-size:.9rem;font-weight:600;display:block}
+.today span{color:var(--muted)}
+
+/* ---- sudoku ---- */
+.board{flex:none;display:grid;grid-template-columns:repeat(9,1fr);background:var(--paper);border:2px solid var(--line-strong);border-radius:14px;overflow:hidden}
+.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:1.05rem;color:var(--entry);border-right:1px solid var(--line);border-bottom:1px solid var(--line);position:relative}
+.cell.g0{color:var(--given);font-weight:600}
+.cell.bR{border-right:2px solid var(--line-strong)}.cell.bB{border-bottom:2px solid var(--line-strong)}
+.cell.lc{border-right:0}.cell.lr{border-bottom:0}
+.cell.peer{background:var(--peer)}
+.cell.same{background:var(--same)}
+.cell.sel{background:var(--gold-soft);box-shadow:inset 0 0 0 2px var(--gold)}
+.cell .nt{position:absolute;inset:1px;display:grid;grid-template-columns:repeat(3,1fr);font-size:.42rem;color:var(--note);line-height:1}
+.cell .nt i{font-style:normal;display:flex;align-items:center;justify-content:center}
+.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.pad span{font:400 1.25rem var(--body);background:var(--paper);border:1px solid var(--line);border-radius:12px;color:var(--accent);display:flex;flex-direction:column;align-items:center;padding:5px 0 3px}
+.pad span small{font-size:.5rem;color:var(--muted)}
+.pad span.done{opacity:.25}
+
+/* ---- trail ---- */
+.rules{margin:0;font-size:.72rem;color:var(--muted);line-height:1.4}
+.rules b{color:var(--ink);font-weight:600}
+.tboard{flex:none;width:100%;aspect-ratio:1;border-radius:18px;overflow:hidden;border:2px solid var(--line-strong);background:var(--paper)}
+.tboard svg{display:block;width:100%;height:100%}
+
+/* ---- bee kingdom lobby ---- */
+.bk .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.bk .card h4{font-family:var(--display);font-weight:600;font-size:1rem;margin:0;display:flex;justify-content:space-between;align-items:center}
+.bk .card h4 small{font:400 .66rem var(--body);color:var(--muted)}
+.code{display:flex;gap:6px;justify-content:center}
+.code span{width:44px;height:50px;display:flex;align-items:center;justify-content:center;font:700 1.5rem var(--display);color:var(--accent);background:var(--accent-soft);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.pl{display:flex;align-items:center;gap:8px;font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--line)}
+.pl:last-child{border-bottom:0}
+.pl .sk{width:26px;height:26px;flex:none}
+.pl b{flex:1;font-weight:600}
+.pl em{font-style:normal;font-size:.68rem;color:var(--good)}
+.pl em.w{color:var(--muted)}
+.big{font:600 .95rem var(--display);border:0;border-radius:999px;padding:12px;background:var(--accent);color:var(--on-accent);text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}
+.big.honey{background:var(--honey);color:#2a2008}
+.big.ghost{background:none;border:1.5px solid var(--line-strong);color:var(--ink)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* ---- awards / leaderboard strip ---- */
+.lb .row{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:.8rem}
+.lb .row:last-child{border-bottom:0}
+.lb .row .rk{color:var(--muted);font-size:.72rem}
+.lb .row b{font-weight:600}
+.lb .row .t{font:600 .95rem var(--display)}
+.lb .row.me b{color:var(--accent)}
+.badges{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.badge{display:flex;gap:7px;align-items:center;padding:7px;border-radius:14px;border:1px solid var(--line);min-width:0}
+.badge svg{flex:none;width:32px;height:36px}
+.badge b{display:block;font-size:.7rem;font-weight:600}
+.badge small{display:block;font-size:.58rem;color:var(--muted);line-height:1.3}
+.badge.on{border-color:var(--gold);background:var(--gold-soft)}
+.badge:not(.on) b{color:var(--muted)}
+.toast{display:flex;gap:9px;align-items:center;background:var(--ink);color:var(--paper);border-radius:18px;padding:9px 12px;box-shadow:0 8px 20px rgba(20,30,10,.25)}
+.toast span{display:block;font-size:.58rem;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.toast svg{flex:none;width:30px;height:34px}
+.toast b{font:600 .92rem var(--display)}
+
+/* icons row */
+.icons{display:flex;gap:22px;flex-wrap:wrap;justify-content:center}
+.icons figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.8rem;color:#6e7259}
+.icons figure div{width:132px;height:132px;border-radius:26%;overflow:hidden;box-shadow:0 8px 20px rgba(60,70,20,.2);line-height:0}
+.icons figure b{color:#2c2a1d;font-family:"Fredoka";font-size:.95rem}
+
+ul.chg{margin:0;padding-left:20px;line-height:1.6;color:#3d3c2c;max-width:80ch;font-size:.92rem}
+ul.chg b{color:#2c2a1d}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>Bee Kingdom in the garden</h1>
+      <p>This is a preview of the bright garden look for Bee Kingdom. Sudoku, Trail and the TarGames menu keep the look they have now. The garden colors stay inside Bee Kingdom, so nothing about the other two games changes.</p>
+    </div>
+    <div class="toggle" role="group" aria-label="Light or dark">
+      <button aria-pressed="true" data-m="light">Day garden</button>
+      <button aria-pressed="false" data-m="dark">Night garden</button>
+    </div>
+  </div>
+
+  <h2 class="sec">The screens</h2>
+  <p class="secnote">These are two phone screens drawn at real size. Use the switch above to see dark mode, which phones pick automatically at night.</p>
+  <div class="phones" id="phones"></div>
+
+  <h2 class="sec">Bee Kingdom icon</h2>
+  <p class="secnote">The hive with its queen's crown. It goes on the home screen and as a third tile on the TarGames menu, next to the current Sudoku and Trail icons.</p>
+  <div class="icons" id="icons"></div>
+
+  <h2 class="sec">Palette</h2>
+  <p class="secnote">The colors come from your flower picture. Lavender is the main button color because white text stays readable on it. Honey marks today's Daily and the selected square. Leaf green means solved, and poppy red means a mistake.</p>
+  <div class="sw" id="sw"></div>
+
+  <h2 class="sec">What changes in the code</h2>
+  <ul class="chg">
+    <li><b>bees/</b> gets its own garden stylesheet with these day and night colors, the Fredoka heading font, the soft glows, rounder buttons and hexagon awards. It loads after shared/base.css and only on Bee Kingdom pages.</li>
+    <li><b>shared/base.css, Sudoku and Trail</b> don't change.</li>
+    <li><b>The menu</b> stays as it is and only gets a Bee Kingdom tile with the hive icon.</li>
+  </ul>
+</div>
+
+<script>
+'use strict';
+/* ---------- little drawings ---------- */
+const bee=(s=20,flip=false)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" ${flip?'style="transform:scaleX(-1)"':''}><path d="M5.4 9.6 Q4.4 6 3 5.4 M7.4 9.4 Q7.6 5.8 6.6 4.6" stroke="#2a2008" stroke-width=".8" fill="none" stroke-linecap="round"/><circle cx="3" cy="5.4" r=".9" fill="#2a2008"/><circle cx="6.6" cy="4.6" r=".9" fill="#2a2008"/><ellipse cx="11.6" cy="7.2" rx="3.6" ry="4.6" fill="#ffffff" fill-opacity=".85" stroke="#9fbfd6" stroke-width=".7" transform="rotate(-28 11.6 7.2)"/><ellipse cx="15.4" cy="7.6" rx="3.1" ry="4" fill="#eef7ff" fill-opacity=".85" stroke="#9fbfd6" stroke-width=".7" transform="rotate(22 15.4 7.6)"/><path d="M19.8 15.6 l2.6 .8 -2.4 1z" fill="#2a2008"/><ellipse cx="13.4" cy="15" rx="7.2" ry="5.8" fill="#f7c41f"/><path d="M9.6 9.8 h2.4 v10.4 h-2.4z M14.2 9.4 h2.4 v11.2 h-2.4z M18.4 11.4 h1.8 v7.2 h-1.8z" fill="#2a2008"/><ellipse cx="12.4" cy="11.6" rx="3.4" ry="1.4" fill="#ffffff" opacity=".35"/><circle cx="6.2" cy="14.4" r="4" fill="#2a2008"/><circle cx="5" cy="13.4" r="1.3" fill="#ffffff"/><circle cx="4.8" cy="13.5" r=".7" fill="#2a2008"/><path d="M3.6 16 q1.2 1 2.6 .2" stroke="#ffffff" stroke-width=".6" fill="none" stroke-linecap="round"/><circle cx="7.6" cy="15.6" r=".8" fill="#f28a9c" opacity=".8"/></svg>`;
+// bee drawn inside an svg at x,y (center), size s
+const beeG=(x,y,s,rot=0)=>`<g transform="translate(${x-s/2} ${y-s/2}) rotate(${rot} ${s/2} ${s/2}) scale(${s/24})">${bee(24).replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'')}</g>`;
+const daisy=(x,y,r,pc='#ffffff',cc='#f2b51c',n=10)=>{let p='';for(let i=0;i<n;i++){const a=i*360/n;p+=`<ellipse cx="${x}" cy="${y-r*.62}" rx="${r*.24}" ry="${r*.46}" fill="${pc}" stroke="rgba(90,90,40,.25)" stroke-width="${r*.04}" transform="rotate(${a} ${x} ${y})"/>`;}return p+`<circle cx="${x}" cy="${y}" r="${r*.3}" fill="${cc}"/><circle cx="${x-r*.08}" cy="${y-r*.08}" r="${r*.12}" fill="#fff" opacity=".35"/>`;};
+const lav=(x,y,h,c='#8f6fd6')=>{let p=`<path d="M${x} ${y} q${h*.05} ${-h*.5} 0 ${-h}" stroke="#6b9a45" stroke-width="2" fill="none"/>`;for(let i=0;i<7;i++){const yy=y-h*.45-i*h*.08,s=4.2-i*.35;p+=`<ellipse cx="${x-2.4}" cy="${yy}" rx="${s*.55}" ry="${s}" fill="${c}" transform="rotate(-25 ${x-2.4} ${yy})"/><ellipse cx="${x+2.4}" cy="${yy-2}" rx="${s*.55}" ry="${s}" fill="${c}" opacity=".85" transform="rotate(25 ${x+2.4} ${yy-2})"/>`;}return p;};
+const tulip=(x,y,h,c='#f06a7a')=>`<path d="M${x} ${y} V${y-h}" stroke="#5c9a3a" stroke-width="2.4"/><path d="M${x} ${y-h*.3} q-12 -6 -14 -20 q10 4 14 16z" fill="#78b04c"/><path d="M${x-9} ${y-h} q0 -16 9 -18 q9 2 9 18 q-9 7 -18 0z" fill="${c}"/><path d="M${x} ${y-h-18} q-4 10 0 17 q4 -7 0 -17z" fill="#fff" opacity=".25"/>`;
+const grass=(w,h,seed,col1,col2)=>{let s=seed,r=()=>(s=(s*9301+49297)%233280)/233280,p='';for(let i=0;i<70;i++){const x=r()*w,hh=h*(.25+r()*.55),b=(r()-.5)*24;p+=`<path d="M${x-3} ${h} Q${x+b*.4} ${h-hh*.6} ${x+b} ${h-hh} Q${x+b*.3} ${h-hh*.5} ${x+3} ${h}z" fill="${r()<.5?col1:col2}"/>`;}return p;};
+const hexPts=(cx,cy,r)=>{const a=[];for(let i=0;i<6;i++){const t=Math.PI/180*(60*i-90);a.push((cx+r*Math.cos(t)).toFixed(1)+','+(cy+r*Math.sin(t)).toFixed(1));}return a.join(' ');};
+const skep=(c='#c57a0a')=>`<svg viewBox="0 0 40 40"><path d="M6 34 Q4 12 20 6 Q36 12 34 34z" fill="${c}"/><path d="M8 28h24M7.4 22h25.2M9.4 16h21.2M13 11h14" stroke="rgba(0,0,0,.22)" stroke-width="1.6" fill="none"/><path d="M16 34 v-6 a4 4 0 0 1 8 0 v6z" fill="#2a2008"/><rect x="4" y="33" width="32" height="4" rx="2" fill="#6b4a1a"/></svg>`;
+const hexBadge=(on,glyph)=>`<svg viewBox="0 0 32 36"><polygon points="${hexPts(16,18,16)}" fill="${on?'var(--gold)':'var(--line)'}"/><polygon points="${hexPts(16,18,11.5)}" fill="var(--paper)" opacity="${on?1:.7}"/>${glyph}</svg>`;
+const I={
+  grid:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg>',
+  trophy:'<svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>',
+  award:'<svg viewBox="0 0 24 24"><polygon points="12,3 19,7 19,15 12,19 5,15 5,7"/><path d="M9 11l2 2 4-4"/></svg>',
+  stats:'<svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>',
+  help:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M10 9.5a2 2 0 1 1 2.8 1.8c-.6.3-.8.8-.8 1.4M12 16h.01"/></svg>',
+  undo:'<svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+  erase:'<svg viewBox="0 0 24 24"><path d="M20 20H9L4 15l10-10 6 6-7 7"/></svg>',
+  pencil:'<svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>',
+  bulb:'<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
+  play:'<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+  back:'<svg viewBox="0 0 24 24" width="12" height="12" style="stroke:currentColor;fill:none;stroke-width:2"><path d="M15 5l-7 7 7 7"/></svg>',
+  check:'<path d="M10.5 18.5l3.6 3.6 7.5-8" stroke="var(--gold)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+const tabbar=(items,on,dot)=>`<nav class="tabbar" style="grid-template-columns:repeat(${items.length},1fr)">${items.map(([ic,l],i)=>`<span class="${i===on?'on':''}">${I[ic]}${l}${i===dot?'<i class="tdot"></i>':''}</span>`).join('')}</nav>`;
+
+/* ---------- icons (512 squares) ---------- */
+function iconSudoku(){
+  let g=`<defs><radialGradient id="isb" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f0b014"/></radialGradient></defs><rect width="512" height="512" fill="url(#isb)"/>`;
+  g+=`<rect x="80" y="80" width="352" height="352" rx="40" fill="#fffdf5" stroke="#5b5a3e" stroke-width="8"/>`;
+  g+=`<path d="M197.3 80v352M314.7 80v352M80 197.3h352M80 314.7h352" stroke="#5b5a3e" stroke-width="7"/>`;
+  const nums=[[0,0,'5'],[2,0,'3'],[1,1,'7'],[2,2,'9'],[0,2,'1']];
+  nums.forEach(([c,r,n])=>g+=`<text x="${138.7+c*117.3}" y="${138.7+r*117.3}" font-family="Fredoka" font-weight="600" font-size="78" text-anchor="middle" dominant-baseline="central" fill="${n==='7'?'#6a4bbd':'#2c2a1d'}">${n}</text>`);
+  g+=`<rect x="197.3" y="314.7" width="117.4" height="117.3" fill="#fdf0c8"/><path d="M197.3 314.7h117.4" stroke="#5b5a3e" stroke-width="7"/>`+daisy(256,373,44,'#ffffff','#f2b51c',11);
+  g+=`<rect x="314.7" y="197.3" width="117.3" height="117.4" fill="#ece5fa"/>`+`<g>${lav(373,300,90)}</g>`;
+  g+=beeG(392,120,96,-8);
+  return `<svg viewBox="0 0 512 512">${g}</svg>`;
+}
+function iconTrail(){
+  let g=`<defs><radialGradient id="itb" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="#a6d98a"/><stop offset="1" stop-color="#4f8f34"/></radialGradient></defs><rect width="512" height="512" fill="url(#itb)"/>`;
+  g+=`<rect x="80" y="80" width="352" height="352" rx="40" fill="#fffdf5"/>`;
+  g+=`<path d="M138 138 H374 V256 H138 V374 H300" fill="none" stroke="#c9b8f2" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>`;
+  g+=`<path d="M138 138 H374 V256 H138 V374 H300" fill="none" stroke="#6a4bbd" stroke-width="10" stroke-dasharray="2 22" stroke-linecap="round"/>`;
+  g+=daisy(138,138,52,'#ffffff','#f2b51c',11)+daisy(374,256,52,'#f28a9c','#f7d34a',9);
+  g+=`<text x="138" y="139" font-family="Fredoka" font-weight="700" font-size="40" text-anchor="middle" dominant-baseline="central" fill="#2c2a1d">1</text><text x="374" y="257" font-family="Fredoka" font-weight="700" font-size="40" text-anchor="middle" dominant-baseline="central" fill="#2c2a1d">2</text>`;
+  g+=beeG(336,374,120,0);
+  return `<svg viewBox="0 0 512 512">${g}</svg>`;
+}
+function iconBees(){
+  let g=`<defs><radialGradient id="ibb" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="#c9b6f5"/><stop offset="1" stop-color="#6a4bbd"/></radialGradient></defs><rect width="512" height="512" fill="url(#ibb)"/>`;
+  for(let i=0;i<7;i++){const a=[[256,236],[150,175],[362,175],[150,297],[362,297],[256,114],[256,358]][i];g+=`<polygon points="${hexPts(a[0],a[1],66)}" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.22)" stroke-width="4"/>`;}
+  g+=`<g transform="translate(106 120) scale(7.5)">${skep('#f0a81a').replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'')}</g>`;
+  g+=`<path d="M220 128 l14 -28 14 18 14 -18 14 28z" fill="#f7c41f" stroke="#8a5a00" stroke-width="5" stroke-linejoin="round"/>`;
+  g+=beeG(390,140,100,-10)+beeG(118,330,70,-6);
+  g+=daisy(400,420,40,'#ffffff','#f2b51c',10);
+  return `<svg viewBox="0 0 512 512">${g}</svg>`;
+}
+function iconHub(){
+  let g=`<defs><radialGradient id="ihb" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="#fff3b8"/><stop offset="1" stop-color="#f5c42a"/></radialGradient></defs><rect width="512" height="512" fill="url(#ihb)"/>`;
+  g+=`<path d="M0 420 Q128 380 256 410 T512 400 V512 H0z" fill="#7fb34f"/><path d="M0 450 Q140 420 256 445 T512 440 V512 H0z" fill="#5c9a3a"/>`;
+  g+=`<path d="M120 150 H392 M256 150 V360" fill="none" stroke="#6a4bbd" stroke-width="54" stroke-linecap="round"/>`;
+  g+=`<path d="M120 150 H392 M256 150 V360" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="3 20" stroke-linecap="round" opacity=".9"/>`;
+  g+=daisy(120,150,42,'#ffffff','#f2b51c',10)+daisy(392,150,42,'#f28a9c','#f7d34a',9)+daisy(256,372,42,'#b9a3ff','#f7d34a',8);
+  g+=beeG(320,250,110,-12);
+  return `<svg viewBox="0 0 512 512">${g}</svg>`;
+}
+
+/* ---------- screens ---------- */
+function menuScreen(){
+  const meadow=`<svg viewBox="0 0 320 150" preserveAspectRatio="none">
+    <path d="M0 95 Q80 70 160 88 T320 82 V150 H0z" fill="var(--leaf)" opacity=".35"/>
+    ${grass(320,150,11,'var(--leaf)','#4c8a2e')}
+    ${lav(30,150,95)}${lav(44,150,80,'#a387e3')}${tulip(92,150,62)}${daisy(140,82,15)}<path d="M140 150 V96" stroke="#5c9a3a" stroke-width="2"/>
+    ${daisy(205,98,12,'#f28a9c','#f7d34a',9)}<path d="M205 150 V108" stroke="#5c9a3a" stroke-width="2"/>${tulip(250,150,70,'#f7b733')}${lav(292,150,100)}${lav(305,150,78,'#a387e3')}
+  </svg>`;
+  return `<div class="in">
+    <div class="hello"><div><h3>TarGames</h3><p>Good morning! Pick a game.</p></div>
+      <div class="flybee"><svg class="path" viewBox="0 0 110 70"><path d="M4 60 Q30 20 52 46 T96 20" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round"/></svg><span class="b">${bee(40,true)}</span></div></div>
+    <div class="tiles">
+      <div class="tile"><div class="ic">${iconSudoku()}</div><b>Sudoku</b><small>Daily done</small><svg class="hexdone" viewBox="0 0 32 36"><polygon points="${hexPts(16,18,16)}" fill="var(--good)" stroke="var(--bg)" stroke-width="3"/><path d="M10 18.5l4 4 8-9" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="tile"><div class="ic">${iconTrail()}</div><b>Trail</b><small>Daily waiting</small></div>
+      <div class="tile"><div class="ic">${iconBees()}</div><b>Bee Kingdom</b><small>Mia started a game</small></div>
+    </div>
+    <div class="today">${bee(30)}<div><b>Today in the garden</b><span>Sam solved the Daily Sudoku in 4:12</span></div></div>
+    <div class="meadow">${meadow}</div>
+  </div>`;
+}
+function sudokuScreen(){
+  const sol='534678912672195348198342567859761423426853791713924856961537284287419635345286179';
+  let s=42,r=()=>(s=(s*9301+49297)%233280)/233280;
+  const given=[],entry=[];for(let i=0;i<81;i++){const x=r();given.push(x<.42);entry.push(!given[i]&&x<.6);}
+  const sel=40,selN=sol[sel];
+  let cells='';
+  for(let i=0;i<81;i++){
+    const rr=Math.floor(i/9),cc=i%9,sr=Math.floor(sel/9),sc=sel%9;
+    const cls=['cell'];if(given[i])cls.push('g0');
+    if(cc===2||cc===5)cls.push('bR');if(rr===2||rr===5)cls.push('bB');if(cc===8)cls.push('lc');if(rr===8)cls.push('lr');
+    const shown=given[i]||entry[i]||i===sel;
+    if(i===sel)cls.push('sel');else if(shown&&sol[i]===selN)cls.push('same');else if(rr===sr||cc===sc||(Math.floor(rr/3)===Math.floor(sr/3)&&Math.floor(cc/3)===Math.floor(sc/3)))cls.push('peer');
+    let inner=shown?sol[i]:'';
+    if(!shown&&(i===12||i===66||i===31))inner=`<span class="nt">${[1,2,3,4,5,6,7,8,9].map(n=>`<i>${(n*i)%4===0?n:''}</i>`).join('')}</span>`;
+    cells+=`<span class="${cls.join(' ')}">${inner}</span>`;
+  }
+  const pad=[1,2,3,4,5,6,7,8,9].map(n=>`<span class="${n===4||n===8?'done':''}">${n}<small>${n===4||n===8?'':9-((n*3)%5)}</small></span>`).join('');
+  return `<div class="in">
+    <span class="back">${I.back} Menu</span>
+    <div class="hd"><div><h3>Sudoku ${bee(22)}</h3><div class="sub">Daily · <b>Medium</b></div></div><div class="stats">Time <b>3:41</b><br>Mistakes <b>0</b></div></div>
+    <div class="seg" style="grid-template-columns:repeat(4,1fr)"><button>Easy</button><button class="on">Medium <i class="dot"></i></button><button>Hard</button><button>Expert</button></div>
+    <div class="board">${cells}</div>
+    <div class="tools" style="grid-template-columns:repeat(5,1fr)"><span class="tool">${I.undo}Undo</span><span class="tool">${I.erase}Erase</span><span class="tool on">${I.pencil}Notes</span><span class="tool">${I.bulb}Hint</span><span class="tool">${I.help}Help</span></div>
+    <div class="pad">${pad}</div>
+  </div>${tabbar([['grid','Play'],['trophy','Leaders'],['award','Awards'],['stats','Stats'],['help','How to']],0,2)}`;
+}
+function trailScreen(){
+  const N=7,C=100,W=N*C;
+  const path=[[0,0],[1,0],[2,0],[2,1],[1,1],[0,1],[0,2],[1,2],[2,2],[3,2],[3,1],[3,0],[4,0],[5,0],[5,1],[4,1],[4,2],[4,3]];
+  const nums=[[0,0,1],[2,1,2],[2,2,3],[5,0,4],[4,3,5],[1,5,6],[6,6,7]];
+  const hit=5;
+  let g=`<rect width="${W}" height="${W}" fill="var(--paper)"/>`;
+  path.forEach(([x,y])=>g+=`<rect x="${x*C}" y="${y*C}" width="${C}" height="${C}" fill="var(--good-soft)"/>`);
+  for(let i=1;i<N;i++)g+=`<path d="M${i*C} 0V${W}M0 ${i*C}H${W}" stroke="var(--line)" stroke-width="2"/>`;
+  g+=`<path d="M${3*C} ${4*C}V${6*C}M${5*C} ${2*C}H${7*C}" stroke="var(--ink)" stroke-width="12" stroke-linecap="round"/>`;
+  g+=`<path d="${path.map(([x,y],i)=>(i?'L':'M')+(x*C+50)+' '+(y*C+50)).join('')}" fill="none" stroke="var(--accent)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
+  nums.forEach(([x,y,n])=>{
+    const cx=x*C+50,cy=y*C+50,isHit=n<=hit,next=n===hit+1;
+    g+=isHit?daisy(cx,cy,44,'#ffffff','#f2b51c',10):`<circle cx="${cx}" cy="${cy}" r="34" fill="var(--paper)" stroke="${next?'var(--gold)':'var(--line-strong)'}" stroke-width="${next?8:4}"/>`;
+    g+=`<text x="${cx}" y="${cy+1}" font-family="Fredoka" font-weight="700" font-size="${isHit?30:38}" text-anchor="middle" dominant-baseline="central" fill="${isHit?'#2c2a1d':'var(--ink)'}">${n}</text>`;
+  });
+  const [hx,hy]=path[path.length-1];g+=beeG(hx*C+50,hy*C+52,92,90);
+  return `<div class="in">
+    <span class="back">${I.back} Menu</span>
+    <div class="hd"><div><h3>Trail</h3><div class="sub">Daily · <b>Easy</b> · 7×7</div></div><div class="stats">Time <b>0:58</b><br>Best <b>0:41</b></div></div>
+    <div class="seg" style="grid-template-columns:repeat(2,1fr)"><button class="on">Easy <i class="dot"></i></button><button>Hard</button></div>
+    <p class="rules">Fly through <b>every square</b> once, visiting the flowers <b>in order</b>. Walls can't be crossed.</p>
+    <div class="tboard"><svg viewBox="0 0 ${W} ${W}">${g}</svg></div>
+    <div class="tools" style="grid-template-columns:repeat(3,1fr)"><span class="tool">${I.undo}Undo</span><span class="tool">${I.erase}Clear</span><span class="tool">${I.bulb}Hint</span></div>
+    <div class="toast">${hexBadge(true,I.check)}<div><span>Award unlocked</span><b>Busy Bee</b></div></div>
+  </div>${tabbar([['grid','Play'],['trophy','Leaders'],['award','Awards'],['stats','Stats']],0)}`;
+}
+function beesScreen(){
+  const pl=[['Ben','#c57a0a','Ready'],['Mia','#7a4fb3','Ready'],['Sam','#2f6fb8','Joining…']];
+  return `<div class="in bk">
+    <span class="back">${I.back} Menu</span>
+    <div class="hd"><div><h3>Bee Kingdom</h3><div class="sub">Each player on their own phone</div></div>${bee(40,true)}</div>
+    <div class="card"><h4>Game code <small>Share it with your family</small></h4><div class="code"><span>H</span><span>O</span><span>N</span><span>Y</span></div></div>
+    <div class="card"><h4>Hives in this game <small>3 of 5</small></h4>
+      ${pl.map(([n,c,s])=>`<div class="pl"><span class="sk">${skep(c)}</span><b>${n}</b><em class="${s==='Ready'?'':'w'}">${s}</em></div>`).join('')}
+    </div>
+    <div class="big honey">${I.play.replace('<svg','<svg width="16" height="16" style="fill:currentColor"')} Start the game</div>
+    <div class="row2"><div class="big ghost">Join a code</div><div class="big ghost">Play the wasps</div></div>
+    <div class="card lb"><h4>Family leaders <small>Wins this month</small></h4>
+      <div class="row"><span class="rk">1</span><b>Mia</b><span class="t">6</span></div>
+      <div class="row me"><span class="rk">2</span><b>Ben</b><span class="t">4</span></div>
+    </div>
+  </div>${tabbar([['play','Play'],['trophy','Leaders'],['award','Awards'],['help','How to']],0)}`;
+}
+function awardsScreen(){
+  const A=[['Busy Bee','Finish a Daily before 8am',1],['Night Shift','Solve after 9pm',1],['No Second Tries','No mistakes on Hard',1],['Wildflower Mix','Win with every color',0],['Clean Sweep','Every Daily in a week',0],['Small but Mighty','Win on Easy in 1:00',1]];
+  const glyphs=[`<g transform="translate(6 8) scale(.84)">${bee(24).replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'')}</g>`,'<circle cx="16" cy="18" r="5" fill="var(--gold)"/>',I.check];
+  return `<div class="in">
+    <span class="back">${I.back} Menu</span>
+    <div class="hd"><div><h3>Awards</h3><div class="sub"><b>4</b> of 15 · Ben</div></div></div>
+    <div class="badges">${A.map(([n,d,on],i)=>`<div class="badge ${on?'on':''}">${hexBadge(on,on?glyphs[i%3]:'')}<div><b>${n}</b><small>${d}</small></div></div>`).join('')}</div>
+    <div class="card lb" style="background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:10px 12px">
+      <h4 style="font:600 1rem var(--display);margin:0 0 4px;display:flex;justify-content:space-between">Family leaders <small style="font:400 .66rem var(--body);color:var(--muted)">Today · Medium</small></h4>
+      <div class="row"><span class="rk">1</span><b>Sam</b><span class="t">4:12</span></div>
+      <div class="row me"><span class="rk">2</span><b>Ben</b><span class="t">5:03</span></div>
+      <div class="row"><span class="rk">3</span><b>Mia</b><span class="t">6:40</span></div>
+    </div>
+  </div>${tabbar([['grid','Play'],['trophy','Leaders'],['award','Awards'],['stats','Stats'],['help','How to']],2)}`;
+}
+
+const SCREENS=[
+  ['',beesScreen,'<b>Bee Kingdom lobby.</b> A 4-letter honeycomb code to share, each family member\'s hive, and the wasp solo game.'],
+  ['',awardsScreen,'<b>Awards and leaders.</b> Badges become honeycomb hexagons that fill with honey when earned. Only in Bee Kingdom.'],
+];
+let mode='light';
+function draw(){
+  document.getElementById('phones').innerHTML=SCREENS.map(([cls,fn,cap])=>`<figure class="ph"><div class="scr g ${mode==='dark'?'dark':''} ${cls}"><i class="notch"></i>${fn()}</div><figcaption>${cap}</figcaption></figure>`).join('');
+}
+draw();
+document.querySelectorAll('.toggle button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('.toggle button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();});
+
+document.getElementById('icons').innerHTML=[['Bee Kingdom',iconBees()]].map(([n,s])=>`<figure><div>${s}</div><b>${n}</b></figure>`).join('');
+
+const SW=[['#f3f6e9','Meadow','page background'],['#fffdf5','Petal white','cards and the board'],['#6a4bbd','Lavender','buttons, your numbers'],['#f7c41f','Honey','Daily, selected square'],['#5c9a3a','Leaf','solved, the meadow'],['#cc3d34','Poppy','mistakes'],['#f28a9c','Rose','cheeks, small flowers'],['#2c2a1d','Bark','text'],['#11180f','Night meadow','dark mode background'],['#b9a3ff','Night lavender','dark mode buttons']];
+document.getElementById('sw').innerHTML=SW.map(([c,n,d])=>`<div><i style="background:${c}"></i><b>${n}</b><small>${c} · ${d}</small></div>`).join('');
+</script>
+</body>
+</html>

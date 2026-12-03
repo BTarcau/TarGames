@@ -1,0 +1,71 @@
+/* Bee Kingdom's garden look. Loads after ../shared/base.css on Bee Kingdom pages only,
+   so Sudoku, Trail and the menu keep their own colors. The tokens come from design/garden-preview.html. */
+:root{
+  --bg:#f3f6e9; --paper:#fffdf5; --ink:#2c2a1d; --muted:#6e7259;
+  --line:#e2e3cf; --line-strong:#5b5a3e;
+  --accent:#6a4bbd; --accent-soft:#ece5fa; --peer:#f5f2e3; --same:#ddd1f6;
+  --given:#2c2a1d; --entry:#6a4bbd; --note:#7a7d66; --bad:#cc3d34; --bad-soft:#fbe3df; --good:#3c8a35; --good-soft:#dcefd2;
+  --gold:#d99a0b; --gold-soft:#fdf0c8; --on-accent:#ffffff; --helped:#e0701b; --on-badge:#ffffff;
+  --honey:#f7c41f; --leaf:#5c9a3a; --petal:#f28a9c;
+  --nectar:#3f86c4; --pollen:#e07a26;
+  --glow1:rgba(247,196,31,.22); --glow2:rgba(167,139,230,.20); --glow3:rgba(120,190,90,.20);
+  --display:"Fredoka","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11180f; --paper:#1b2418; --ink:#ecebdc; --muted:#a3a88e;
+  --line:#2f3a2a; --line-strong:#8c9478;
+  --accent:#b9a3ff; --accent-soft:#2f2850; --peer:#212b1d; --same:#3a3263;
+  --given:#ecebdc; --entry:#c9b8ff; --note:#a3a88e; --bad:#ff8077; --bad-soft:#3d201d; --good:#7fcb6a; --good-soft:#1e3519;
+  --gold:#f3c24a; --gold-soft:#3a3117; --on-accent:#17112b; --helped:#f59a4a; --on-badge:#1a1208;
+  --honey:#f3c24a; --leaf:#6fae4c; --petal:#e98aa0;
+  --glow1:rgba(243,194,74,.13); --glow2:rgba(185,163,255,.12); --glow3:rgba(127,203,106,.10);
+  color-scheme:dark}}
+
+/* soft garden light behind everything */
+html{background:var(--bg)}
+body{background:
+  radial-gradient(260px 260px at 8% 4%,var(--glow1),transparent 70%),
+  radial-gradient(320px 320px at 100% 28%,var(--glow2),transparent 70%),
+  radial-gradient(340px 340px at 15% 80%,var(--glow3),transparent 70%),
+  var(--bg);background-attachment:fixed;min-height:100vh;min-height:100dvh}
+h1{font-family:var(--display);font-weight:700;font-size:1.8rem}
+.panelhead h2{font-family:var(--display);font-weight:600}
+
+/* rounder controls */
+.panel{border-radius:18px}
+.seg{border-radius:999px}
+.seg button{border-radius:999px}
+.tabbar button[aria-current="page"]::before{content:"";position:absolute;top:2px;width:48px;height:30px;border-radius:999px;background:var(--accent-soft);z-index:-1}
+.tabbar button{isolation:isolate}
+.tabbar .tdot{background:var(--honey)}
+
+.big{font:600 1rem var(--display);border:0;border-radius:999px;padding:13px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;width:100%}
+.big.honey{background:var(--honey);color:#2a2008}
+.big.ghost{background:none;border:1.5px solid var(--line-strong);color:var(--ink)}
+.big:disabled{opacity:.5;cursor:default}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* header with a bee */
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.hd .sub{font-size:.8rem;color:var(--muted);margin-top:2px}
+
+/* awards: hexagons that fill with honey when earned */
+.badge{border-radius:14px}
+.badge svg{width:32px;height:36px}
+.badge .hx{fill:var(--line)}
+.badge .hx2{fill:var(--paper)}
+.badge.on .hx{fill:var(--gold)}
+.badge.on .hx2{fill:var(--honey)}
+.badge:not(.on) b{color:var(--muted)}
+
+/* meadow cards in the Cards tab: same printed look as the card gallery, smaller */
+.meadows{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.mc{--res:var(--nectar);background:#fffdf4;border-radius:12px;border:4px solid var(--res);overflow:hidden;display:flex;flex-direction:column;color:#2a2410;box-shadow:0 4px 12px -6px rgba(40,30,0,.35)}
+.mc.P{--res:var(--pollen)}
+.mc .top{display:flex;align-items:center;gap:5px;padding:4px 6px;background:var(--res);color:#fff;font:600 .8rem/1.1 var(--display)}
+.mc .top span{flex:1;min-width:0}
+.mc .top small{font:600 .6rem var(--body);opacity:.85}
+.mc .art{position:relative;aspect-ratio:1/1}
+.mc .art svg{position:absolute;inset:0;width:100%;height:100%}
+.mc .foot{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 6px;font-size:.66rem;color:#5e5532;background:#f3ecd3}
+.mc .foot span{display:inline-flex;align-items:center;gap:3px}

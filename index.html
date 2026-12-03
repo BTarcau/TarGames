@@ -16,7 +16,8 @@
 var GAMES=[
   // dailyKey: where the game saves today's Daily, for the "done" dot on its icon
   {id:'sudoku',name:'Sudoku',href:'sudoku/',icon:'sudoku/icon-512.png',dailyKey:'sudoku-g-daily'},
-  {id:'trail',name:'Trail',href:'trail/',icon:'trail/icon-512.png',dailyKey:'trail-g-daily'}
+  {id:'trail',name:'Trail',href:'trail/',icon:'trail/icon-512.png',dailyKey:'trail-g-daily'},
+  {id:'bees',name:'Bee Kingdom',href:'bees/',icon:'bees/icon-512.png'}
 ];
 (function(){try{
   var id=JSON.parse(localStorage.getItem('tg-game'));
@@ -44,7 +45,7 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;align
 'use strict';
 const nav=document.getElementById('games');
 const CHECK='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
-function dailyDone(g){const d=TG.store.get(g.dailyKey,null);return !!(d&&d.daily===TG.today()&&d.done);}
+function dailyDone(g){if(!g.dailyKey)return false;const d=TG.store.get(g.dailyKey,null);return !!(d&&d.daily===TG.today()&&d.done);}
 function render(){
   nav.innerHTML='';
   for(const g of GAMES){
