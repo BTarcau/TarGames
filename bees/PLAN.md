@@ -2,7 +2,7 @@
 
 **Decided 2026-12-03:** Bee Kingdom will be a native iPhone app written in Swift (SwiftUI), for the App Store. The web pages in `bees/` and `design/` stay as the design prototype and card reference; the app is built in a new `ios/` folder.
 
-Where things stand: Phases 0–3 are done; Phase 5 (awards and stats) is built, with its Game Center achievements and leaderboards still to set up in App Store Connect. Phase 4 (online play) is built and tested on simulators; a first game on real devices (an iPhone and an iPad, through Game Center) worked; a fuller test with three players is still to come (see Phase 4). The app runs with all 40 painted cards, in light and dark mode; pass-and-play, solo against the Paper Nest and online play each on their own iPhone.
+Where things stand: Phases 0–3 are done; Phase 5 (awards, stats, Game Center achievements and leaderboards) is done. Phase 4 (online play) is built and tested on simulators; a first game on real devices (an iPhone and an iPad, through Game Center) worked; a fuller test with three players is still to come (see Phase 4). The app runs with all 40 painted cards, in light and dark mode; pass-and-play, solo against the Paper Nest and online play each on their own iPhone.
 
 **Decided 2026-12-03:** the iPhone app ships as **TarGames**, with Bee Kingdom as one game inside it (Sudoku and Trail may join later). Bundle ID `com.targames.app` on the Ben Tarcau developer team (T5C5GL2LW4), App Store Connect record "TarGames" (SKU `targames`) with Game Center on.
 
@@ -193,7 +193,7 @@ The other choice is our own Cloudflare server, like the family leaderboard. It w
 
 **Real-device test, 2026-12-03:** an online game between the iPhone 18 Pro Max (Bee One) and Lilly's iPad (Bee Two), signed in to Game Center with sandbox accounts and installed from Xcode, worked. Still to try: a third player, the join code, the 5-hour pass and a phone on mobile data.
 
-## Phase 5 — Awards, stats and leaderboard (built 2026-12-03; Game Center side still to set up)
+## Phase 5 — Awards, stats and leaderboard ✓ done 2026-12-03
 
 - The 15 awards, checked at game end by the engine, shown on an Awards screen and also as Game Center achievements.
 - Stats: games, wins, best score, favorite hive, meadows claimed.
@@ -209,6 +209,7 @@ The other choice is our own Cloudflare server, like the family leaderboard. It w
   - Leaderboards (classic, high score is best, integer): `bk.wins` (total wins), `bk.best_score` (best score in a game), `bk.solo_best` (best score beating the Paper Nest).
   - Achievements (one each, 100 points split as you like, not hidden): `bk.` + the award id with `_` for `-`, e.g. `bk.not_a_drop_spilled`, `bk.by_a_whisker`, `bk.empty_combs`, `bk.small_but_mighty`, `bk.only_the_finest`, `bk.wildflower_mix`, `bk.queen_of_the_meadow`, `bk.overflowing`, `bk.night_shift`, `bk.no_second_tries`, `bk.own_path`, `bk.wasp_swatter`, `bk.full_hive_house`, `bk.clean_sweep`, `bk.targames_champion`. Each needs a name, a description, and a 512×512 (or 1024×1024) image.
 - Until those exist, Game Center turns the reports down quietly; the awards and stats on the phone work regardless.
+- **Set up 2026-12-03:** all three leaderboards (Most Wins, Best Score, Best Win vs. the Wasps) and all 15 achievements exist in App Store Connect with these ids, each with English text and the badge from `design/make-achievement-badge.py` (`design/gamecenter/achievement.png`). Points total 100: 10 each for Not a Drop Spilled, Small but Mighty, Only the Finest, Clean Sweep and TarGames Champion, 5 for the rest; none hidden, each earned once. They are in "Prepare for Submission", which is enough for the sandbox; they go live with the first App Store version (Phase 7). Game Center must stay ticked on the app version in App Store Connect, or Game Center says the app isn't recognized.
 
 ## Phase 6 — Polish
 
