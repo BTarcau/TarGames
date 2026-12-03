@@ -19,3 +19,5 @@ A small suite of family puzzle games for the browser, served with GitHub Pages. 
 4. Add a tile for it to `GAMES` in the top-level `index.html`.
 
 Leaderboard admin (remove scores, rename or remove players): hold the four corner squares of the board, in Sudoku (9×9 only) or Trail. Renaming or removing a player applies to every game.
+
+One name is one player. A new home-screen icon or another browser starts with empty storage and makes a new player id, so the leaderboard folds every player with the same name (ignoring case) into the first one, after each score and rename, and the app switches to that id.

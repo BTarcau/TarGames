@@ -47,7 +47,27 @@
   function api(game, path, body) {
     const opts = body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ family: family(), game }, body)) } : undefined;
     const url = body ? LB_API + path : lbUrl(game, path);
-    return fetch(url, opts).then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || 'Request failed'); return j; }));
+    return fetch(url, opts).then(r => r.json().then(j => {
+      if (!r.ok) throw new Error(j.error || 'Request failed');
+      // The server folds a name the family already has into that player's id: use it from now on.
+      if (path === '/score' && j.id) adoptId(j.id);
+      return j;
+    }));
+  }
+  function adoptId(id) { const p = player(); if (p && id && p.id !== id) { p.id = id; store.set(PLAYER_KEY, p); } }
+  // After GET /players: take the name the leaderboard has for this player (an admin rename), and if
+  // someone with this name was here first (this is a new home-screen icon or browser), become them.
+  // Returns true when the name changed.
+  const idAge = id => { const t = parseInt(String(id).slice(-8), 36); return Number.isFinite(t) ? t : Infinity; };
+  function syncPlayer(players) {
+    const me = player(); if (!me || !players) return false;
+    const found = players.find(x => x.id === me.id), name = found ? found.name : me.name;
+    const same = players.filter(x => x.name.trim().toLowerCase() === name.trim().toLowerCase())
+      .sort((a, b) => idAge(a.id) - idAge(b.id) || (a.id < b.id ? -1 : 1))[0];
+    if (same && idAge(same.id) < idAge(me.id)) adoptId(same.id);
+    const want = same ? same.name : name;
+    if (want !== me.name) { renamePlayer(want); return true; }
+    return false;
   }
 
   // ---------- toasts ----------
@@ -163,7 +183,7 @@
   root.TG = {
     store, today, dayBefore, dayAfter, fmt, niceDay,
     player, setPlayer, renamePlayer, family,
-    LB_API, lbUrl, api,
+    LB_API, lbUrl, api, syncPlayer,
     MEDAL, achievementToast, notice, withBusy,
     reduceMotion, cssVar, confetti, sound,
     watchUpdates, lockZoom, enterGame

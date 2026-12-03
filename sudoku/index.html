@@ -833,11 +833,7 @@ function loadPlayers(){
   }).catch(()=>{$('playerList').innerHTML='<div class="lbempty">Couldn\'t load players.</div>';});
 }
 // a rename done in admin mode reaches the renamed person's device here
-function syncMyName(ps){
-  const me=player();if(!me)return;
-  const found=ps.find(x=>x.id===me.id);
-  if(found&&found.name!==me.name){TG.renamePlayer(found.name);renderLbShell();}
-}
+function syncMyName(ps){if(TG.syncPlayer(ps))renderLbShell();}
 function enterAdmin(){
   ADMIN=true;lbDate=today();lbTab='daily';
   notice('Admin mode','Leaderboard management is on');
