@@ -1,0 +1,155 @@
+import SwiftUI
+import BeeKingdomCore
+
+/// One move the engine offers, with the steps a player picks through to reach it
+/// (e.g. which bee → where to → which power target) and what it would do.
+struct Choice: Identifiable {
+    let id: Int
+    let action: Action
+    let path: [String]
+    let outcome: String
+}
+
+extension GameSession {
+    /// Turns legal actions into picker choices. `steps` gives each action's path.
+    func choices(_ actions: [Action], seat: Int, steps: (Action) -> [String]) -> [Choice] {
+        let d = describer
+        let paths = actions.map(steps)
+        var prefixCounts: [[String]: Int] = [:]
+        for p in Set(paths) where p.count > 1 { prefixCounts[Array(p.dropLast()), default: 0] += 1 }
+        var seen = Set<[String]>()
+        return actions.enumerated().compactMap { i, a -> Choice? in
+            var path = paths[i]
+            // A step that is the only option and says nothing ("Don't use its power") is skipped.
+            if path.count > 1, path.last == "Don't use its power" || path.last == "Use it",
+               prefixCounts[Array(path.dropLast())] == 1 {
+                path.removeLast()
+            }
+            // Moves that read the same (two bees at home) are the same move.
+            guard seen.insert(path).inserted else { return nil }
+            let outcome = preview(a, by: seat).map { d.outcome(for: seat, from: state, to: $0) } ?? ""
+            return Choice(id: i, action: a, path: path, outcome: outcome)
+        }
+    }
+}
+
+/// A drill-down list over choices: each level shows the options left for the next step;
+/// Back steps out again, so a die can be changed until its last step is picked.
+struct ChoicePicker<Header: View>: View {
+    let choices: [Choice]
+    /// Shown under the header as a full-width button (Pass, for following).
+    var passLabel: String?
+    let onPick: (Action) -> Void
+    var onPass: (() -> Void)?
+    var onCancel: (() -> Void)?
+    @ViewBuilder var header: () -> Header
+
+    @State private var prefix: [String] = []
+
+    private struct Option: Identifiable {
+        let key: String
+        let leaf: Choice?
+        let count: Int
+        var id: String { key }
+    }
+
+    private var options: [Option] {
+        let k = prefix.count
+        let matching = choices.filter { $0.path.count > k && Array($0.path.prefix(k)) == prefix }
+        var order: [String] = []
+        var groups: [String: [Choice]] = [:]
+        for c in matching {
+            let key = c.path[k]
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(c)
+        }
+        return order.map { key in
+            let g = groups[key]!
+            let leaf = g.count == 1 && g[0].path.count == k + 1 ? g[0] : nil
+            return Option(key: key, leaf: leaf, count: g.count)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                header()
+                Spacer(minLength: 8)
+                if let onCancel {
+                    Button("Close", systemImage: "xmark", action: onCancel)
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+
+            if !prefix.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(prefix.enumerated()), id: \.offset) { _, step in
+                        Label(step, systemImage: "checkmark")
+                            .font(.fell(16, .subheadline))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                Button {
+                    prefix.removeLast()
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                        .font(.fellCaps(17))
+                        .frame(minHeight: 44)
+                }
+                .foregroundStyle(Theme.accent)
+                .accessibilityHint("Changes the last choice")
+            }
+
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(options) { option in
+                        Button {
+                            if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key) }
+                        } label: {
+                            HStack(alignment: .center, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(option.key)
+                                        .font(.fell(18))
+                                        .foregroundStyle(Theme.ink)
+                                        .multilineTextAlignment(.leading)
+                                    if let leaf = option.leaf, !leaf.outcome.isEmpty {
+                                        Text(leaf.outcome)
+                                            .font(.fellItalic(15, .subheadline))
+                                            .foregroundStyle(Theme.accent)
+                                    }
+                                }
+                                Spacer(minLength: 4)
+                                Image(systemName: option.leaf == nil ? "chevron.right" : "checkmark.circle")
+                                    .foregroundStyle(option.leaf == nil ? Theme.muted : Theme.accent)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                            .background(Theme.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(option.leaf == nil ? "\(option.count) choices" : "Does it now")
+                    }
+                    if options.isEmpty {
+                        Text("Nothing this die can do right now. You can reroll it, put it in the Honey Press, or leave it.")
+                            .font(.fellItalic(16))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+
+            if let passLabel, let onPass {
+                Button(action: onPass) { Text(passLabel).frame(maxWidth: .infinity) }
+                    .buttonStyle(PaperButtonStyle(kind: .outline))
+            }
+        }
+        .padding(18)
+        .background(Theme.panel.ignoresSafeArea())
+    }
+}

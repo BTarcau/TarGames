@@ -2,7 +2,7 @@
 
 **Decided 2026-12-03:** Bee Kingdom will be a native iPhone app written in Swift (SwiftUI), for the App Store. The web pages in `bees/` and `design/` stay as the design prototype and card reference; the app is built in a new `ios/` folder.
 
-Where things stand: Phases 0 and 1 are done. The app runs on the iPhone simulator with all 40 painted cards, in light and dark mode, and the rules engine plays whole games in tests. There are no game screens yet (Phase 2). Card points, powers and mission bonuses are blank until they're matched by card number from the photos of the original cards.
+Where things stand: Phases 0, 1 and 2 are done. The app runs on the iPhone simulator with all 40 painted cards, in light and dark mode, the rules engine plays whole games in tests, and a 2–4 player game plays start to finish on one phone (pass-and-play). Card points, powers and mission bonuses are blank until they're matched by card number from the photos of the original cards.
 
 This Mac has what's needed: Xcode 27.2, Swift 6.4 and iPhone simulators. Each phase ends with something you can run on the simulator or your own iPhone. Phases 1–3 run on one phone with no network, so the rules get settled before online play makes bugs harder to find.
 
@@ -62,7 +62,7 @@ Rule choices to check against the rulebook (each is one number or line in `Rules
 - "Most" missions need at least one, and a tie for the most counts for everyone tied.
 - Hives don't have their own actions yet, so Tend the Garden only uses claimed meadows' powers.
 
-## Phase 2 — Playable on one phone (pass-and-play, for testing)
+## Phase 2 — Playable on one phone (pass-and-play, for testing) ✓ done 2026-12-03
 
 - The game screen: whose turn, score chips, the meadows on the table, your dice and the comb, Honey Press, your hive mat.
 - Tap a die → pick its action → pick the target. Undo inside the current die.
@@ -72,6 +72,19 @@ Rule choices to check against the rulebook (each is one number or line in `Rules
 - Haptics on dice and claims.
 
 **Done when:** a full 2–4 player game plays start to finish on one iPhone. This is the version to play at the table against the real cards to catch rule mistakes.
+
+**How it ended up:** Play → **New game · pass and play**: 2–4 players, a name and a hive each. Every screen is driven by the engine's `legalActions`, so the app never offers a move the engine wouldn't take. The screens are in `ios/BeeKingdom/Game/`:
+- `GameSession.swift`: the game on this phone: engine state, player names, who's holding the phone, one step of undo, a short "What happened" log. Saved to the app's Application Support folder after every move; the Play screen shows **Carry on** for a saved game. A restored game always asks to hand the phone over first.
+- **Hand the phone to …** (`SetupScreens.swift`) before each mission pick, each turn, and each follow decision, so missions stay hidden. On a follow, the hand-over screen also has "… passes", so nobody has to take the phone just to pass.
+- The table (`GameScreen.swift`, `HiveMat.swift`): whose turn, a score chip per hive, the meadows as compact cards with bee tokens on the flower and on the claim track under each card, the dice and the comb, Reroll, Honey Press, Undo, End turn, the last few log lines, and the hive of whoever holds the phone (level, bees, Nectar and Pollen 0–7, claimed meadows, a tap-to-show mission, and Grow buttons with what each would cost).
+- Tap a die → a sheet of choices, one step at a time (which bee → where → which power target), with Back between steps. Each final choice shows what it would do ("+2 Nectar · claims Lavender Rows"), worked out by trying the move on a copy of the state. Power choices are described from the engine's values themselves (`Describer.swift`), so new powers need no new screens; this was checked against the card powers being written on the other branch.
+- Undo takes back your last die, Honey Press or grow while that reveals nothing new (no dice rolled, no meadow dealt, and no one could follow it). After a follow or a reroll there's no undo.
+- Following: after each die, every player the engine lists gets the follow sheet in turn (Pass, or the choices for copying it). There's no countdown on one phone, since everyone waits for the hand-over anyway; the timer comes with online play.
+- End screen (`EndScreen.swift`): the winner, each hive's score split into hive, meadows and mission, every mission shown as met or not, leftovers, and a note when the tiebreaker decided it or the win is shared.
+- Haptics on rolls, claims and the win; the dice wobble when rolled unless Reduce Motion is on. VoiceOver labels on dice, meadows, score chips and buttons; text outside the cards follows Dynamic Type (score chips go to one column at the largest sizes).
+- `EngineCompat.swift` holds the few engine calls whose shape is changing on the card-powers branch (track length, mission points, the follow cost in `Phase.following`). When that branch lands, only this file changes.
+
+For testing, the ⋯ menu in Debug builds can play 5 turns or the rest of the game at random, and the app takes `-demo game|mid|end` (with `-players 2…4`) as launch arguments to open straight into a game.
 
 ## Phase 3 — Card numbers and the solo Paper Nest
 

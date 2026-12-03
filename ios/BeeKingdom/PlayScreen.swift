@@ -1,8 +1,14 @@
 import SwiftUI
 
-/// The start screen. The game isn't playable yet (rules come in Phase 1, play in Phase 2),
-/// so the buttons are shown but turned off.
+/// The start screen: a new pass-and-play game, or carry on with the saved one.
+/// Joining online and solo games come in later phases, so those buttons stay off.
 struct PlayScreen: View {
+    @Environment(GameData.self) private var data
+    @State private var session: GameSession?
+    @State private var saved: GameSession?
+    @State private var settingUp = false
+    @State private var launchArgsRead = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -22,12 +28,18 @@ struct PlayScreen: View {
                         .multilineTextAlignment(.center)
 
                     VStack(spacing: 10) {
-                        BigButton(title: "New game", style: .primary)
-                        HStack(spacing: 10) {
-                            BigButton(title: "Join with a code", style: .outline)
-                            BigButton(title: "Solo vs. wasps", style: .honey)
+                        if let saved, saved.state.result == nil {
+                            BigButton(title: "Carry on: " + ListFormatter.localizedString(byJoining: saved.names), style: .honey) {
+                                session = saved
+                            }
+                            .accessibilityHint("Turn \(saved.state.turn) of the saved game")
                         }
-                        Text("The game is still being built. For now you can look through the cards and the awards.")
+                        BigButton(title: "New game · pass and play", style: .primary) { settingUp = true }
+                        HStack(spacing: 10) {
+                            BigButton(title: "Join with a code", style: .outline, enabled: false)
+                            BigButton(title: "Solo vs. wasps", style: .outline, enabled: false)
+                        }
+                        Text("Online play and solo games against the wasps are still being built.")
                             .font(.footnote)
                             .foregroundStyle(Theme.muted)
                             .multilineTextAlignment(.center)
@@ -43,6 +55,43 @@ struct PlayScreen: View {
             .background(Theme.background)
             .navigationTitle("Bee Kingdom")
         }
+        .onAppear(perform: load)
+        .sheet(isPresented: $settingUp) {
+            NewGameView(cards: data.cards, onStart: { players in
+                settingUp = false
+                let new = GameSession.new(cards: data.cards, players: players)
+                saved = new
+                session = new
+            }, onCancel: { settingUp = false })
+        }
+        .fullScreenCover(item: $session, onDismiss: load) { session in
+            GameFlowView(session: session, onLeave: { self.session = nil }, onFinished: {
+                GameSession.deleteSave()
+                self.session = nil
+            })
+        }
+    }
+
+    private func load() {
+        saved = GameSession.restore(cards: data.cards)
+        guard session == nil, !launchArgsRead else { return }
+        launchArgsRead = true
+        // Launch arguments for testing: -demo end | game | follow
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-demo"), i + 1 < args.count {
+            let demo = args[i + 1]
+            let names = ["Ann", "Mia", "Sam", "Lou"]
+            let count = Int(args.firstIndex(of: "-players").map { args[$0 + 1] } ?? "") ?? 3
+            let s = GameSession.new(cards: data.cards, players: (0..<count).map { (names[$0], data.cards.hives[$0].id) }, seed: 7)
+            switch demo {
+            case "end": s.autoplay()
+            case "game": s.autoplay(turns: 1)
+            case "mid": s.autoplay(turns: 3 * count)
+            default: break
+            }
+            saved = s
+            session = s
+        }
     }
 }
 
@@ -50,9 +99,11 @@ private struct BigButton: View {
     enum Style { case primary, outline, honey }
     let title: String
     let style: Style
+    var enabled = true
+    var action: () -> Void = {}
 
     var body: some View {
-        Button {} label: {
+        Button(action: action) {
             Text(title)
                 .font(.custom(Fell.smallCaps, size: 19, relativeTo: .headline))
                 .frame(maxWidth: .infinity, minHeight: 48)
@@ -65,7 +116,7 @@ private struct BigButton: View {
                     }
                 }
         }
-        .disabled(true)
-        .opacity(0.55)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.55)
     }
 }
