@@ -1,206 +1,204 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bee Kingdom Card Set</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Lexend:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="bees.css">
+<link rel="stylesheet" href="meadow-card.css">
 <style>
-/* Layout: a field guide. Page chrome follows the viewer's theme; the cards are printed objects with fixed colors. */
-:root{
-  --bg:#eef0e4; --paper:#fbfcf6; --ink:#24200f; --muted:#6b6748; --line:#d5d6c0;
-  --honey:#d58a0c; --honey-soft:#f6e3b5; --on-honey:#24180a;
-  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
-  --body:"Lexend","Segoe UI",system-ui,sans-serif;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#17160f; --paper:#211f16; --ink:#efe9d2; --muted:#a6a07f; --line:#3a3726;
-  --honey:#f2b13c; --honey-soft:#3d3014; --on-honey:#1c1305; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#17160f; --paper:#211f16; --ink:#efe9d2; --muted:#a6a07f; --line:#3a3726;
-  --honey:#f2b13c; --honey-soft:#3d3014; --on-honey:#1c1305; color-scheme:dark}
-
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5;
-  padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+/* Layout: a field guide on the same ivory paper as the cards (tokens, paper and dark mode come from bees.css).
+   Printed pieces (cards, missions, mats, dice faces, phone screens) keep their paper colors in dark mode too. */
+:root{--hx-wax:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 58' preserveAspectRatio='none'%3E%3Cpolygon points='26,1.5 50.5,15.25 50.5,42.75 26,56.5 1.5,42.75 1.5,15.25' fill='%23f4e8cc' stroke='%23b9a67e' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% 100% no-repeat;--hx-slot:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 58' preserveAspectRatio='none'%3E%3Cpolygon points='26,1.5 50.5,15.25 50.5,42.75 26,56.5 1.5,42.75 1.5,15.25' fill='%23fcf7ea' stroke='%238a7245' stroke-width='1.4' stroke-linejoin='round' stroke-dasharray='4 3'/%3E%3C/svg%3E") center/100% 100% no-repeat;--hx-paper:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 58' preserveAspectRatio='none'%3E%3Cpolygon points='26,1.5 50.5,15.25 50.5,42.75 26,56.5 1.5,42.75 1.5,15.25' fill='%23fcf7ea' stroke='%238a7245' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% 100% no-repeat;--hx-honey:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 58' preserveAspectRatio='none'%3E%3Cpolygon points='26,1.5 50.5,15.25 50.5,42.75 26,56.5 1.5,42.75 1.5,15.25' fill='%23e9c35c' stroke='%23a57d24' stroke-width='2' stroke-linejoin='round'/%3E%3Cpolygon points='26,6 46.5,17.6 46.5,40.4 26,52 5.5,40.4 5.5,17.6' fill='none' stroke='%23f6dc8e' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+  --p-paper:#faf3e2;--p-ink:#3a3020;--p-soft:#7a6b4c;--p-rule:#b9a67e;--p-line:#8a7245;
+  --p-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='420'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .44 0 0 0 0 .3 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5;
+  padding-block:28px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
 header{display:flex;flex-direction:column;gap:10px;max-width:68ch}
-.eyebrow{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
-h1{font-family:var(--display);font-weight:800;font-size:clamp(2rem,5vw,3.1rem);line-height:1.02;margin:0;letter-spacing:-.02em;text-wrap:balance}
-h1 em{font-style:normal;color:var(--honey)}
-h2{font-family:var(--display);font-weight:800;font-size:1.5rem;margin:0;letter-spacing:-.01em;text-wrap:balance}
-.lede{color:var(--muted);margin:0;font-size:1rem}
-.note{background:var(--honey-soft);border-radius:10px;padding:10px 14px;font-size:.85rem;margin:0}
-section{display:flex;flex-direction:column;gap:16px}
-.sechead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px}
-.sechead p{margin:0;color:var(--muted);max-width:60ch}
+.eyebrow{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(2.3rem,6vw,3.6rem);line-height:1;margin:0;letter-spacing:.02em;text-wrap:balance}
+h1 em{font-style:normal;color:var(--gold)}
+h2{font-family:var(--display);font-weight:400;font-size:1.75rem;line-height:1.1;margin:0;letter-spacing:.02em;text-wrap:balance}
+.lede{color:var(--muted);margin:0;font:1.15rem/1.45 var(--serif)}
+.note{margin:0;font:italic 1rem/1.4 var(--serif);color:var(--muted);border-left:2px solid var(--honey);padding:2px 0 2px 12px}
+section{display:flex;flex-direction:column;gap:18px}
+.sechead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;border-bottom:1px solid var(--rule);padding-bottom:10px}
+.sechead p{margin:4px 0 0;color:var(--muted);max-width:66ch;font:1.02rem/1.45 var(--serif)}
+.count{font:italic .95rem var(--serif);color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* glossary */
-.terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.term{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+.terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.term{background:var(--paper);border-radius:10px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;box-shadow:var(--shadow)}
 .term svg{flex:none}
-.term b{display:block;font-weight:600}
-.term span{color:var(--muted);font-size:.82rem}
+.term b{display:block;font:400 1.08rem/1.15 var(--display);letter-spacing:.02em}
+.term span{color:var(--muted);font:italic .92rem/1.35 var(--serif)}
 
 /* filters */
 .filters{display:flex;flex-wrap:wrap;gap:6px}
-.filters button{font:500 .82rem var(--body);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
-.filters button[aria-pressed="true"]{background:var(--honey);border-color:var(--honey);color:var(--on-honey)}
-button:focus-visible{outline:2px solid var(--honey);outline-offset:2px}
-.count{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.filters button{font:400 1rem var(--display);letter-spacing:.03em;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:5px 14px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* printed cards */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:16px}
-.card{--res:#3f86c4;aspect-ratio:5/7;max-width:100%;border-radius:12px;background:#fffdf4;color:#2a2410;
-  box-shadow:0 1px 0 rgba(40,30,0,.08),0 6px 18px -8px rgba(40,30,0,.35);
-  border:6px solid var(--res);display:flex;flex-direction:column;overflow:hidden;position:relative}
-.card.P{--res:#e07a26}
-.card .top{display:flex;align-items:center;gap:6px;padding:6px 8px 5px;background:var(--res);color:#fff}
-.card .num{font:600 .62rem var(--body);opacity:.85;font-variant-numeric:tabular-nums}
-.card .name{font:800 .92rem/1.05 var(--display);flex:1;min-width:0}
-.card .vp{flex:none;width:26px;height:26px;border-radius:50%;background:#fffdf4;color:#2a2410;display:grid;place-items:center;font:800 .8rem var(--display);border:2px dashed #b8ad86}
-.card .art{flex:1;min-height:0;position:relative}
-.card .art svg{position:absolute;inset:0;width:100%;height:100%}
-.card .track{display:flex;align-items:center;gap:3px;padding:5px 8px;background:#f3ecd3;border-top:1px solid #e2d8b4}
-.card .track i{flex:1;height:9px;border-radius:5px;background:#fffdf4;border:1px solid #cdbf91}
-.card .track svg{flex:none}
-.card .body{padding:5px 8px 7px;display:flex;flex-direction:column;gap:4px}
-.card .power{border:1.5px dashed #c4b68a;border-radius:6px;font-size:.6rem;color:#8a7d55;padding:3px 6px;text-align:center}
-.card .flavor{font-size:.64rem;line-height:1.3;font-style:italic;color:#5e5532;margin:0}
-.card .icons{position:absolute;top:36px;left:6px;display:flex;flex-direction:column;gap:3px}
+/* meadow cards: the painted card from meadow-card.css */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,210px);gap:22px;justify-content:center}
+.grid>div{display:flex;justify-content:center}
 
-/* missions */
-.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:16px}
-.mission{aspect-ratio:5/7;max-width:100%;border-radius:12px;background:#2f2a1d;color:#f6ecc9;border:6px solid #8a6a1c;
-  display:flex;flex-direction:column;gap:8px;padding:12px;position:relative;overflow:hidden;
-  background-image:radial-gradient(circle at 80% 15%,rgba(242,177,60,.25),transparent 55%)}
-.mission .tag{font:600 .6rem var(--body);letter-spacing:.14em;text-transform:uppercase;color:#d9b35a}
-.mission h3{font:800 1.05rem/1.05 var(--display);margin:0}
-.mission .goal{font-size:.74rem;line-height:1.35;margin:0}
-.mission .reward{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:.66rem;color:#d9c58f}
-.mission .reward b{width:30px;height:30px;border-radius:50%;border:2px dashed #d9b35a;display:grid;place-items:center;font:800 .85rem var(--display);color:#f6ecc9}
-.mission .flavor{font-size:.64rem;font-style:italic;color:#c9b98a;margin:0}
-.mission svg.comb{position:absolute;right:-18px;bottom:40px;opacity:.14}
+/* secret missions: the same paper, sealed with wax */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,210px);gap:22px;justify-content:center}
+.mission{--w:210px;position:relative;width:var(--w);aspect-ratio:5/7;border-radius:calc(var(--w)*.045);overflow:hidden;font-size:calc(var(--w)/20);
+  color:var(--p-ink);font-family:"IM Fell English",serif;text-align:center;display:flex;flex-direction:column;align-items:center;padding:1.2em 1.2em 1em;
+  background:var(--p-grain),radial-gradient(ellipse 80% 70% at 50% 42%,#fcf7ea,var(--p-paper) 70%,#f4e8cf 100%);
+  box-shadow:0 .05em .1em rgba(60,40,0,.12),0 .9em 1.6em -.8em rgba(60,40,0,.45)}
+.mission svg.comb{position:absolute;left:50%;top:44%;width:150%;height:auto;transform:translate(-50%,-50%);opacity:.16}
+.mission>*{position:relative}
+.mission .seal{width:2.6em;height:2.6em;border-radius:50%;display:grid;place-items:center;margin-bottom:.5em;
+  background:radial-gradient(circle at 35% 30%,#c4553e,#7a2416 75%);box-shadow:0 .06em .14em rgba(60,10,0,.4),inset 0 0 0 .18em rgba(255,220,200,.18)}
+.mission .seal svg{width:62%;height:62%}
+.mission .tag{font:400 .8em "IM Fell English SC",serif;letter-spacing:.12em;color:var(--p-soft)}
+.mission h3{font:400 1.45em/1.02 "IM Fell English SC",serif;margin:.15em 0 0;letter-spacing:.02em;text-wrap:balance}
+.mission .goal{font-size:1.08em;line-height:1.25;margin:.6em 0 0;padding-top:.5em;border-top:.04em solid var(--p-rule);text-wrap:pretty}
+.mission .flavor{font-size:.86em;font-style:italic;color:#5f5238;margin:.5em 0 0;line-height:1.25}
+.mission .reward{margin-top:auto;display:flex;align-items:center;gap:.5em;font-size:.8em;text-align:left;line-height:1.2;color:var(--p-soft);font-style:italic}
+.mission .reward b{position:relative;width:2.6em;height:2.9em;display:grid;place-items:center;font:400 1.5em "IM Fell English SC",serif;color:var(--p-ink);background:var(--hx-honey);font-style:normal;padding-top:.1em}
 
 /* dice */
-.dice{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.die{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.die .face{width:64px;height:64px;border-radius:14px;background:#fff6d8;border:2px solid #c99a2e;display:grid;place-items:center;box-shadow:inset 0 -4px 0 rgba(150,100,10,.18)}
-.die b{font-family:var(--display);font-weight:800;font-size:1rem}
-.die span{font-size:.8rem;color:var(--muted)}
+.dice{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.die{background:var(--paper);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;box-shadow:var(--shadow)}
+.die .face,.dface,.die2{background:linear-gradient(160deg,#fdf9ef,#f3e7cc);border:1px solid var(--p-line);display:grid;place-items:center;
+  box-shadow:inset 0 -.18em 0 rgba(140,110,50,.18),0 1px 2px rgba(60,40,0,.18)}
+.die .face{width:64px;height:64px;border-radius:14px;margin-bottom:4px}
+.die b{font:400 1.15rem var(--display);letter-spacing:.02em}
+.die span{font:italic .92rem/1.35 var(--serif);color:var(--muted)}
 
-/* hives */
-.hives{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
-.hive{border-radius:14px;padding:14px;color:#fff;display:flex;flex-direction:column;gap:6px;min-height:150px;position:relative;overflow:hidden}
-.hive h3{margin:0;font:800 1.15rem var(--display)}
-.hive p{margin:0;font-size:.78rem;opacity:.92}
-.hive svg{position:absolute;right:-10px;bottom:-14px;opacity:.22}
-.hive.wasp{background:repeating-linear-gradient(135deg,#1f1b14 0 14px,#3a3220 14px 28px);border:3px solid #e8c23a}
-.levels{display:flex;flex-wrap:wrap;gap:6px}
-.levels span{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.82rem}
-.levels span b{font-family:var(--display);color:var(--honey);margin-right:4px;font-variant-numeric:tabular-nums}
 /* shared table mat (printed object, fixed colors) */
-.mat{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);grid-template-areas:"press legend" "bay bay";gap:14px;padding:16px;border-radius:16px;
-  background:#3a2a10;background-image:radial-gradient(circle at 70% 30%,#5a4114,transparent 60%);color:#f6ecc9;border:3px solid #c99a2e}
-.mlabel{font:600 .66rem var(--body);letter-spacing:.14em;text-transform:uppercase;color:#e2bf63}
-.press{grid-area:press;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;background:rgba(0,0,0,.22);border-radius:12px;padding:12px}
-.press small{font-size:.7rem;color:#d9c58f}
+.mat{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);grid-template-areas:"press legend" "bay bay";gap:18px;padding:20px;border-radius:14px;position:relative;overflow:hidden;
+  color:var(--p-ink);font-family:"IM Fell English",serif;background:var(--p-grain),radial-gradient(ellipse 80% 70% at 50% 42%,#fcf7ea,var(--p-paper) 70%,#f4e8cf 100%);
+  box-shadow:0 1px 2px rgba(60,40,0,.12),0 18px 30px -18px rgba(60,40,0,.5)}
+.mlabel{font:400 1rem "IM Fell English SC",serif;letter-spacing:.06em;color:var(--p-soft)}
+.press{grid-area:press;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;border:1px solid var(--p-rule);border-radius:10px;padding:14px 12px}
+.press small{font:italic .9rem/1.3 "IM Fell English",serif;color:var(--p-soft)}
 .pslots{display:flex;gap:8px}
-.parrow{font-size:1.2rem;color:#e2bf63;transform:rotate(90deg);line-height:1}
-.hex{width:52px;height:58px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center}
-.hex.slot{background:#f2b81c33;box-shadow:inset 0 0 0 2px #f2b81c}
-.hex.out{background:#f2b81c;color:#3a2a10;font:800 1.4rem var(--display)}
-.legend{grid-area:legend;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;align-content:start}
-.legend div{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.22);border-radius:8px;padding:6px 8px;font-size:.8rem}
-.legend .dface{width:30px;height:30px;border-radius:7px;background:#fff6d8;display:grid;place-items:center;flex:none}
+.parrow{font-size:1.3rem;color:var(--p-line);transform:rotate(90deg);line-height:1}
+.hex{width:52px;height:58px;display:grid;place-items:center;background:var(--hx-wax)}
+.hex.slot{background:var(--hx-slot)}
+.hex.out{background:var(--hx-honey);color:var(--p-ink);font:400 1.6rem "IM Fell English SC",serif}
+.legend{grid-area:legend;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 14px;align-content:start}
+.legend div{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:1rem;border-bottom:1px solid #e6d9b8}
+.legend .dface{width:30px;height:30px;border-radius:7px;flex:none}
 .bay{grid-area:bay;display:flex;flex-direction:column;gap:8px}
 .cells{display:flex;flex-wrap:wrap;gap:6px}
-.cells .hex{width:58px;height:66px;background:#f2b81c22;box-shadow:inset 0 0 0 2px #c99a2e}
-.cells .hex.full{background:#fff6d8}
+.cells .hex{width:58px;height:66px}
+.cells .hex.full{background:var(--hx-paper)}
 @media (max-width:560px){.mat{grid-template-columns:1fr;grid-template-areas:"legend" "press" "bay"}}
+
 /* hive board (printed object, fixed colors) */
-.board{display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;border-radius:20px;color:#2a1a04;max-width:680px;width:100%;box-sizing:border-box;
-  background:#b8730c;border:3px solid #7d4c06;box-shadow:inset 0 0 0 6px rgba(255,220,140,.25),0 10px 30px -12px rgba(60,30,0,.5);
-  background-image:radial-gradient(ellipse at 30% 40%,#e3a22e 0,transparent 65%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='48' viewBox='0 0 42 48'%3E%3Cpath d='M21 0l21 12v24L21 48 0 36V12z' fill='none' stroke='%23ffffff' stroke-opacity='.08' stroke-width='2'/%3E%3C/svg%3E")}
-.board svg#combSvg{width:100%;height:auto;display:block}
-.b-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;width:100%}
-.b-key{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:.74rem;color:#fff6dc;background:rgba(60,30,0,.35);padding:5px 12px;border-radius:999px}
+.board{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px;border-radius:14px;color:var(--p-ink);max-width:680px;width:100%;
+  background:var(--p-grain),radial-gradient(ellipse 80% 70% at 50% 42%,#fcf7ea,var(--p-paper) 70%,#f4e8cf 100%);box-shadow:0 1px 2px rgba(60,40,0,.12),0 18px 30px -18px rgba(60,40,0,.5)}
+.board svg#combSvg{width:100%;height:auto;display:block;position:relative}
+.b-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;width:100%;position:relative;z-index:1}
+.b-key{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:italic .95rem "IM Fell English",serif;color:var(--p-soft);border-top:1px solid var(--p-rule);border-bottom:1px solid var(--p-rule);padding:3px 4px}
 .b-key span{display:inline-flex}
-.kdark{width:12px;height:12px;border-radius:50%;background:#2a1804;border:1.5px solid #ffd968}
-.khex{width:12px;height:13px;background:#f2b81c;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-.pip{width:10px;height:10px;border-radius:3px;background:#fff;border:1.5px solid #6b4a10;display:inline-block;box-sizing:border-box}
-.growbtn{display:inline-flex;align-items:center;gap:6px;font:600 .85rem var(--body);background:#3a2306;color:#ffd968;border:0;border-radius:10px;padding:8px 14px 8px 10px;cursor:pointer;white-space:nowrap}
+.kdark{width:13px;height:14px;background:var(--hx-honey)}
+.khex{width:13px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 58' preserveAspectRatio='none'%3E%3Cpolygon points='26,1.5 50.5,15.25 50.5,42.75 26,56.5 1.5,42.75 1.5,15.25' fill='%23f6e7b8' stroke='%23b9a67e' stroke-width='3'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.pip{width:10px;height:10px;border-radius:2px;background:#fcf7ea;border:1.2px solid var(--p-ink);display:inline-block}
+.growbtn{display:inline-flex;align-items:center;gap:6px;font:400 1.05rem "IM Fell English SC",serif;letter-spacing:.03em;background:#6b4f8f;color:#fcf7ea;border:0;border-radius:10px;padding:7px 14px 7px 10px;cursor:pointer;white-space:nowrap}
+
 /* game screen mock-ups (app screens, fixed colors) */
-.phones{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start}
-.pwrap{display:flex;flex-direction:column;gap:10px;align-items:center;width:390px;max-width:100%}
-.pcap{font-size:.85rem;color:var(--muted);text-align:center;max-width:36ch;margin:0}
-.pcap b{color:var(--ink);font-family:var(--display);font-size:1rem;display:block}
-.phone{width:100%;border-radius:40px;border:10px solid #1c1a14;background:#1c1a14;box-shadow:0 20px 40px -18px rgba(30,20,0,.55);box-sizing:border-box}
-.screen{border-radius:30px;overflow:hidden;background:#eef1e2;color:#24200f;display:flex;flex-direction:column;gap:8px;padding:12px 10px 12px;position:relative;font-size:12px}
+.phones{display:flex;flex-wrap:wrap;gap:32px;justify-content:center;align-items:flex-start}
+.pwrap{display:flex;flex-direction:column;gap:12px;align-items:center;width:390px;max-width:100%}
+.pcap{font:1rem/1.4 var(--serif);color:var(--muted);text-align:center;max-width:36ch;margin:0}
+.pcap b{color:var(--ink);font:400 1.2rem var(--display);display:block;letter-spacing:.02em}
+.phone{width:100%;border-radius:40px;border:10px solid #2a241a;background:#2a241a;box-shadow:0 20px 40px -18px rgba(30,20,0,.55)}
+.screen{border-radius:30px;overflow:hidden;color:var(--p-ink);display:flex;flex-direction:column;gap:8px;padding:12px 10px;position:relative;font-size:12px;
+  background:var(--p-grain),radial-gradient(ellipse 90% 70% at 50% 40%,#fcf7ea,var(--p-paper) 70%,#f4e8cf 100%)}
+.screen>*{position:relative}
 .ph-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px}
-.ph-top .code{font:600 .7rem var(--body);letter-spacing:.1em;background:#fff;border:1px solid #d5d6c0;border-radius:999px;padding:3px 9px}
-.ph-top .turn{font:800 1.05rem var(--display)}
-.ph-top .goal{font-size:.7rem;color:#6b6748}
+.ph-top .code{font:500 .64rem "Lexend",sans-serif;letter-spacing:.1em;border:1px solid var(--p-rule);border-radius:999px;padding:2px 8px;color:var(--p-soft)}
+.ph-top .turn{font:400 1.25rem "IM Fell English SC",serif;letter-spacing:.02em}
+.ph-top .goal{font:italic .8rem "IM Fell English",serif;color:var(--p-soft)}
 .ph-players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.chip{background:#fff;border:1px solid #d5d6c0;border-radius:12px;padding:5px 7px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 6px;align-items:center}
-.chip.act{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
-.chip .nm{font-weight:600;font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chip .pt{font:800 1rem var(--display);font-variant-numeric:tabular-nums}
-.chip .sub{grid-column:1/-1;font-size:.62rem;color:#6b6748;display:flex;gap:6px;align-items:center}
+.chip{background:#fdf9ef;border-radius:10px;padding:5px 7px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 6px;align-items:center;box-shadow:0 1px 2px rgba(60,40,0,.12)}
+.chip.act{box-shadow:0 0 0 1.5px var(--c),0 1px 2px rgba(60,40,0,.12)}
+.chip .nm{font:400 .95rem "IM Fell English SC",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip .pt{font:400 1.15rem "IM Fell English SC",serif;font-variant-numeric:tabular-nums}
+.chip .sub{grid-column:1/-1;font-size:.62rem;color:var(--p-soft);display:flex;gap:6px;align-items:center}
 .chip .sub span{display:inline-flex;align-items:center;gap:2px}
-.tok{width:var(--s,20px);height:var(--s,20px);border-radius:50%;background:var(--c);border:2px solid #fff;display:inline-grid;place-items:center;box-shadow:0 1px 2px rgba(0,0,0,.35);box-sizing:border-box;flex:none}
-.tok svg{width:78%;height:78%}
-.ph-label{font:600 .62rem var(--body);letter-spacing:.12em;text-transform:uppercase;color:#6b6748;padding:0 4px;display:flex;justify-content:space-between}
+.tok{width:var(--s,20px);height:var(--s,20px);border-radius:50%;background:var(--c);border:1.5px solid #fcf7ea;display:inline-grid;place-items:center;box-shadow:0 1px 2px rgba(0,0,0,.35);flex:none}
+.tok svg{width:80%;height:80%}
+.ph-label{font:400 .85rem "IM Fell English SC",serif;letter-spacing:.06em;color:var(--p-soft);padding:0 4px;display:flex;justify-content:space-between;border-bottom:1px solid #e6d9b8}
+.ph-label span+span{font-family:"IM Fell English",serif;font-style:italic;letter-spacing:0}
 .ph-meadows{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-.mcard{--res:#3f86c4;border-radius:8px;border:3px solid var(--res);background:#fffdf4;overflow:hidden;display:flex;flex-direction:column;min-width:0}
-.mcard.P{--res:#e07a26}
-.mcard .mtop{background:var(--res);color:#fff;font:800 .56rem/1.05 var(--display);padding:3px 4px;min-height:2.3em;display:flex;gap:2px;justify-content:space-between}
-.mcard .mtop b{background:#fffdf4;color:#2a2410;border-radius:50%;width:14px;height:14px;display:grid;place-items:center;font-size:.55rem;flex:none}
-.mcard .mart{position:relative;aspect-ratio:1/1}
-.mcard .mart svg{position:absolute;inset:0;width:100%;height:100%}
-.mcard .landed{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-.mtrack{display:flex;flex-direction:column-reverse;gap:2px;padding:3px;background:#f3ecd3}
-.mtrack i{height:16px;border-radius:4px;background:#fffdf4;border:1px solid #cdbf91;display:flex;gap:1px;align-items:center;justify-content:center;font-style:normal}
+.mslot{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;position:relative}
+.mslot .landed{position:absolute;left:50%;top:36px;transform:translate(-50%,-50%);z-index:2}
+.mtrack{display:flex;flex-direction:column-reverse;gap:2px;width:100%}
+.mtrack i{height:14px;border-radius:4px;background:#fdf9ef;border:1px solid var(--p-rule);display:flex;gap:1px;align-items:center;justify-content:center;font-style:normal}
 .mtrack i.end{background:none;border:0}
-.mtrack .tok{--s:14px;border-width:1.5px}
-.ph-table{background:#3a2a10;color:#f6ecc9;border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:7px}
-.ph-table .ph-label{color:#e2bf63;padding:0}
+.mtrack .tok{--s:14px;border-width:1px}
+.ph-table{border-top:1px solid var(--p-rule);border-bottom:1px solid var(--p-rule);padding:8px 2px;display:flex;flex-direction:column;gap:8px}
+.ph-table .ph-label{padding:0}
 .drow{display:flex;gap:6px;flex-wrap:wrap}
-.die2{width:42px;height:42px;border-radius:10px;background:#fff6d8;border:2px solid #c99a2e;display:grid;place-items:center;box-shadow:inset 0 -3px 0 rgba(150,100,10,.2)}
+.die2{width:42px;height:42px;border-radius:10px}
 .die2 svg{width:26px;height:26px}
-.die2.tap{box-shadow:inset 0 -3px 0 rgba(150,100,10,.2),0 0 0 3px #f2b81c}
+.die2.tap{box-shadow:inset 0 -.18em 0 rgba(140,110,50,.18),0 0 0 2px #e9c35c,0 0 0 3px #a57d24}
 .die2.dim{opacity:.55}
 .comb7{display:flex;gap:3px}
-.comb7 .hx{flex:none;width:32px;height:36px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#f2b81c22;box-shadow:inset 0 0 0 2px #c99a2e;display:grid;place-items:center}
-.comb7 .hx.full{background:#fff6d8}
+.comb7 .hx{flex:none;width:32px;height:36px;display:grid;place-items:center;background:var(--hx-wax)}
+.comb7 .hx.full{background:var(--hx-paper)}
 .comb7 .hx svg{width:20px;height:20px}
 .brow{display:flex;gap:6px}
-.brow button{flex:1;font:600 .72rem var(--body);border-radius:9px;padding:7px 4px;border:0;cursor:pointer;background:#5a4114;color:#f6ecc9;display:inline-flex;gap:4px;align-items:center;justify-content:center}
-.brow button.main{background:#f2b81c;color:#3a2306}
-.ph-hive{background:#b8730c;border-radius:14px;padding:6px;border:2px solid #7d4c06}
+.brow button{flex:1;font:400 .95rem "IM Fell English SC",serif;letter-spacing:.02em;border-radius:9px;padding:6px 4px;cursor:pointer;background:transparent;color:var(--p-ink);border:1px solid var(--p-line);display:inline-flex;gap:4px;align-items:center;justify-content:center}
+.brow button.main{background:#e9c35c;border-color:#a57d24;box-shadow:inset 0 0 0 1.5px #f6dc8e}
+.ph-hive{padding:2px}
 .ph-hive svg{width:100%;height:auto;display:block}
-.sheet{position:absolute;left:0;right:0;bottom:0;background:#fffdf4;border-radius:22px 22px 0 0;padding:14px 14px 18px;box-shadow:0 -12px 30px -8px rgba(30,20,0,.45);display:flex;flex-direction:column;gap:9px}
-.sheet .who{display:flex;align-items:center;gap:8px;font-size:.85rem}
-.sheet h4{margin:0;font:800 1.15rem var(--display)}
-.sheet p{margin:0;font-size:.8rem;color:#5e5532}
-.sheet .timer{height:6px;border-radius:3px;background:#ead7a4;overflow:hidden}
-.sheet .timer i{display:block;height:100%;width:62%;background:#e07a26;border-radius:3px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fdf9ef;border-radius:22px 22px 0 0;padding:14px 16px 18px;box-shadow:0 -12px 30px -8px rgba(30,20,0,.45);display:flex;flex-direction:column;gap:9px}
+.sheet .who{display:flex;align-items:center;gap:8px;font:1rem "IM Fell English",serif}
+.sheet .who b{font-family:"IM Fell English SC",serif;font-weight:400}
+.sheet h4{margin:0;font:400 1.5rem "IM Fell English SC",serif;letter-spacing:.02em}
+.sheet p{margin:0;font:.98rem/1.35 "IM Fell English",serif;color:#5f5238}
+.sheet .timer{height:4px;border-radius:2px;background:#eadcb8;overflow:hidden}
+.sheet .timer i{display:block;height:100%;width:62%;background:#c96a1e}
 .sheet .sbtn{display:flex;gap:8px}
-.sheet .sbtn button{flex:1;font:600 .9rem var(--body);border-radius:12px;padding:11px;border:0;cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center}
-.sheet .yes{background:#e07a26;color:#fff}
-.sheet .no{background:#ece4c8;color:#3a2306}
-.scrim{position:absolute;inset:0;background:rgba(30,20,0,.28)}
+.sheet .sbtn button{flex:1;font:400 1.15rem "IM Fell English SC",serif;letter-spacing:.02em;border-radius:10px;padding:9px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center}
+.sheet .yes{background:#c96a1e;border:1px solid #9a4c10;color:#fcf7ea}
+.sheet .no{background:transparent;border:1px solid var(--p-line);color:var(--p-ink)}
+.scrim{position:absolute!important;inset:0;background:rgba(40,28,8,.3)}
+
+/* hives: a painted home on a paper card, with the hive's color as its seal */
+.hives{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
+.hive{position:relative;overflow:hidden;border-radius:12px;color:var(--p-ink);font-family:"IM Fell English",serif;display:flex;flex-direction:column;text-align:center;padding:0 14px 16px;
+  background:var(--p-grain),radial-gradient(ellipse 80% 70% at 50% 42%,#fcf7ea,var(--p-paper) 70%,#f4e8cf 100%);box-shadow:0 1px 2px rgba(60,40,0,.12),0 14px 26px -16px rgba(60,40,0,.5)}
+.hive .pic{display:block;width:calc(100% + 28px);margin:0 -14px;aspect-ratio:1/1;object-fit:cover;object-position:50% 40%;mix-blend-mode:multiply;
+  -webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent),linear-gradient(to right,transparent,#000 8%,#000 92%,transparent);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to bottom,#000 80%,transparent),linear-gradient(to right,transparent,#000 8%,#000 92%,transparent);mask-composite:intersect}
+.hive .nopic{aspect-ratio:1/1;margin:0 -14px;display:grid;place-items:center}
+.hive .nopic svg{width:60%;height:auto;opacity:.5}
+.hive .seal{position:absolute;top:12px;left:12px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;z-index:1;
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 75%);box-shadow:0 1px 3px rgba(0,0,0,.3),inset 0 0 0 2px rgba(255,255,255,.25)}
+.hive h3{margin:-6px 0 0;font:400 1.5rem/1.05 "IM Fell English SC",serif;letter-spacing:.02em;position:relative}
+.hive p{margin:0;position:relative}
+.hive .say{font-style:italic;color:#5f5238;font-size:1rem;line-height:1.3;margin-top:4px}
+.hive .start{margin-top:8px;padding-top:6px;border-top:1px solid var(--p-rule);font-size:.88rem;color:var(--p-soft);display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.hive .start span{display:inline-flex;align-items:center;gap:3px}
+.hive.wasp .seal{background:repeating-linear-gradient(135deg,#2a2418 0 5px,#d9b032 5px 10px)}
+.levels{display:flex;flex-wrap:wrap;gap:6px}
+
 /* awards */
-.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-.award{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:flex-start}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.award{background:var(--paper);border-radius:10px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;box-shadow:var(--shadow)}
 .award .medal{flex:none;width:40px;height:44px}
 .award div{min-width:0;display:flex;flex-direction:column;gap:2px}
-.award b{font-family:var(--display);font-weight:800;font-size:1rem}
-.award span{font-size:.82rem}
-.award small{font-size:.72rem;color:var(--muted)}
-.award small.new{color:var(--honey);font-weight:600}
-@media (prefers-reduced-motion:no-preference){.card,.mission{transition:transform .15s}.card:hover,.mission:hover{transform:translateY(-3px) rotate(-.6deg)}}
+.award b{font:400 1.15rem/1.1 var(--display);letter-spacing:.02em}
+.award span{font:.98rem/1.35 var(--serif)}
+.award small{font:italic .85rem var(--serif);color:var(--muted)}
+.award small.new{color:var(--gold)}
+@media (prefers-reduced-motion:no-preference){.grid .bkm,.mission,.hive{transition:transform .15s}.grid .bkm:hover,.mission:hover,.hive:hover{transform:translateY(-3px) rotate(-.6deg)}}
 </style>
 
 <div class="wrap">
   <header>
-    <span class="eyebrow">TarGames · new game · card draft v1</span>
+    <span class="eyebrow">TarGames · new game · card draft v2</span>
     <h1>Bee <em>Kingdom</em></h1>
     <p class="lede">Grow your hive, send bees out to the meadows, and claim the best flowers before the other hives do. This is the look of every card: names, art, flavor, which resource a meadow gives and which dance claims it.</p>
     <p class="note">Points and powers are blank on purpose. They'll be set from the original cards' strengths, matched by card number.</p>
@@ -213,7 +211,7 @@ button:focus-visible{outline:2px solid var(--honey);outline-offset:2px}
 
   <section>
     <div class="sechead">
-      <div><h2>Meadow cards</h2><p>40 flowers. A blue border means the meadow gives Nectar; orange means Pollen. The strip at the bottom is the claim track, and its end icon says whether you claim it with the Waggle Dance or the Buzz.</p></div>
+      <div><h2>Meadow cards</h2><p>40 flowers, each painted like a plate from an old field guide. The blue seal means the meadow gives Nectar; orange means Pollen. The claim track runs down the right side, read from the bottom up, and the mark at its top says whether you claim it with the Waggle Dance or the Buzz.</p></div>
       <span class="count" id="count"></span>
     </div>
     <div class="filters" id="filters"></div>
@@ -277,6 +275,7 @@ button:focus-visible{outline:2px solid var(--honey);outline-offset:2px}
 
 <script src="cards.js"></script>
 <script src="art.js"></script>
+<script src="meadow-card.js"></script>
 <script>
 // The card data lives in cards.js and the drawings in art.js, shared with the game itself.
 const {MEADOWS,MISSIONS,DICE,TERMS,HIVES,START,PAPER_NEST,AWARDS}=BeeCards;
@@ -287,16 +286,8 @@ document.getElementById("terms").innerHTML = TERMS.map(t=>`<div class="term">${I
 
 // ---------- meadow cards ----------
 const F = MEADOWS;
-function card(f,i){
-  const {name,res,track}=f, isN=res==="N";
-  const resIcon = isN?I.nectar(14):I.pollen(14);
-  return `<article class="card ${res}" data-res="${res}" data-track="${track}" aria-label="${name}, ${isN?"Nectar":"Pollen"} meadow, claimed by ${track==="dance"?"Waggle Dance":"Buzz"}">
-    <div class="top"><span class="num">${String(i+1).padStart(2,"0")}</span><span class="name">${name}</span><span class="vp" title="Points: set from the original card">?</span></div>
-    <div class="art">${flower(f)}<div class="icons"><span title="${isN?"Nectar":"Pollen"}" style="background:#fffdf4;border-radius:50%;display:grid;place-items:center;width:22px;height:22px;box-shadow:0 1px 2px rgba(0,0,0,.25)">${resIcon}</span></div></div>
-    <div class="track"><i></i><i></i><i></i>${track==="dance"?I.dance(18):I.buzz(18)}</div>
-    <div class="body"><div class="power">Power · from original #${i+1}</div><p class="flavor">${f.flavor}</p></div>
-  </article>`;
-}
+// the painted card from meadow-card.js, wrapped so the filters can show and hide it
+const card=f=>`<div class="card" data-res="${f.res}" data-track="${f.track}">${BeeCard.meadow(f,{width:210,base:""})}</div>`;
 
 const grid=document.getElementById("grid"), countEl=document.getElementById("count");
 grid.innerHTML=F.map(card).join("");
@@ -309,7 +300,7 @@ fEl.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
 renderFilters();apply();
 
 // ---------- missions ----------
-document.getElementById("missions").innerHTML=MISSIONS.map((m,i)=>`<article class="mission">${comb()}<span class="tag">Secret mission · ${String(i+1).padStart(2,"0")}</span><h3>${m.name}</h3><p class="goal">${m.goal}</p><p class="flavor">${m.flavor}</p><div class="reward"><b>?</b>Bonus points set from the original</div></article>`).join("");
+document.getElementById("missions").innerHTML=MISSIONS.map((m,i)=>`<article class="mission">${comb(220,"#d9c9a2")}<span class="seal" aria-hidden="true">${I.bee(22)}</span><span class="tag">Secret mission · ${String(i+1).padStart(2,"0")}</span><h3>${m.name}</h3><p class="goal">${m.goal}</p><p class="flavor">${m.flavor}</p><div class="reward"><b>?</b>Bonus points, set from the original</div></article>`).join("");
 
 // ---------- dice ----------
 const D=DICE.map(d=>[I[d.icon](36),d.name,d.text]);
@@ -321,8 +312,10 @@ document.getElementById("legend").innerHTML=D.map(([ic,b])=>`<div><span class="d
 const used=[0,3,3,1];
 document.getElementById("cells").innerHTML=Array.from({length:7},(_,k)=>k<used.length?`<div class="hex full" title="${D[used[k]][1]}">${D[used[k]][0].replace(/width="36" height="36"/,'width="28" height="28"')}</div>`:`<div class="hex"></div>`).join("");
 
-document.getElementById("hives").innerHTML=HIVES.map(h=>`<div class="hive" style="background:${h.color}">${comb(110,"#fff")}<h3>${h.name}</h3><p>${h.text}</p><p>${START.bees} bees · starts with ${START.pollen} Pollen and ${START.nectar} Nectar</p></div>`).join("")+
- `<div class="hive wasp">${comb(110,PAPER_NEST.color)}<h3 style="color:${PAPER_NEST.color}">${PAPER_NEST.name}</h3><p>${PAPER_NEST.text}</p></div>`;
+// each hive's painting is in art/hives/<id>.jpg; until one arrives, an engraved comb stands in
+const hivePic=id=>`<img class="pic" src="art/hives/${id}.jpg" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'nopic',innerHTML:BeeArt.comb(160)}))">`;
+document.getElementById("hives").innerHTML=HIVES.map(h=>`<article class="hive" style="--c:${h.color}"><span class="seal" title="Hive color">${I.bee(24)}</span>${hivePic(h.id)}<h3>${h.name}</h3><p class="say">${h.text}</p><p class="start"><span>${START.bees} ${I.bee(16)}</span><span>${START.nectar} ${I.nectar(15)}</span><span>${START.pollen} ${I.pollen(15)}</span></p></article>`).join("")+
+ `<article class="hive wasp"><span class="seal" title="The wasps"></span>${hivePic("paper-nest")}<h3>${PAPER_NEST.name}</h3><p class="say">${PAPER_NEST.text}</p></article>`;
 // ---------- awards ----------
 document.getElementById("awards").innerHTML=AWARDS.map(a=>`<div class="award">${MEDAL}<div><b>${a.name}</b><span>${a.desc}</span><small class="${a.isNew?"new":""}">${a.note}</small></div></div>`).join("");
 
@@ -341,7 +334,7 @@ document.getElementById("actIcon").innerHTML=I.crown(20);
     let cells=`<i class="end">${f.track==="dance"?I.dance(14):I.buzz(14)}</i>`;
     // track shown bottom (start) to top (claim); built top-down here then reversed by CSS
     let rows=[];for(let s=0;s<m.len;s++)rows.push(`<i>${m.on.filter(o=>o[1]===s).map(o=>tok(o[0])).join("")}</i>`);
-    return `<div class="mcard ${res}"><div class="mtop"><span>${f.name}</span><b>?</b></div><div class="mart">${flower(f)}${m.land!=null?`<span class="landed">${tok(m.land,26)}</span>`:""}</div><div class="mtrack">${rows.join("")}${cells}</div></div>`;}).join("");
+    return `<div class="mslot">${BeeCard.meadow(f,{width:62,small:true,base:""})}${m.land!=null?`<span class="landed">${tok(m.land,24)}</span>`:""}<div class="mtrack">${rows.join("")}${cells}</div></div>`;}).join("");
   const chips=act=>PL.map((p,k)=>`<div class="chip${k===act?" act":""}" style="--c:${p.c}">${tok(k,18)}<span class="nm">${p.n}</span><span class="pt">${p.pts}</span><div class="sub"><span>${I.crown(11)}${p.lvl}</span><span>${I.nectar(11)}${p.nec}</span><span>${I.pollen(11)}${p.pol}</span></div></div>`).join("");
   const face=k=>D[k][0];
   const comb=used=>`<div class="comb7">${Array.from({length:7},(_,k)=>k<used.length?`<div class="hx full">${face(used[k])}</div>`:`<div class="hx"></div>`).join("")}</div>`;
@@ -379,7 +372,7 @@ document.getElementById("actIcon").innerHTML=I.crown(20);
       <h4>Follow Mia?</h4>
       <p>Move one of your bees up a Waggle Dance track. Your bee on Sunflower Field would reach step 3 of 4.</p>
       <div class="timer" aria-label="4 seconds left"><i></i></div>
-      <div class="sbtn"><button type="button" class="yes">Follow · 1 ${I.pollen(14,"#fff")}</button><button type="button" class="no">Pass</button></div>
+      <div class="sbtn"><button type="button" class="yes">Follow · 1 ${I.pollen(16,"#fff")}</button><button type="button" class="no">Pass</button></div>
     </div>
   </div>`;
 

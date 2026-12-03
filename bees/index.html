@@ -7,19 +7,27 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Bee Kingdom">
-<meta name="theme-color" content="#6a4bbd">
+<meta name="theme-color" content="#faf3e2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f1a12" media="(prefers-color-scheme: dark)">
 <title>Bee Kingdom</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lexend:wght@300;400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Lexend:wght@300;400;600&display=swap">
 <link rel="stylesheet" href="../shared/base.css">
 <link rel="stylesheet" href="bees.css">
+<link rel="stylesheet" href="meadow-card.css">
 <style>
 /* Layout: one centered column. Play holds the start buttons (online play comes in Phase 4),
    Cards shows every meadow from cards.js, Awards lists the 15 awards. */
 .hero{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 2px;text-align:center}
-.hero svg{width:min(70%,260px);height:auto}
+.hero svg{width:100%;max-width:440px;height:auto}
 .hero p{margin:0;color:var(--muted);font-size:.85rem;max-width:34ch}
 .soon{font-size:.75rem;color:var(--muted);text-align:center;margin:0}
 .filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* meadow cards: two per row; each card is a button that opens it full size */
+.meadows{display:grid;grid-template-columns:1fr 1fr;gap:12px;justify-items:center}
+.mbtn{all:unset;cursor:pointer;display:block;border-radius:12px}
+.mbtn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.cardview{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(40,30,10,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);padding:20px}
+.cardview p{margin:12px 0 0;text-align:center;color:#fff;font-size:.8rem;opacity:.85}
 </style>
 </head>
 <body>
@@ -52,6 +60,7 @@
     <button type="button" data-k="P" aria-pressed="false">Pollen</button>
   </div>
   <div class="meadows" id="meadows"></div>
+  <div class="cardview" id="cardView" hidden role="dialog" aria-label="Meadow card"><div><div id="bigCard"></div><p>Tap anywhere to close</p></div></div>
  </section>
 
  <section class="view" id="view-ach" aria-labelledby="achTitle" hidden>
@@ -72,6 +81,7 @@
 <script src="../shared/core.js"></script>
 <script src="cards.js"></script>
 <script src="art.js"></script>
+<script src="meadow-card.js"></script>
 <script>
 (function(){
 'use strict';
@@ -86,17 +96,18 @@ $('hdBee').innerHTML=A.I.bee(44);
 
 // ---------- cards ----------
 let filter='all';
+// Two painted cards per row (meadow-card.js); narrow cards hide power and flavor, and a tap opens the card full size.
 function renderCards(){
   const list=C.MEADOWS.filter(m=>filter==='all'||m.res===filter);
-  $('meadows').innerHTML=list.map(m=>{
-    const isN=m.res==='N', how=m.track==='dance'?'Waggle Dance':'Buzz';
-    return '<article class="mc '+m.res+'" aria-label="'+m.name+', '+(isN?'Nectar':'Pollen')+' meadow, claimed by '+how+'">'+
-      '<div class="top"><small>'+String(m.num).padStart(2,'0')+'</small><span>'+m.name+'</span></div>'+
-      '<div class="art">'+A.flower(m)+'</div>'+
-      '<div class="foot"><span>'+(isN?A.I.nectar(13):A.I.pollen(13))+(isN?'Nectar':'Pollen')+'</span><span>'+(m.track==='dance'?A.I.dance(13):A.I.buzz(13))+how+'</span></div></article>';
-  }).join('');
+  const w=Math.floor(($('meadows').clientWidth-12)/2)||160;
+  $('meadows').innerHTML=list.map(m=>'<button type="button" class="mbtn" data-num="'+m.num+'">'+BeeCard.meadow(m,{width:w,small:w<220})+'</button>').join('');
   $('cardCount').textContent=list.length+' meadows';
 }
+$('meadows').addEventListener('click',e=>{const b=e.target.closest('.mbtn');if(!b)return;
+  const m=C.MEADOWS.find(x=>x.num===+b.dataset.num);
+  $('bigCard').innerHTML=BeeCard.meadow(m,{width:Math.min(360,window.innerWidth-40)});$('cardView').hidden=false;});
+$('cardView').addEventListener('click',()=>{$('cardView').hidden=true;});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('cardView').hidden=true;});
 $('filters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.k;
   $('filters').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderCards();});
 
@@ -119,7 +130,7 @@ function showView(v){
 document.querySelectorAll('.tabbar button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 TG.lockZoom();
 TG.enterGame('bees');
-TG.watchUpdates({files:['./','bees.css','cards.js','art.js','../shared/core.js','../shared/base.css'],key:'bees-build',idle:()=>true});
+TG.watchUpdates({files:['./','bees.css','meadow-card.css','cards.js','art.js','meadow-card.js','../shared/core.js','../shared/base.css'],key:'bees-build',idle:()=>true});
 })();
 </script>
 </body>

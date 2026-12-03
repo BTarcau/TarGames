@@ -1,71 +1,94 @@
-/* Bee Kingdom's garden look. Loads after ../shared/base.css on Bee Kingdom pages only,
-   so Sudoku, Trail and the menu keep their own colors. The tokens come from design/garden-preview.html. */
+/* Bee Kingdom's paper look: the same light, faded ivory paper as the painted meadow cards,
+   with ink type and honey accents. Loads after ../shared/base.css on Bee Kingdom pages only,
+   so Sudoku, Trail and the menu keep their own colors. The card look is in meadow-card.css. */
 :root{
-  --bg:#f3f6e9; --paper:#fffdf5; --ink:#2c2a1d; --muted:#6e7259;
-  --line:#e2e3cf; --line-strong:#5b5a3e;
-  --accent:#6a4bbd; --accent-soft:#ece5fa; --peer:#f5f2e3; --same:#ddd1f6;
-  --given:#2c2a1d; --entry:#6a4bbd; --note:#7a7d66; --bad:#cc3d34; --bad-soft:#fbe3df; --good:#3c8a35; --good-soft:#dcefd2;
-  --gold:#d99a0b; --gold-soft:#fdf0c8; --on-accent:#ffffff; --helped:#e0701b; --on-badge:#ffffff;
-  --honey:#f7c41f; --leaf:#5c9a3a; --petal:#f28a9c;
-  --nectar:#3f86c4; --pollen:#e07a26;
-  --glow1:rgba(247,196,31,.22); --glow2:rgba(167,139,230,.20); --glow3:rgba(120,190,90,.20);
-  --display:"Fredoka","Segoe UI",system-ui,sans-serif;
+  --bg:#faf3e2; --paper:#fdf9ef; --ink:#3a3020; --muted:#7a6b4c;
+  --line:#e2d4b2; --line-strong:#8a7245;
+  --accent:#6b4f8f; --accent-soft:#ebe2ef; --peer:#f6eedb; --same:#e2d6ea;
+  --given:#3a3020; --entry:#6b4f8f; --note:#7a6b4c; --bad:#a8402f; --bad-soft:#f6dfd6; --good:#2f7a52; --good-soft:#dcebdc;
+  --gold:#a57d24; --gold-soft:#f6e8c0; --on-accent:#fcf7ea; --helped:#c25e14; --on-badge:#fcf7ea;
+  --honey:#e9c35c; --honey-line:#a57d24; --honey-in:#f6dc8e; --leaf:#5e7a3e; --petal:#d99aa6;
+  --nectar:#3f72a6; --pollen:#c96a1e; --rule:#b9a67e;
+  --paper-mid:#fcf7ea; --paper-edge:#f4e8cf;
+  --shadow:0 1px 2px rgba(60,40,0,.10),0 10px 22px -14px rgba(60,40,0,.42);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .44 0 0 0 0 .3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --display:"IM Fell English SC","IM Fell English",Georgia,serif;
+  --serif:"IM Fell English",Georgia,serif;
+  --body:"Lexend","Segoe UI",system-ui,sans-serif;
 }
+/* night: the same paper by lamplight, deep brown ink-wash with warm cream type */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#11180f; --paper:#1b2418; --ink:#ecebdc; --muted:#a3a88e;
-  --line:#2f3a2a; --line-strong:#8c9478;
-  --accent:#b9a3ff; --accent-soft:#2f2850; --peer:#212b1d; --same:#3a3263;
-  --given:#ecebdc; --entry:#c9b8ff; --note:#a3a88e; --bad:#ff8077; --bad-soft:#3d201d; --good:#7fcb6a; --good-soft:#1e3519;
-  --gold:#f3c24a; --gold-soft:#3a3117; --on-accent:#17112b; --helped:#f59a4a; --on-badge:#1a1208;
-  --honey:#f3c24a; --leaf:#6fae4c; --petal:#e98aa0;
-  --glow1:rgba(243,194,74,.13); --glow2:rgba(185,163,255,.12); --glow3:rgba(127,203,106,.10);
+  --bg:#1f1a12; --paper:#2a2319; --ink:#efe4c8; --muted:#b9a881;
+  --line:#3f3526; --line-strong:#a8946a;
+  --accent:#b9a0d8; --accent-soft:#3a3046; --peer:#2f281c; --same:#41364c;
+  --given:#efe4c8; --entry:#c9b4e4; --note:#b9a881; --bad:#e8836e; --bad-soft:#3d2219; --good:#7cc29a; --good-soft:#1f3326;
+  --gold:#e0b84e; --gold-soft:#3b3018; --on-accent:#1f1a12; --helped:#e8954a; --on-badge:#1f1a12;
+  --honey:#e0b84e; --honey-line:#8a6a1e; --honey-in:#f3d888; --leaf:#8fae6a; --petal:#d99aa6;
+  --nectar:#7aa8d6; --pollen:#e3954e; --rule:#5e5038;
+  --paper-mid:#262017; --paper-edge:#17130d;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 12px 24px -14px rgba(0,0,0,.7);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .88 0 0 0 0 .7 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1f1a12; --paper:#2a2319; --ink:#efe4c8; --muted:#b9a881;
+  --line:#3f3526; --line-strong:#a8946a;
+  --accent:#b9a0d8; --accent-soft:#3a3046; --peer:#2f281c; --same:#41364c;
+  --given:#efe4c8; --entry:#c9b4e4; --note:#b9a881; --bad:#e8836e; --bad-soft:#3d2219; --good:#7cc29a; --good-soft:#1f3326;
+  --gold:#e0b84e; --gold-soft:#3b3018; --on-accent:#1f1a12; --helped:#e8954a; --on-badge:#1f1a12;
+  --honey:#e0b84e; --honey-line:#8a6a1e; --honey-in:#f3d888; --leaf:#8fae6a; --petal:#d99aa6;
+  --nectar:#7aa8d6; --pollen:#e3954e; --rule:#5e5038;
+  --paper-mid:#262017; --paper-edge:#17130d;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 12px 24px -14px rgba(0,0,0,.7);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .88 0 0 0 0 .7 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme:dark}
 
-/* soft garden light behind everything */
-html{background:var(--bg)}
-body{background:
-  radial-gradient(260px 260px at 8% 4%,var(--glow1),transparent 70%),
-  radial-gradient(320px 320px at 100% 28%,var(--glow2),transparent 70%),
-  radial-gradient(340px 340px at 15% 80%,var(--glow3),transparent 70%),
-  var(--bg);background-attachment:fixed;min-height:100vh;min-height:100dvh}
-h1{font-family:var(--display);font-weight:700;font-size:1.8rem}
-.panelhead h2{font-family:var(--display);font-weight:600}
+/* one sheet of paper behind everything: a touch lighter in the middle, warmer at the edges, faint grain */
+html{background:var(--grain),radial-gradient(ellipse 90% 75% at 50% 38%,var(--paper-mid),var(--bg) 65%,var(--paper-edge) 100%),var(--bg);
+  min-height:100%}
+body{background:transparent;min-height:100vh;min-height:100dvh}
+body::before{background:var(--bg)}
+h1{font-family:var(--display);font-weight:400;font-size:1.95rem;letter-spacing:.02em;line-height:1.05}
+.panelhead h2{font-family:var(--display);font-weight:400;font-size:1.1rem;letter-spacing:.02em}
+.backlink{font-family:var(--serif);font-style:italic;font-size:.9rem;padding:6px 8px 4px 0;margin:-6px 0 -4px}
+.viewhead p,.hd .sub{font-family:var(--serif);font-style:italic;font-size:.9rem}
 
-/* rounder controls */
-.panel{border-radius:18px}
-.seg{border-radius:999px}
-.seg button{border-radius:999px}
+/* panels: a lighter sheet laid on the page, no frame, a soft shadow like a real card */
+.panel{background:var(--paper);border:0;border-radius:12px;box-shadow:var(--shadow)}
+
+/* segmented filters: a ruled strip with an ink-wash pressed state */
+.seg{background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:none}
+.seg button{border-radius:7px;font:400 1.05rem var(--display);letter-spacing:.03em;color:var(--muted);min-height:40px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+
+/* bottom tab bar: paper with a thin rule */
+.tabbar{background:var(--paper);border-top:1px solid var(--line)}
+.tabbar button{font:400 .8rem var(--display);letter-spacing:.04em;isolation:isolate;min-height:48px}
+.tabbar button svg{stroke-width:1.4}
+.tabbar button[aria-current="page"] svg{stroke-width:1.7}
 .tabbar button[aria-current="page"]::before{content:"";position:absolute;top:2px;width:48px;height:30px;border-radius:999px;background:var(--accent-soft);z-index:-1}
-.tabbar button{isolation:isolate}
-.tabbar .tdot{background:var(--honey)}
+.tabbar .tdot{background:var(--honey);border-color:var(--paper)}
 
-.big{font:600 1rem var(--display);border:0;border-radius:999px;padding:13px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;width:100%}
-.big.honey{background:var(--honey);color:#2a2008}
-.big.ghost{background:none;border:1.5px solid var(--line-strong);color:var(--ink)}
+/* buttons: printed labels */
+.big{font:400 1.2rem/1 var(--display);letter-spacing:.03em;border:1px solid transparent;border-radius:10px;padding:13px;background:var(--accent);color:var(--on-accent);
+  display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;width:100%;min-height:48px;box-shadow:0 1px 1px rgba(60,40,0,.12),inset 0 1px 0 rgba(255,255,255,.12)}
+.big.honey{background:var(--honey);border-color:var(--honey-line);color:#3a3020;box-shadow:inset 0 0 0 2px var(--honey-in),0 1px 1px rgba(60,40,0,.12)}
+.big.ghost{background:transparent;border-color:var(--line-strong);color:var(--ink);box-shadow:none}
 .big:disabled{opacity:.5;cursor:default}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 .big{font-size:1.02rem;letter-spacing:.01em;padding:12px 6px}
 
 /* header with a bee */
 .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
-.hd .sub{font-size:.8rem;color:var(--muted);margin-top:2px}
+.hd .sub{color:var(--muted);margin-top:2px}
 
-/* awards: hexagons that fill with honey when earned */
-.badge{border-radius:14px}
-.badge svg{width:32px;height:36px}
-.badge .hx{fill:var(--line)}
-.badge .hx2{fill:var(--paper)}
-.badge.on .hx{fill:var(--gold)}
-.badge.on .hx2{fill:var(--honey)}
+/* awards: hexagons drawn in ink that fill with honey when earned */
+.badge{border:0;border-radius:10px;background:var(--paper);box-shadow:var(--shadow)}
+.badge svg{width:32px;height:36px;overflow:visible}
+.badge .hx{fill:none;stroke:var(--rule);stroke-width:1.3;stroke-dasharray:3 2.4;stroke-linejoin:round}
+.badge .hx2{fill:var(--peer);stroke:none}
+.badge.on{background:var(--gold-soft);border:0}
+.badge.on .hx{fill:var(--honey);stroke:var(--honey-line);stroke-width:1.6;stroke-dasharray:none}
+.badge.on .hx2{fill:none;stroke:var(--honey-in);stroke-width:1.1;stroke-linejoin:round}
+.badge b{font:400 1rem/1.1 var(--display);letter-spacing:.02em}
+.badge small{font-family:var(--serif);font-style:italic;font-size:.82rem}
 .badge:not(.on) b{color:var(--muted)}
-
-/* meadow cards in the Cards tab: same printed look as the card gallery, smaller */
-.meadows{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
-.mc{--res:var(--nectar);background:#fffdf4;border-radius:12px;border:4px solid var(--res);overflow:hidden;display:flex;flex-direction:column;color:#2a2410;box-shadow:0 4px 12px -6px rgba(40,30,0,.35)}
-.mc.P{--res:var(--pollen)}
-.mc .top{display:flex;align-items:center;gap:5px;padding:4px 6px;background:var(--res);color:#fff;font:600 .8rem/1.1 var(--display)}
-.mc .top span{flex:1;min-width:0}
-.mc .top small{font:600 .6rem var(--body);opacity:.85}
-.mc .art{position:relative;aspect-ratio:1/1}
-.mc .art svg{position:absolute;inset:0;width:100%;height:100%}
-.mc .foot{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 6px;font-size:.66rem;color:#5e5532;background:#f3ecd3}
-.mc .foot span{display:inline-flex;align-items:center;gap:3px}

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bee Kingdom · Old-print card samples</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Lexend:wght@400;600&display=swap">
+<style>
+/* Page: three versions of the same meadow card side by side, each with a note on how its art was made. */
+*{box-sizing:border-box}
+body{margin:0;font-family:"Lexend",system-ui,sans-serif;color:#2c2a1d;background:#ebe8dc}
+.page{max-width:1180px;margin:0 auto;padding:32px 20px 64px}
+h1{font-family:"IM Fell English",serif;font-weight:400;font-size:2.3rem;margin:0}
+.lede{margin:6px 0 28px;color:#6b6650;max-width:70ch;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:32px;justify-content:center}
+figure{margin:0;width:300px;display:flex;flex-direction:column;gap:12px}
+figcaption b{display:block;font-size:1rem;margin-bottom:2px}
+figcaption{font-size:.84rem;line-height:1.45;color:#5d5a46}
+figcaption a{color:inherit}
+
+/* ---------- the card: an old natural-history plate, our own layout ---------- */
+.card{position:relative;width:300px;aspect-ratio:5/7;border-radius:12px;overflow:hidden;color:#3a2f1c;
+  background:#f4ecd6;box-shadow:0 1px 0 rgba(60,40,0,.1),0 14px 30px -14px rgba(60,40,0,.55);font-family:"IM Fell English",serif}
+/* paper: grain + foxing at the edges */
+.card::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;mix-blend-mode:multiply;opacity:.55;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='420'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .2 0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+  radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(150,110,40,.28) 100%)}
+.frame{position:absolute;inset:10px;border:1.5px solid #6b5530;outline:.5px solid #6b5530;outline-offset:-5px;border-radius:4px;display:flex;flex-direction:column;padding:10px 12px 9px}
+.head{display:flex;justify-content:space-between;align-items:center;font-family:"IM Fell English SC",serif;font-size:.78rem;letter-spacing:.14em;color:#7a6440}
+.pts{width:34px;height:38px;display:grid;place-items:center;font:1.15rem "IM Fell English",serif;color:#3a2f1c;
+  background:#e7c25a;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);box-shadow:inset 0 0 0 2px #a07a22}
+.plate{position:relative;flex:1;min-height:0;margin:6px 0 4px;overflow:hidden}
+.plate img,.plate svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.plate img{mix-blend-mode:multiply}
+.name{text-align:center;line-height:1}
+.name b{display:block;font-family:"IM Fell English SC",serif;font-weight:400;font-size:1.45rem;letter-spacing:.03em}
+.name i{display:block;font-size:.86rem;color:#6b5a3a;margin-top:2px}
+.rule{height:0;border-top:.75px solid #8a7245;margin:7px 18px}
+.claim{display:flex;align-items:center;gap:7px;font-size:.78rem}
+.seal{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#6a9fd0,#2f5f8f);box-shadow:0 1px 2px rgba(0,0,0,.35),inset 0 0 0 2px rgba(255,255,255,.18)}
+.seal svg{width:15px;height:15px}
+.track{display:flex;gap:3px;flex:1;align-items:center}
+.track svg.hx{flex:none;width:17px;height:19px}
+.track span{margin-left:auto;font-style:italic;color:#6b4f8f;display:inline-flex;align-items:center;gap:3px}
+.power{margin-top:6px;border:1px dashed #a48d5f;border-radius:3px;padding:3px 6px;text-align:center;font-size:.74rem;color:#8a7650}
+.flavor{margin:6px 2px 0;font-style:italic;font-size:.8rem;line-height:1.25;color:#5a4a2e;text-align:center}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Lavender Rows, three ways</h1>
+  <p class="lede">The same meadow card with the same old-print layout. Only the picture changes. The layout is our own: a book plate with a double ruled frame, the name as a caption under the picture, a honeycomb points badge and a honeycomb claim track. Points and power are still blank until they come from the original card.</p>
+  <div class="row" id="row"></div>
+</div>
+
+<script src="../bees/cards.js"></script>
+<script src="../bees/art.js"></script>
+<script>
+const m=BeeCards.MEADOWS.find(x=>x.name==="Lavender Rows"), I=BeeArt.I;
+const PRINT="https://commons.wikimedia.org/wiki/Special:FilePath/Lavandula_angustifolia_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-087.jpg?width=800";
+const PAINTED="lavender-generated.jpg";
+
+// ---------- option 3: drawn in code, with paper, watercolor and ink effects ----------
+function inked(){
+  let s=7;const R=()=>(s=(s*9301+49297)%233280)/233280;
+  const defs=`<filter id="wc" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="3" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="5" result="d"/>
+      <feGaussianBlur in="d" stdDeviation=".6" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="2" seed="9" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -.9 1.25" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/></filter>
+    <filter id="ink"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="5" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="1.6"/></filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".02" numOctaves="2" seed="2" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="22" result="d"/><feGaussianBlur in="d" stdDeviation="5"/></filter>`;
+  let wash=`<ellipse cx="150" cy="190" rx="95" ry="120" fill="#c9b7e0" opacity=".28"/><ellipse cx="120" cy="300" rx="80" ry="40" fill="#b5c79a" opacity=".3"/>`;
+  let paint="",lines="";
+  // stems from a clump at the bottom, each ending in a spike of flower whorls
+  const tips=[[78,70],[112,48],[150,36],[188,52],[222,78],[132,96],[172,90]];
+  tips.forEach(([tx,ty],k)=>{
+    const bx=140+k*3,by=380,cx=(tx+bx)/2+(R()*20-10),cy=(ty+by)/2;
+    lines+=`<path d="M${bx} ${by} Q${cx} ${cy} ${tx} ${ty+70}" stroke="#4f6b3a" stroke-width="1.1" fill="none"/>`;
+    paint+=`<path d="M${bx} ${by} Q${cx} ${cy} ${tx} ${ty+70}" stroke="#8aa36a" stroke-width="2.6" fill="none"/>`;
+    for(let w=0;w<9;w++){
+      const t=w/8, x=tx+(Math.sin(w*1.3)*1.2), y=ty+t*70, sz=3.4+t*1.2, gap=w>5?4:0;
+      for(const side of [-1,1]){
+        const fx=x+side*(3.2+t)+side*gap*.3, fy=y+(side>0?1.6:0);
+        const col=w%2?"#7d5bb8":"#9478c9";
+        paint+=`<ellipse cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" rx="${(sz*.75).toFixed(1)}" ry="${sz.toFixed(1)}" fill="${col}" opacity=".85" transform="rotate(${side*22} ${fx.toFixed(1)} ${fy.toFixed(1)})"/>`;
+        lines+=`<ellipse cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" rx="${(sz*.75).toFixed(1)}" ry="${sz.toFixed(1)}" fill="none" stroke="#3c2b55" stroke-width=".45" opacity=".7" transform="rotate(${side*22} ${fx.toFixed(1)} ${fy.toFixed(1)})"/>`;
+      }
+    }
+  });
+  // narrow grey-green leaves at the base
+  for(let k=0;k<14;k++){
+    const a=-90+(k-6.5)*11+(R()*8-4), L=50+R()*40, bx=142+(R()*14-7), by=382;
+    const r=a*Math.PI/180, ex=bx+Math.cos(r)*L, ey=by+Math.sin(r)*L, nx=-Math.sin(r)*3.2, ny=Math.cos(r)*3.2;
+    const mx=(bx+ex)/2, my=(by+ey)/2;
+    const d=`M${bx} ${by} Q${(mx+nx).toFixed(1)} ${(my+ny).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)} Q${(mx-nx).toFixed(1)} ${(my-ny).toFixed(1)} ${bx} ${by}Z`;
+    paint+=`<path d="${d}" fill="${k%2?"#9fb08a":"#86a074"}"/>`;
+    lines+=`<path d="${d}" fill="none" stroke="#45583a" stroke-width=".5"/>`;
+  }
+  // a honeybee drawn like a field-guide figure, on the tallest spike
+  const bee=`<g transform="translate(176 58) rotate(-24)">
+      <ellipse cx="-4" cy="-11" rx="13" ry="6" fill="#eef3f6" opacity=".55" transform="rotate(-25)"/>
+      <ellipse cx="6" cy="-10" rx="11" ry="5" fill="#eef3f6" opacity=".5" transform="rotate(18)"/>
+      <ellipse cx="0" cy="0" rx="9" ry="6.5" fill="#b9852a"/><ellipse cx="13" cy="1" rx="10" ry="7" fill="#d9a23c"/>
+      <path d="M9 -6 q2 7 0 13 M15 -6.4 q2 7 0 13 M20.5 -5 q1.6 6 0 10" stroke="#3b2a12" stroke-width="2.2" fill="none"/>
+      <circle cx="-11" cy="1" r="5" fill="#4a3216"/>
+      <path d="M-14 -3 q-6 -8 -10 -7 M-12 -3.6 q-3 -9 -6 -10" stroke="#2c1d0b" stroke-width=".8" fill="none"/>
+      <path d="M-4 6 l-4 7 M2 6 l1 8 M8 6 l4 7" stroke="#2c1d0b" stroke-width=".9"/></g>`;
+  const beeLines=`<g transform="translate(176 58) rotate(-24)" fill="none" stroke="#2c1d0b" stroke-width=".6">
+      <ellipse cx="-4" cy="-11" rx="13" ry="6" transform="rotate(-25)"/><ellipse cx="6" cy="-10" rx="11" ry="5" transform="rotate(18)"/>
+      <ellipse cx="0" cy="0" rx="9" ry="6.5"/><ellipse cx="13" cy="1" rx="10" ry="7"/><circle cx="-11" cy="1" r="5"/></g>`;
+  return `<svg viewBox="30 20 240 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${defs}</defs>
+    <g filter="url(#wash)">${wash}</g>
+    <g filter="url(#wc)">${paint}${bee}</g>
+    <g filter="url(#ink)">${lines}${beeLines}</g></svg>`;
+}
+
+const HX=`<svg class="hx" viewBox="0 0 17 19" aria-hidden="true"><polygon points="8.5,1 16,5.25 16,13.75 8.5,18 1,13.75 1,5.25" fill="#efe2bf" stroke="#8a7245" stroke-width="1.3"/></svg>`;
+function card(pic){
+  return `<article class="card" aria-label="${m.name}, Nectar meadow, claimed by Waggle Dance"><div class="frame">
+    <div class="head"><span>Meadow · Plate II</span><span class="pts" title="Points: set from the original card">?</span></div>
+    <div class="plate">${pic}</div>
+    <div class="name"><b>${m.name}</b><i>Lavandula angustifolia</i></div>
+    <div class="rule"></div>
+    <div class="claim"><span class="seal" title="Gives Nectar">${I.nectar(15,"#fff")}</span>
+      <div class="track">${HX.repeat(3)}<span>${I.dance(15,"#6b4f8f")}Waggle Dance</span></div></div>
+    <div class="power">Power · from the original #${m.num}</div>
+    <p class="flavor">${m.flavor}</p>
+  </div></article>`;
+}
+
+const OPTS=[
+  [`<img src="${PRINT}" alt="" style="transform:scale(1.3);transform-origin:57% 22%">`,"1 · A free old print",
+   `Hand-colored plate of lavender from Köhler's <i>Medizinal-Pflanzen</i>, 1887. It's free to use because of its age (<a href="https://commons.wikimedia.org/wiki/File:Lavandula_angustifolia_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-087.jpg">Wikimedia Commons</a>). The old prints have no bees, so the bee would be added on top. This one is cropped to the flowers; the full plate also shows seeds and cut-away parts.`],
+  [`<img src="${PAINTED}" alt="">`,"2 · Made with an image generator",
+   `Painted with the Canva image generator from a description: lavender stems and one honeybee, as a watercolor old-print plate. The bee can be in the picture, and every card can share one style.`],
+  [inked(),"3 · Drawn in code, with texture",
+   `Drawn by the app itself like the current cards, with paper grain, soft watercolor edges and wobbly ink lines added. Nothing to download, so it's the lightest, but it still looks drawn rather than painted.`],
+];
+document.getElementById("row").innerHTML=OPTS.map(([pic,t,n])=>`<figure>${card(pic)}<figcaption><b>${t}</b>${n}</figcaption></figure>`).join("");
+</script>
+</body>
+</html>

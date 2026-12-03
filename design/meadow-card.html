@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bee Kingdom · Meadow cards, painted</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Lexend:wght@400;600&display=swap">
+<link rel="stylesheet" href="../bees/meadow-card.css">
+<style>
+/* Page: the painted meadow card at full size and phone size, then all 40 meadows. The card itself is ../bees/meadow-card.css and .js. */
+*{box-sizing:border-box}
+body{margin:0;font-family:"Lexend",system-ui,sans-serif;color:#2c2a1d;background:#e9e7df}
+.page{max-width:1120px;margin:0 auto;padding:32px 20px 64px}
+h1{font-family:"IM Fell English",serif;font-weight:400;font-size:2.1rem;margin:0}
+.lede{margin:6px 0 28px;color:#6b6650;max-width:66ch;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-end;justify-content:center}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;align-items:center}
+figcaption{font-size:.82rem;color:#6b6650}
+
+/* the whole set */
+h2.sec{font-family:"IM Fell English",serif;font-weight:400;font-size:1.6rem;margin:48px 0 10px}
+.filters{display:flex;gap:6px;margin-bottom:18px}
+.filters button{font:500 .85rem "Lexend",sans-serif;border:1px solid #d2cdbb;background:#faf8f1;color:#4a4632;border-radius:999px;padding:6px 14px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:#6a4bbd;border-color:#6a4bbd;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,240px);gap:24px;justify-content:center}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Meadow card, painted</h1>
+  <p class="lede">The Canva painting fills the whole card on light paper with no frame. Points, what the meadow gives and its card number run down the left side. The claim track runs down the right side and is read from the bottom up to the Waggle Dance. The name, power and flavor text sit along the bottom.</p>
+  <div class="row" id="row"></div>
+  <h2 class="sec">All 40 meadows</h2>
+  <div class="filters" id="filters" role="group" aria-label="Show meadows">
+    <button type="button" data-k="all" aria-pressed="true">All</button>
+    <button type="button" data-k="N" aria-pressed="false">Nectar</button>
+    <button type="button" data-k="P" aria-pressed="false">Pollen</button>
+  </div>
+  <div class="grid" id="all"></div>
+</div>
+<script src="../bees/cards.js"></script>
+<script src="../bees/art.js"></script>
+<script src="../bees/meadow-card.js"></script>
+<script>
+const M=BeeCards.MEADOWS;
+const card=(m,w,small)=>BeeCard.meadow(m,{width:w,small,base:"../bees/"});
+const lav=M.find(x=>x.name==="Lavender Rows");
+document.getElementById("row").innerHTML=
+  `<figure>${card(lav,320)}<figcaption>Full size</figcaption></figure>`+
+  `<figure>${card(lav,130,true)}<figcaption>On a phone, in the row of meadows</figcaption></figure>`;
+let filter="all";
+function renderAll(){
+  const list=M.filter(m=>filter==="all"||m.res===filter);
+  document.getElementById("all").innerHTML=list.map(m=>card(m,240)).join("");
+}
+document.getElementById("filters").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;filter=b.dataset.k;
+  document.querySelectorAll("#filters button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderAll();});
+renderAll();
+</script>
+</body>
+</html>

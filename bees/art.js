@@ -6,20 +6,32 @@
 
 // ---------- icons ----------
 // Each takes a size (and sometimes a color) and returns an <svg> string.
+// Drawn like the marks on a natural-history plate: a watercolor wash with a fine ink line.
+const INK="#3a3020";
+const hex6=c=>/^#[0-9a-f]{3}$/i.test(c)?"#"+c[1]+c[1]+c[2]+c[2]+c[3]+c[3]:c;
+const isHex=c=>/^#[0-9a-f]{6}$/i.test(hex6(c));
+const isLight=c=>{if(!isHex(c))return false;const h=hex6(c);const v=[1,3,5].map(k=>parseInt(h.slice(k,k+2),16));return .3*v[0]+.59*v[1]+.11*v[2]>215};
+// the ink line for a wash: the color itself, darkened; none on a white mark (it sits on a colored seal)
+const edge=c=>isLight(c)?"none":isHex(c)?mix(hex6(c),"#1e160a",.45):INK;
+// a pollen grain: a scalloped ball (echinate pollen, the way a plate would show it)
+const GRAIN=(()=>{const N=12,st=Math.PI*2/N,P=(r,a)=>(8+r*Math.cos(a)).toFixed(2)+" "+(8+r*Math.sin(a)).toFixed(2);
+  let d="M"+P(5,0);for(let k=0;k<N;k++)d+=" Q"+P(6.3,(k+.5)*st)+" "+P(5,(k+1)*st);return d+"Z"})();
 const I = {
-  nectar:(s=16,c="#3f86c4")=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><path d="M8 1.5C6 5 3.5 7.5 3.5 10a4.5 4.5 0 0 0 9 0C12.5 7.5 10 5 8 1.5z" fill="${c}"/><ellipse cx="6.3" cy="9.8" rx="1" ry="1.6" fill="#fff" opacity=".6"/></svg>`,
-  pollen:(s=16,c="#e07a26")=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="${c}"/><g fill="#fff" opacity=".55"><circle cx="6" cy="6.5" r="1"/><circle cx="9.6" cy="7" r=".8"/><circle cx="7.6" cy="10" r=".9"/></g></svg>`,
-  dance:(s=16,c="#7a4fb3")=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><path d="M8 8c-2.6-4-6-3-6 0s3.4 4 6 0 6-4 6 0-3.4 4-6 0" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/><path d="M5 8h6" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1.2 1.4"/></svg>`,
-  buzz:(s=16,c="#2f8a5b")=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><path d="M1.5 9.5l2.2-3 2.2 3 2.2-3 2.2 3 2.2-3 2 3" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  bee:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M5.4 9.6 Q4.4 6 3 5.4 M7.4 9.4 Q7.6 5.8 6.6 4.6" stroke="#2a2008" stroke-width=".8" fill="none" stroke-linecap="round"/><circle cx="3" cy="5.4" r=".9" fill="#2a2008"/><circle cx="6.6" cy="4.6" r=".9" fill="#2a2008"/><ellipse cx="11.6" cy="7.2" rx="3.6" ry="4.6" fill="#ffffff" fill-opacity=".85" stroke="#9fbfd6" stroke-width=".7" transform="rotate(-28 11.6 7.2)"/><ellipse cx="15.4" cy="7.6" rx="3.1" ry="4" fill="#eef7ff" fill-opacity=".85" stroke="#9fbfd6" stroke-width=".7" transform="rotate(22 15.4 7.6)"/><path d="M19.8 15.6 l2.6 .8 -2.4 1z" fill="#2a2008"/><ellipse cx="13.4" cy="15" rx="7.2" ry="5.8" fill="#f7c41f"/><path d="M9.6 9.8 h2.4 v10.4 h-2.4z M14.2 9.4 h2.4 v11.2 h-2.4z M18.4 11.4 h1.8 v7.2 h-1.8z" fill="#2a2008"/><ellipse cx="12.4" cy="11.6" rx="3.4" ry="1.4" fill="#ffffff" opacity=".35"/><circle cx="6.2" cy="14.4" r="4" fill="#2a2008"/><circle cx="5" cy="13.4" r="1.3" fill="#ffffff"/><circle cx="4.8" cy="13.5" r=".7" fill="#2a2008"/><path d="M3.6 16 q1.2 1 2.6 .2" stroke="#ffffff" stroke-width=".6" fill="none" stroke-linecap="round"/><circle cx="7.6" cy="15.6" r=".8" fill="#f28a9c" opacity=".8"/></svg>`,
-  flower:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><g fill="#e98bb0">${[0,72,144,216,288].map(a=>`<ellipse cx="12" cy="6.5" rx="3.4" ry="5" transform="rotate(${a} 12 12)"/>`).join("")}</g><circle cx="12" cy="12" r="3.2" fill="#f2b81c"/></svg>`,
-  garden:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M3 20h18" stroke="#6b8f3a" stroke-width="2" stroke-linecap="round"/><path d="M7 20v-7M12 20V9M17 20v-5" stroke="#6b8f3a" stroke-width="2"/><circle cx="7" cy="11" r="2.6" fill="#e07a26"/><circle cx="12" cy="7" r="3" fill="#e98bb0"/><circle cx="17" cy="13" r="2.4" fill="#3f86c4"/></svg>`,
-  press:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z" fill="#f2b81c" stroke="#a6740e" stroke-width="1.5"/><path d="M8.5 11.5l2.5 2.5 4.5-5" fill="none" stroke="#5a3d05" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  crown:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M3 18l1.5-10 5 4.5L12 5l2.5 7.5 5-4.5L21 18z" fill="#f2b81c" stroke="#a6740e" stroke-width="1.4" stroke-linejoin="round"/></svg>`,
+  nectar:(s=16,c="#3f72a6")=>{const e=edge(c),w=isLight(c);return `<svg width="${s}" height="${s}" viewBox="0 0 16 16"><path d="M8 1.5C6.1 4.9 3.6 7.4 3.6 10.2a4.4 4.4 0 0 0 8.8 0C12.4 7.4 9.9 4.9 8 1.5z" fill="${c}" fill-opacity="${w?1:.88}" stroke="${e}" stroke-width=".8" stroke-linejoin="round"/>${w?"":`<path d="M10.5 8.4c1 1.5 1.1 3.4 0 4.6" stroke="${e}" stroke-width=".7" fill="none" stroke-linecap="round" opacity=".45"/>`}<path d="M5.7 9.2c-.35 1.2 0 2.4.9 3.1" stroke="#fff" stroke-width=".9" fill="none" stroke-linecap="round" opacity="${w?0:.75}"/></svg>`},
+  pollen:(s=16,c="#c96a1e")=>{const e=edge(c),w=isLight(c),dot=w?"#a24c0e":e;return `<svg width="${s}" height="${s}" viewBox="0 0 16 16"><path d="${GRAIN}" fill="${c}" fill-opacity="${w?1:.9}" stroke="${e}" stroke-width=".7" stroke-linejoin="round"/><g fill="${dot}" opacity="${w?.55:.5}"><circle cx="6.3" cy="6.7" r=".75"/><circle cx="9.7" cy="7.1" r=".65"/><circle cx="7.4" cy="10" r=".7"/><circle cx="10.2" cy="10.3" r=".55"/></g>${w?"":`<path d="M4.9 7.4c.3-1.3 1.1-2.2 2.3-2.6" stroke="#fff" stroke-width=".8" fill="none" stroke-linecap="round" opacity=".6"/>`}</svg>`},
+  dance:(s=16,c="#6b4f8f")=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><path d="M8 8c-2.6-4-6.2-3-6.2 0s3.6 4 6.2 0 6.2-4 6.2 0-3.6 4-6.2 0" fill="none" stroke="${c}" stroke-width="1.35" stroke-linecap="round"/><path d="M4.9 8l.9-.9.9 1.8.9-1.8.9 1.8.9-1.8.9 1.8.7-.9" fill="none" stroke="${c}" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  buzz:(s=16,c="#2f7a52")=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><path d="M1.2 8l1.5-2.4 1.8 4.8 1.8-6 1.7 7.2 1.8-7.2 1.7 6 1.8-4.8 1.5 2.4" fill="none" stroke="${c}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  // a small honeybee in profile, head to the left
+  bee:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M11 10.9C13.2 8.6 16.6 7.8 18.4 8.6 19 9.2 17.4 10.6 15.6 11 13.8 11.4 12.2 11.3 11 10.9Z" fill="#e9eeea" fill-opacity=".55" stroke="#5d5442" stroke-width=".4"/><path d="M8.6 15.4l-1.3 2.7-1 .5M10.2 15.8l.2 3-.8.7M11.8 15.4l1.8 2.7 1.2.5" stroke="${INK}" stroke-width=".6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="13.2" cy="17.7" rx=".95" ry=".75" fill="#e0952e" stroke="#9a5a12" stroke-width=".3"/><g stroke="${INK}" stroke-width=".45"><ellipse cx="20.1" cy="15.3" rx="2.1" ry="2" fill="#4a3418"/><ellipse cx="18.5" cy="14.9" rx="2.4" ry="2.9" fill="#c8902e"/><ellipse cx="16.8" cy="14.5" rx="2.4" ry="3.3" fill="#4a3418"/><ellipse cx="15.1" cy="14.2" rx="2.4" ry="3.5" fill="#d29a36"/><ellipse cx="13.5" cy="14" rx="2.1" ry="3.2" fill="#9a6a26"/></g><path d="M22 15.4l1.3.3-1.3.4z" fill="${INK}"/><circle cx="10.2" cy="12.8" r="3.1" fill="#8a6532" stroke="${INK}" stroke-width=".5"/><circle cx="9.8" cy="12.2" r="2.2" fill="#c9a66b" opacity=".6"/><ellipse cx="6.2" cy="13.8" rx="2" ry="2.4" fill="#3e2c14" stroke="${INK}" stroke-width=".4"/><ellipse cx="6.5" cy="13" rx=".85" ry="1.35" fill="#1a1209"/><path d="M5.5 11.8q-.6-1.8-2.2-2.6M6.4 11.6q.1-1.9-1.2-3.2" stroke="${INK}" stroke-width=".55" fill="none" stroke-linecap="round"/><path d="M10.4 10.4C12.5 6.6 17.6 4.4 20.2 5.4 21.4 6 20.2 7.8 18.2 8.8 15.8 10 12.6 10.8 10.4 10.4Z" fill="#eef2ef" fill-opacity=".6" stroke="#5d5442" stroke-width=".45"/><path d="M10.9 10.1C13.9 8.2 16.9 6.6 19.6 6" stroke="#5d5442" stroke-width=".3" fill="none" opacity=".7"/></svg>`,
+  // a wild rose
+  flower:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><g fill="#ecc3cc" stroke="#8a5a5e" stroke-width=".5" stroke-linejoin="round">${[0,72,144,216,288].map(a=>`<path d="M12 12C9.3 9.6 9.1 5.1 10.6 4.1 11.3 3.7 11.8 4.3 12 5 12.2 4.3 12.7 3.7 13.4 4.1 14.9 5.1 14.7 9.6 12 12Z" transform="rotate(${a} 12 12)"/>`).join("")}</g><g stroke="#b77d86" stroke-width=".35" opacity=".8">${[0,72,144,216,288].map(a=>`<path d="M12 10.4V6.6" transform="rotate(${a} 12 12)"/>`).join("")}</g><circle cx="12" cy="12" r="2.1" fill="#e2b545" stroke="#8a6a20" stroke-width=".45"/><g fill="#7a5a18">${[0,45,90,135,180,225,270,315].map(a=>`<circle cx="12" cy="9.4" r=".38" transform="rotate(${a} 12 12)"/>`).join("")}</g></svg>`,
+  garden:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M2.5 20.6c4-.5 14-.5 19 0" stroke="#6a5a3a" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M7 20.4C7.2 17.4 6.6 15 7 13M12 20.4V9.6M17 20.4c-.2-2 .3-4 0-5.2" stroke="#5e7a3e" stroke-width=".9" fill="none" stroke-linecap="round"/><g fill="#9cb27a" stroke="#4e6a32" stroke-width=".45"><path d="M7.2 17.6c1-1.6 2.6-2.1 3.6-1.8-.8 1.4-2.2 2-3.6 1.8z"/><path d="M12 16.4c-1-1.5-2.5-2-3.5-1.7.8 1.3 2.1 1.9 3.5 1.7z"/><path d="M12.1 13.8c1-1.5 2.6-2 3.6-1.7-.8 1.3-2.2 1.9-3.6 1.7z"/></g><g stroke-width=".55"><circle cx="7" cy="11.3" r="2.3" fill="#e09a5e" stroke="#8a4e1a"/><circle cx="12" cy="7.2" r="2.7" fill="#e3b0bb" stroke="#8a5a5e"/><circle cx="17" cy="13.4" r="2.1" fill="#8fa8cc" stroke="#3d5a80"/></g><g fill="#5a4418"><circle cx="7" cy="11.3" r=".7"/><circle cx="12" cy="7.2" r=".8"/><circle cx="17" cy="13.4" r=".6"/></g></svg>`,
+  press:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M12 1.8l8.2 4.7v9.4L12 20.6l-8.2-4.7V6.5z" fill="#e9c35c" stroke="#a57d24" stroke-width="1.1" stroke-linejoin="round"/><path d="M12 3.9l6.4 3.7v7.3L12 18.6l-6.4-3.7V7.6z" fill="none" stroke="#f6dc8e" stroke-width=".8" stroke-linejoin="round"/><path d="M8 7.6h8M12 7.6v6M9.9 11.7l2.1 2.1 2.1-2.1" fill="none" stroke="#6b4a12" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 19.4c-.9 1.4-1.3 2.1-1.3 2.6a1.3 1.3 0 0 0 2.6 0c0-.5-.4-1.2-1.3-2.6z" fill="#d9a23a" stroke="#a57d24" stroke-width=".5"/></svg>`,
+  crown:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M3.5 18.4L4.8 8.8l4.4 4L12 5.8l2.8 7 4.4-4 1.3 9.6z" fill="#e9c35c" stroke="#a57d24" stroke-width="1" stroke-linejoin="round"/><path d="M4.1 15.6h15.8" stroke="#a57d24" stroke-width=".7"/><path d="M5.5 14.4L6 11.3M12 8.6v4.4M18.5 14.4L18 11.3" stroke="#f6dc8e" stroke-width=".7" stroke-linecap="round"/><g fill="#fcf7ea" stroke="#a57d24" stroke-width=".6"><circle cx="4.8" cy="8.2" r="1.05"/><circle cx="12" cy="5.1" r="1.1"/><circle cx="19.2" cy="8.2" r="1.05"/></g><circle cx="8" cy="17" r=".75" fill="#6b4f8f"/><circle cx="12" cy="17" r=".8" fill="#2f5f8f"/><circle cx="16" cy="17" r=".75" fill="#6b4f8f"/></svg>`,
 };
-const comb = (s=120,c="#f2b13c") => { let h=""; const r=14, w=r*Math.sqrt(3);
+const comb = (s=120,c="#b9a67e") => { let h=""; const r=14, w=r*Math.sqrt(3);
   for(let y=0;y<5;y++)for(let x=0;x<4;x++){const cx=x*w+(y%2?w/2:0)+r, cy=y*r*1.5+r;
-    h+=`<polygon points="${[0,1,2,3,4,5].map(k=>{const a=Math.PI/3*k+Math.PI/6;return (cx+r*.92*Math.cos(a)).toFixed(1)+","+(cy+r*.92*Math.sin(a)).toFixed(1)}).join(" ")}" fill="none" stroke="${c}" stroke-width="2.5"/>`}
+    h+=`<polygon points="${[0,1,2,3,4,5].map(k=>{const a=Math.PI/3*k+Math.PI/6;return (cx+r*.92*Math.cos(a)).toFixed(1)+","+(cy+r*.92*Math.sin(a)).toFixed(1)}).join(" ")}" fill="none" stroke="${c}" stroke-width="1.2" stroke-linejoin="round"/>`}
   return `<svg class="comb" width="${s}" height="${s}" viewBox="0 0 110 110">${h}</svg>`; };
 
 // ---------- flower art ----------
@@ -152,10 +164,11 @@ function flower(m,uid){
 }
 
 // ---------- award medal ----------
-const MEDAL=`<svg class="medal" viewBox="0 0 40 44" aria-hidden="true"><path d="M13 2h6l3 10h-6zM27 2h-6l-3 10h6z" fill="#3f86c4"/><path d="M20 12l13 7.5v15L20 42 7 34.5v-15z" fill="#f2b81c" stroke="#a6740e" stroke-width="1.6"/><path d="M20 18l8.5 5v10L20 38l-8.5-5V23z" fill="none" stroke="#a6740e" stroke-width="1.2" opacity=".7"/></svg>`;
+const MEDAL=`<svg class="medal" viewBox="0 0 40 44" aria-hidden="true"><path d="M13 2h6l3 10h-6z" fill="#3f6f9c" stroke="#24486e" stroke-width=".7" stroke-linejoin="round"/><path d="M27 2h-6l-3 10h6z" fill="#2f5f8f" stroke="#24486e" stroke-width=".7" stroke-linejoin="round"/><path d="M20 12l13 7.5v15L20 42 7 34.5v-15z" fill="#e9c35c" stroke="#a57d24" stroke-width="1.5" stroke-linejoin="round"/><path d="M20 15.4l10 5.8v11.6L20 38.6l-10-5.8V21.2z" fill="none" stroke="#f6dc8e" stroke-width="1" stroke-linejoin="round"/><g transform="translate(12.2 19.2) scale(.66)">${I.bee(24).replace(/<\/?svg[^>]*>/g,"")}</g></svg>`;
 
 // ---------- hive mat: one woven honeycomb ----------
 // Level LVL (1-6), Nectar and Pollen 0-7, HOME bees resting at the hive. Returns {vb, g} for an <svg>.
+// Printed on the same ivory paper as the cards: thin ink lines, honey only where honey belongs.
 const strip=s=>s.replace(/<\/?svg[^>]*>/g,"");
 function hiveBoard(LVL,NEC,POL,HOME){
   const LAD=BeeCards.LEVELS.map(l=>[l.name,l.cost,l.dice,l.bees,l.points]);
@@ -182,39 +195,45 @@ function hiveBoard(LVL,NEC,POL,HOME){
   // bounds
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;cells.forEach(c=>{const [x,y]=px(c.q,c.r);x0=Math.min(x0,x-W/2);x1=Math.max(x1,x+W/2);y0=Math.min(y0,y-S);y1=Math.max(y1,y+S);});
   const pad=8; let g="";
-  const T=(x,y,t,sz,fill,wt=800)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="'Bricolage Grotesque',sans-serif" font-weight="${wt}" font-size="${sz}" fill="${fill}">${t}</text>`;
-  const icon=(svg,x,y,s,vb)=>`<g transform="translate(${(x-s/2).toFixed(1)} ${(y-s/2).toFixed(1)}) scale(${(s/vb).toFixed(3)})">${strip(svg)}</g>`;
-  const pip=(x,y)=>`<rect x="${x-4.5}" y="${y-4.5}" width="9" height="9" rx="2" fill="#fff" stroke="#6b4a10" stroke-width="1.4"/>`;
-  const WAX="#f3dfa6", HONEY="#f2b81c", CREAM="#fff6dc", DARK="#2a1804";
+  const SC="'IM Fell English SC','IM Fell English',Georgia,serif", FELL="'IM Fell English',Georgia,serif";
+  const T=(x,y,t,sz,fill,fam=SC,it=false)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="${fam}" font-weight="400"${it?' font-style="italic"':""} font-size="${sz}" fill="${fill}">${t}</text>`;
+  const icon=(svg,x,y,s,vb,op)=>`<g transform="translate(${(x-s/2).toFixed(1)} ${(y-s/2).toFixed(1)}) scale(${(s/vb).toFixed(3)})"${op?` opacity="${op}"`:""}>${strip(svg)}</g>`;
+  const PAPER="#fcf7ea", WAX="#f4e8cc", FADED="#efe4c8", LINE="#b9a67e", RULE="#8a7245", INKC="#3a3020", SOFT="#7a6b4c", PALE="#a8976e";
+  const HONEY="#e9c35c", HLINE="#a57d24", HIN="#f6dc8e";
+  const pip=(x,y,on)=>`<rect x="${x-4.5}" y="${y-4.5}" width="9" height="9" rx="1.8" fill="${PAPER}" stroke="${on?INKC:PALE}" stroke-width="1.1"/><circle cx="${x}" cy="${y}" r="1.2" fill="${on?INKC:PALE}"/>`;
 
-  cells.forEach(c=>{const [x,y]=px(c.q,c.r); let fill=WAX, stroke="none", extra="", dash="";
+  cells.forEach(c=>{const [x,y]=px(c.q,c.r); let fill=WAX, stroke=LINE, sw=1, extra="", dash="";
     switch(c.kind){
-      case "hive": fill="#d9962a"; break;
-      case "cap": fill="#e7b34a"; extra=`<polygon points="${hexPts(x,y,S*.55)}" fill="#f2c45e" opacity=".8"/>`; break;
-      case "res": {const n=c.v===NEC,p=c.v===POL; fill=n||p?CREAM:"#f7c95a"; stroke="#7d4c06";
-        extra=`<text x="${x.toFixed(1)}" y="${(y+(n||p?-7:1)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="'Bricolage Grotesque',sans-serif" font-weight="800" font-style="italic" font-size="${n||p?18:24}" fill="${n||p?"#3a2306":"#8a560a"}" transform="skewX(-8)" style="transform-box:fill-box;transform-origin:center">${c.v}</text>`;
+      case "hive": fill="#ecdcb2"; break;
+      case "cap": fill=HONEY; stroke=HLINE; sw=1.4; extra=`<polygon points="${hexPts(x,y,S*.7)}" fill="none" stroke="${HIN}" stroke-width="1.1" stroke-linejoin="round"/>`; break;
+      case "res": {const n=c.v===NEC,p=c.v===POL; fill=n||p?"#f5e0a4":PAPER; stroke=RULE; sw=1.3;
+        extra=T(x,y+(n||p?-8:0),c.v,n||p?17:22,n||p?INKC:SOFT);
         if(n&&p)extra+=icon(I.nectar(),x-8,y+9,14,16)+icon(I.pollen(),x+8,y+9,14,16);
         else if(n)extra+=icon(I.nectar(),x,y+9,16,16); else if(p)extra+=icon(I.pollen(),x,y+9,16,16);
         break;}
-      case "keyN": fill=CREAM; extra=icon(I.nectar(),x,y-8,15,16)+T(x,y+9,"reroll",9,"#3a2306",600); break;
-      case "keyP": fill=CREAM; extra=icon(I.pollen(),x,y-8,15,16)+T(x,y+9,"follow",9,"#3a2306",600); break;
-      case "makes": fill="#3f86c4"; extra=icon(I.nectar(18,"#fff"),x,y-7,16,16)+T(x,y+10,"home",9,"#fff",600); break;
+      case "keyN": fill=PAPER; extra=icon(I.nectar(),x,y-7,15,16)+T(x,y+10,"reroll",12,SOFT,FELL,true); break;
+      case "keyP": fill=PAPER; extra=icon(I.pollen(),x,y-7,15,16)+T(x,y+10,"follow",12,SOFT,FELL,true); break;
+      case "makes": fill=PAPER; stroke=RULE; sw=1.3; extra=`<circle cx="${x}" cy="${y-6}" r="9.5" fill="#3a6c9c" stroke="#24486e" stroke-width=".8"/><circle cx="${x-2.6}" cy="${y-9}" r="5" fill="#8fb8dd" opacity=".45"/>`+icon(I.nectar(18,"#fff"),x,y-6,12,16)+T(x,y+12,"home",12,SOFT,FELL,true); break;
       default: { // level rows
-        const done=c.st==="done"||c.st==="cur", cur=c.st==="cur";
-        if(c.kind==="pts"){fill=done?DARK:"#5a3a10";extra=`<circle cx="${x}" cy="${y}" r="${S*.6}" fill="none" stroke="${done?"#ffd968":"#a0782c"}" stroke-width="1.5"/>`+T(x,y,c.val,16,done?"#ffd968":"#d8b46a");}
-        else if(c.kind==="dice"){fill=done?CREAM:WAX;extra=pip(x,y-9)+T(x,y+8,c.val,15,done?"#3a2306":"#a07a32");}
-        else if(c.kind==="bees"){fill=done?CREAM:WAX;extra=icon(I.bee(),x,y-8,17,24)+T(x,y+9,c.val,15,done?"#3a2306":"#a07a32");}
-        else {fill=done?HONEY:"#ead7a4";extra=T(x,y,c.val??"★",c.val==null?17:18,done?"#3a2306":"#8a6a2c");}
-        if(cur)stroke="#fff";
-        if(c.st==="next")dash=`stroke="#fff6dc" stroke-width="2" stroke-dasharray="4 3"`;
+        const on=c.st==="done"||c.st==="cur", cur=c.st==="cur", tc=on?INKC:PALE;
+        if(c.kind==="pts"){fill=on?HONEY:"#f1e4bb";stroke=on?HLINE:"#c9ae6e";sw=1.5;extra=`<polygon points="${hexPts(x,y,S*.72)}" fill="none" stroke="${on?HIN:"#f8eed0"}" stroke-width="1" stroke-linejoin="round"/>`+T(x,y+1,c.val,19,on?INKC:"#9a8658");}
+        else if(c.kind==="dice"){fill=on?PAPER:FADED;extra=pip(x,y-9,on)+T(x,y+8,c.val,16,tc);}
+        else if(c.kind==="bees"){fill=on?PAPER:FADED;extra=icon(I.bee(),x,y-8,18,24,on?0:.5)+T(x,y+9,c.val,16,tc);}
+        else {fill=on?"#f6e7b8":FADED;extra=c.val==null?`<polygon points="${hexPts(x,y,6)}" fill="${on?HONEY:"none"}" stroke="${on?HLINE:PALE}" stroke-width="1"/>`:T(x,y+1,c.val,19,on?INKC:"#9a8658");}
+        if(cur){stroke=INKC;sw=2.2;}
+        if(c.st==="next")dash=`stroke="${SOFT}" stroke-width="1.4" stroke-dasharray="4 3"`;
       }}
-    g+=`<g>${c.kind==="cost"||c.kind==="pts"?`<title>${c.name}: ${c.kind==="cost"?(c.val?`costs ${c.val}`:"start"):`${c.val} points`}</title>`:""}<polygon points="${hexPts(x,y,S*.93)}" fill="${fill}" ${dash||(stroke!=="none"?`stroke="${stroke}" stroke-width="2.5"`:"")}/>${extra}</g>`;
+    g+=`<g>${c.kind==="cost"||c.kind==="pts"?`<title>${c.name}: ${c.kind==="cost"?(c.val?`costs ${c.val}`:"start"):`${c.val} points`}</title>`:""}<polygon points="${hexPts(x,y,S*.93)}" fill="${fill}" ${dash||`stroke="${stroke}" stroke-width="${sw}"`} stroke-linejoin="round"/>${extra}</g>`;
   });
-  // the skep drawn over the 7 hive cells, with bees resting on it
+  // a straw skep drawn over the 7 hive cells, with bees resting on it
   const hb=[[22,54],[34,48],[40,36],[38,22],[30,8]];
-  let sk=`<ellipse cx="0" cy="${S*1.95}" rx="${W*1.2}" ry="6" fill="#5a3606" opacity=".35"/>`;
-  hb.forEach(([yy,w],k)=>{const y=S*1.75-k*S*.62;sk+=`<rect x="${-w*1.05}" y="${y-S*.5}" width="${w*2.1}" height="${S*.62}" rx="${S*.31}" fill="${k%2?"#e8b64a":"#f0c45a"}" stroke="#9a6410" stroke-width="2"/>`});
-  sk+=`<path d="M-11 ${S*1.9} v-8 a11 10 0 0 1 22 0 v8z" fill="#3a2306"/>`;
+  let sk=`<ellipse cx="0" cy="${S*1.95}" rx="${W*1.2}" ry="6" fill="#5a4020" opacity=".18"/>`;
+  hb.forEach(([yy,w],k)=>{const y=S*1.75-k*S*.62, bw=w*2.1, bh=S*.62;
+    sk+=`<rect x="${-w*1.05}" y="${(y-S*.5).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="${(S*.31).toFixed(1)}" fill="${k%2?"#d6ab5e":"#e0bb70"}" stroke="#7a5a26" stroke-width="1"/>`;
+    // straw: fine slanted ink ticks along the coil
+    let t="";for(let xx=-w*1.05+5;xx<w*1.05-4;xx+=5.5)t+=`M${xx.toFixed(1)} ${(y-S*.5+3.5).toFixed(1)}l2.2 ${(bh-7).toFixed(1)}`;
+    sk+=`<path d="${t}" stroke="#8a6a32" stroke-width=".6" opacity=".55" stroke-linecap="round"/>`});
+  sk+=`<path d="M-11 ${S*1.9} v-8 a11 10 0 0 1 22 0 v8z" fill="#3a2a14"/>`;
   [[-24,-2],[24,-2],[0,-22],[-18,18]].slice(0,HOME).forEach(([bx,by])=>{sk+=icon(I.bee(),bx,by,30,24)});
   g+=`<g transform="translate(0 -10) scale(1.14)">${sk}</g>`;
   // queen crown on the current level's cost cell
