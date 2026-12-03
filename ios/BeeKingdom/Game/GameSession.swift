@@ -98,6 +98,8 @@ final class GameSession: Identifiable {
     var decider: Int? { state.decider }
     /// The phone has to change hands before the next decision (never online: each player has their own).
     var needsHandoff: Bool { online == nil && decider != nil && decider != viewer }
+    /// Set for a moment after a move that hands the phone on, so its result can be seen first.
+    var holdHandoff = false
 
     /// Set for an online game: moves go to the host instead of straight to the engine.
     weak var online: OnlineGame?

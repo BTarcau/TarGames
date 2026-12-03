@@ -13,6 +13,8 @@ struct HiveMat: View {
         let d = session.describer
         let levels = session.cards.levels
         let home = p.bees.filter { $0 == .home }.count
+        let out = p.bees.filter { $0 != .home }
+        let beesSpoken = "\(p.bees.count) bees: \(home) at home" + out.map { ", one " + d.spot($0) }.joined()
         let grows = session.legal(for: seat).filter { if case .grow = $0 { true } else { false } }
 
         VStack(alignment: .leading, spacing: 12) {
@@ -29,24 +31,43 @@ struct HiveMat: View {
             }
             .accessibilityElement(children: .combine)
 
+            if let line = lastMove {
+                // The last thing this hive did, so a move's result is in front of you.
+                Label(line.text, systemImage: "sparkles")
+                    .font(.fellItalic(15, .subheadline))
+                    .foregroundStyle(Theme.accent)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(line.id)
+                    .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+            }
+
             VStack(alignment: .leading, spacing: 6) {
                 Text("Bees").font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.muted)
+                // Each bee and where it is: at home, on a flower, or partway up a claim track.
                 HStack(spacing: 4) {
-                    ForEach(0..<p.bees.count, id: \.self) { b in
+                    ForEach(0..<home, id: \.self) { _ in
                         BeeToken(color: session.color(seat), size: 24)
-                            .opacity(p.bees[b] == .home ? 1 : 0.3)
                     }
-                    Text("\(home) at home, \(p.bees.count - home) out")
+                    Text(home == 0 ? "None at home" : "\(home) at home")
                         .font(.fell(15, .subheadline))
                         .foregroundStyle(Theme.ink)
                         .padding(.leading, 4)
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(p.bees.count) bees: \(home) at home, \(p.bees.count - home) out in the meadows")
+                ForEach(Array(out.enumerated()), id: \.offset) { _, spot in
+                    HStack(spacing: 6) {
+                        BeeToken(color: session.color(seat), size: 20)
+                        Text("Out \(d.spot(spot))")
+                            .font(.fell(15, .subheadline))
+                            .foregroundStyle(Theme.ink)
+                    }
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(beesSpoken)
 
-            ResourceTrack(resource: .nectar, amount: p.nectar, max: session.cards.maxResource)
-            ResourceTrack(resource: .pollen, amount: p.pollen, max: session.cards.maxResource)
+            GainRow(resource: .nectar, amount: p.nectar, max: session.cards.maxResource)
+            GainRow(resource: .pollen, amount: p.pollen, max: session.cards.maxResource)
 
             if !p.claimed.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -91,6 +112,14 @@ struct HiveMat: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .paperPanel(padding: 14)
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(session.color(seat).opacity(0.55), lineWidth: 1.5))
+        .animation(.spring(duration: 0.45, bounce: 0.2), value: p.bees)
+        .animation(.spring(duration: 0.45, bounce: 0.2), value: lastMove?.id)
+    }
+
+    /// The last thing this hive did (not the line that only says its turn began).
+    private var lastMove: GameSession.LogLine? {
+        session.visibleLog.last { $0.seat == seat && !$0.text.contains("turn (round") && !$0.text.contains("ended the turn") }
     }
 
     @ViewBuilder
@@ -116,6 +145,43 @@ struct HiveMat: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(missionShown ? "Hides it" : "Only you should look")
+        }
+    }
+}
+
+/// Nectar or Pollen on the hive card. When the amount changes, the gain or loss floats up beside
+/// it and the row swells for a moment, so a move's result is seen where it lands.
+private struct GainRow: View {
+    let resource: Resource
+    let amount: Int
+    let max: Int
+    @State private var change = 0
+    @State private var showing = false
+    @State private var tick = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ResourceTrack(resource: resource, amount: amount, max: max)
+                .scaleEffect(showing && !reduceMotion ? 1.06 : 1, anchor: .leading)
+            if showing {
+                Text("\(change > 0 ? "+" : "−")\(abs(change))")
+                    .font(.fellCaps(20, .headline))
+                    .foregroundStyle(change > 0 ? Theme.Card.buzz : Theme.Card.pollenBottom)
+                    .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                    .accessibilityHidden(true)
+            }
+            Spacer(minLength: 0)
+        }
+        .onChange(of: amount) { old, new in
+            change = new - old
+            tick += 1
+            let mine = tick
+            withAnimation(.spring(duration: 0.4, bounce: 0.35)) { showing = true }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.2))
+                if mine == tick { withAnimation(.easeOut(duration: 0.4)) { showing = false } }
+            }
         }
     }
 }
@@ -264,46 +330,7 @@ struct PressSheet: View {
     }
 }
 
-// MARK: - Meadow detail and the log
-
-struct MeadowDetail: View {
-    let session: GameSession
-    let meadow: Meadow
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        let s = session.state
-        let d = session.describer
-        GeometryReader { geo in
-        ScrollView {
-            VStack(spacing: 16) {
-                // As big as the screen allows, leaving room for the track line and Close below.
-                MeadowCardView(meadow: meadow, width: max(260, min(geo.size.width - 32, (geo.size.height - 200) * 5 / 7)))
-                    .padding(.top, 12)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Claim track: \(session.engine.length(meadow.num)) steps, moved up by \(meadow.track.name).")
-                    ForEach(s.players.indices, id: \.self) { seat in
-                        ForEach(Array(s.players[seat].bees.enumerated()), id: \.offset) { _, spot in
-                            if spot.meadow == meadow.num {
-                                HStack(spacing: 8) {
-                                    BeeToken(color: session.color(seat), size: 20)
-                                    Text("\(session.names[seat]): \(d.spot(spot))")
-                                }
-                            }
-                        }
-                    }
-                }
-                .font(.fell(17))
-                .foregroundStyle(Theme.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .paperPanel()
-                Button("Close") { dismiss() }.buttonStyle(PaperButtonStyle(kind: .outline))
-            }
-            .padding(16)
-        }
-        }
-    }
-}
+// MARK: - The log
 
 struct LogSheet: View {
     let session: GameSession

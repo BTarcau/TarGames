@@ -14,12 +14,12 @@ struct TurnTray: View {
     let inTheAir: Set<Int>
     /// The die picked, while its targets glow on the table.
     let aiming: Int?
+    /// The deck of meadow cards is open above the tray.
+    let deckOpen: Bool
     let diceSpace: Namespace.ID
     @Binding var slots: [Int: CGRect]
     let onThrow: () -> Void
     let onPick: (Int) -> Void
-    /// All of the picked die's moves as a list (for those that aren't onto a meadow).
-    let onMore: (Int) -> Void
     let onReroll: () -> Void
     let onPress: () -> Void
     let onEnd: () -> Void
@@ -42,8 +42,10 @@ struct TurnTray: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if needsThrow { throwHint }
+            prompt
             diceRow
-            if !needsThrow {
+            // With a die in hand the cards need the room.
+            if !needsThrow && aiming == nil {
                 comb
                 buttons
             }
@@ -63,7 +65,7 @@ struct TurnTray: View {
         }
         // What each face of the die is for floats above the tray until a die is picked.
         .overlay(alignment: .top) {
-            if showsLegend {
+            if showsLegend && needsThrow && !deckOpen {
                 DiceLegend(describer: session.describer)
                     .padding(.horizontal, 12)
                     .fixedSize(horizontal: false, vertical: true)
@@ -111,16 +113,7 @@ struct TurnTray: View {
                 .accessibilityHint(needsThrow ? "Or shake the phone" : session.describer.faceText(state.dice[i].face))
             }
             Spacer(minLength: 0)
-            if let i = aiming {
-                Button { onMore(i) } label: {
-                    Image(systemName: "list.bullet.circle.fill")
-                        .font(.system(size: 30))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("All the moves for this die")
-                .transition(.scale.combined(with: .opacity))
-            } else if unused.isEmpty {
+            if unused.isEmpty {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.title)
                     .foregroundStyle(Theme.Card.honeyLine)
@@ -129,6 +122,27 @@ struct TurnTray: View {
         }
         .frame(minHeight: size + 12)
         .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.3), value: aiming)
+    }
+
+    /// One line saying what to do next.
+    private var prompt: some View {
+        let canUse = legal.contains { if case .useDie = $0 { true } else { false } }
+        let canGrow = legal.contains { if case .grow = $0 { true } else { false } }
+        let diceLeft = state.dice.contains { !$0.used }
+        let text = if needsThrow { "Tap the dice, or shake the phone, to roll" }
+            else if aiming != nil { "Choose what it does on a card above, or tap the die again to put it back" }
+            else if canUse { "Tap a die to see what it can do" }
+            else if diceLeft { "These dice can't do anything now: reroll, press, or end your turn" }
+            else if canGrow { "You can grow your hive (on your hive card), or end your turn" }
+            else { "All done: end your turn" }
+        return Text(text)
+            .font(.fellItalic(15, .subheadline))
+            .foregroundStyle(Theme.muted)
+            .frame(maxWidth: .infinity, alignment: needsThrow ? .center : .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 4)
+            .contentTransition(.opacity)
+            .animation(.easeOut(duration: 0.2), value: text)
     }
 
     /// Tap or shake: shown as pictures (VoiceOver reads the dice as "Roll the dice").

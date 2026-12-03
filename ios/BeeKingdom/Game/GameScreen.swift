@@ -13,7 +13,7 @@ struct GameFlowView: View {
                 EndScreen(session: session, onDone: onFinished)
             } else if let online = session.online, !online.isSetUp || (session.state.isChoosingMission && session.decider != session.viewer) {
                 OnlineWaitingView(game: online, onLeave: onLeave)
-            } else if session.needsHandoff, let seat = session.decider {
+            } else if session.needsHandoff, !session.holdHandoff, let seat = session.decider {
                 HandoffView(name: session.names[seat], color: session.color(seat), reason: handoffReason(seat),
                             passLabel: session.state.isFollowing ? "\(session.names[seat]) passes" : nil,
                             onPass: { session.apply(.pass, by: seat) }) {
@@ -49,7 +49,8 @@ struct GameFlowView: View {
         if let face = s.followingFace {
             let cost = s.followCost ?? 0
             let price = cost == 0 ? "for free" : "for \(cost) Pollen"
-            return "\(session.names[s.active]) used \(session.describer.faceName(face)). You can follow it \(price), or pass."
+            let what = session.describer.lowerFirst(session.describer.faceText(face))
+            return "\(session.names[s.active]) used \(session.describer.faceName(face)): \(what) You can copy it \(price), or pass."
         }
         if s.dice.contains(where: \.used) { return "Back to your turn: carry on with your dice." }
         return s.turn <= 1 ? "You go first. Roll up!" : "It's your turn."
@@ -63,14 +64,13 @@ struct GameScreen: View {
 
     private struct DiePick: Identifiable {
         let index: Int
-        /// Only the moves onto this meadow (picked by tapping it while it glowed).
-        var meadow: Int? = nil
+        /// Only the moves on this card of the deck.
+        var page: String? = nil
         var id: Int { index }
     }
     @State private var pickingDie: DiePick?
     @State private var showReroll = false
     @State private var showPress = false
-    @State private var openMeadow: Meadow?
     @State private var showLog = false
     @State private var missionShown = false
     @State private var confirmEnd = false
@@ -86,8 +86,17 @@ struct GameScreen: View {
     @State private var slots: [Int: CGRect] = [:]
     @State private var meadowFrames: [Int: CGRect] = [:]
     @State private var trayTop: CGFloat = 0
-    /// The die picked while the meadows it can reach glow.
+    /// The die in hand: the deck shows where it can go.
     @State private var aiming: Int?
+    /// The meadow being looked at in the deck, with no die in hand.
+    @State private var browsing: Int?
+    /// The deck's card in front.
+    @State private var deckPage: String?
+    /// Where the table should scroll to next ("top", where your hive is, or "meadows").
+    @State private var scrollTarget: String?
+    /// Following: the deck's card in front, and whether the plain list was asked for instead.
+    @State private var followPage: String?
+    @State private var followAsList = false
     @State private var flight: BeeFlight?
 
     /// What's drawn: partway through the wasps' turn while it plays out.
@@ -101,15 +110,16 @@ struct GameScreen: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                header
+                header.id("top")
                 if let online = session.online { OnlineBar(game: online) }
                 scoreChips
                 if session.isSolo { NestPanel(session: session, waspSpace: waspSpace).id("nest") }
-                meadows.id("meadows")
+                // Your own hive is what you watch: what you have, and what your moves bring in.
+                HiveMat(session: session, seat: viewer, missionShown: $missionShown).id("hive")
                 // On your turn your dice are in the tray at the bottom.
                 if !isMyTurn { diceTable }
+                meadows.id("meadows")
                 recentLog
-                HiveMat(session: session, seat: viewer, missionShown: $missionShown)
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 28)
@@ -118,13 +128,27 @@ struct GameScreen: View {
             // The wasps' turn happens up by the nest and the meadows.
             if showing { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { proxy.scrollTo("nest", anchor: .top) } }
         }
-        .onChange(of: aiming) { _, picked in
-            // The meadows a die can reach are where to look next.
-            if picked != nil { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { proxy.scrollTo("meadows", anchor: .top) } }
+        .onChange(of: scrollTarget) { _, target in
+            guard let target else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { proxy.scrollTo(target, anchor: .top) }
+            scrollTarget = nil
         }
         }
         .background(Theme.background.ignoresSafeArea())
+        // The table scrolls under the clock otherwise.
+        .overlay(alignment: .top) {
+            GeometryReader { geo in
+                Theme.background.frame(height: geo.safeAreaInsets.top).ignoresSafeArea()
+            }
+            .allowsHitTesting(false)
+        }
         .overlay { if session.showingNest { skipCatcher } }
+        .overlay {
+            if deckOpen {
+                deck.transition(.opacity.combined(with: .scale(scale: 0.97)))
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: deckOpen)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if session.showingNest { waspBanner } else if isMyTurn { tray }
         }
@@ -140,7 +164,9 @@ struct GameScreen: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .deviceShaken)) { _ in throwDice() }
         .onChange(of: session.rerollTick) { throwRerolled() }
-        .onChange(of: state.turn) { aiming = nil }
+        .onChange(of: state.turn) { aiming = nil; browsing = nil }
+        .onChange(of: state.followingFace) { followAsList = false; followPage = nil }
+        .onChange(of: session.showingNest) { _, showing in if showing { aiming = nil; browsing = nil } }
         .onAppear { session.reduceMotion = reduceMotion }
         .onChange(of: reduceMotion) { session.reduceMotion = reduceMotion }
         .sheet(isPresented: waspDieBinding) {
@@ -150,13 +176,13 @@ struct GameScreen: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $pickingDie) { pick in
-            dieSheet(pick.index, meadow: pick.meadow)
+            dieSheet(pick.index, page: pick.page)
                 .presentationDetents([.medium, .large])
                 .presentationBackground(Theme.panel)
         }
         .sheet(isPresented: followBinding) {
             followSheet
-                .presentationDetents([.medium, .large])
+                .presentationDetents(followUsesDeck ? [.large] : [.medium, .large])
                 .presentationBackground(Theme.panel)
                 .interactiveDismissDisabled()
         }
@@ -169,11 +195,6 @@ struct GameScreen: View {
             PressSheet(session: session, seat: viewer) { showPress = false }
                 .presentationDetents([.large])
                 .presentationBackground(Theme.panel)
-        }
-        .sheet(item: $openMeadow) { m in
-            MeadowDetail(session: session, meadow: m)
-                .presentationDetents([.large])
-                .presentationBackground(Theme.background)
         }
         .sheet(isPresented: $showLog) {
             LogSheet(session: session)
@@ -269,33 +290,20 @@ struct GameScreen: View {
 
     private var meadows: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(title: "Meadows", note: "tap one to see it")
+            SectionLabel(title: "Meadows", note: "tap one to see it big")
             GeometryReader { geo in
                 let w = floor((geo.size.width - 16) / 3)
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: 8), count: 3), spacing: 12) {
-                    let targets = aimTargets
                     ForEach(state.table, id: \.self) { m in
-                        let lit = targets.contains(m)
-                        let dimmed = aiming != nil && !lit
                         Button { tapMeadow(m) } label: {
                             MeadowSlot(session: session, meadow: m, width: w, waspSpace: waspSpace)
-                                .overlay {
-                                    if lit, let i = aiming, state.dice.indices.contains(i) {
-                                        AimGlow(width: w, face: state.dice[i].face, color: session.color(viewer))
-                                    }
-                                }
-                                .scaleEffect(lit ? 1.03 : 1)
-                                .opacity(dimmed ? 0.35 : 1)
-                                .saturation(dimmed ? 0.2 : 1)
                                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { meadowFrames[m] = $0 }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityHint(lit ? "Your die can go here" : "")
                     }
                 }
             }
             .frame(height: meadowGridHeight)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: aiming)
             Text("\(state.deck.count) meadows left in the deck")
                 .font(.fellItalic(14, .footnote))
                 .foregroundStyle(Theme.muted)
@@ -389,9 +397,9 @@ struct GameScreen: View {
         .buttonStyle(PaperButtonStyle(kind: .primary))
     }
 
-    private func dieSheet(_ i: Int, meadow: Int? = nil) -> some View {
+    private func dieSheet(_ i: Int, page: String? = nil) -> some View {
         let face = state.dice.indices.contains(i) ? state.dice[i].face : .fly
-        let actions = dieActions(i).filter { meadow == nil || target(of: $0) == meadow }
+        let actions = dieActions(i).filter { page == nil || pageKey($0) == page }
         let choices = session.choices(actions, seat: viewer) { a in
             if case .useDie(_, let e) = a { return d.steps(e, face: face, seat: viewer) }
             return []
@@ -415,14 +423,13 @@ struct GameScreen: View {
 
     private var tray: some View {
         TurnTray(session: session, seat: viewer, needsThrow: needsThrow, inTheAir: inTheAir, aiming: aiming,
-                 diceSpace: diceSpace, slots: $slots,
+                 deckOpen: deckOpen, diceSpace: diceSpace, slots: $slots,
                  onThrow: throwDice,
                  onPick: pickDie,
-                 onMore: { i in aiming = nil; pickingDie = DiePick(index: i) },
-                 onReroll: { aiming = nil; showReroll = true },
-                 onPress: { aiming = nil; showPress = true },
+                 onReroll: { closeDeck(); showReroll = true },
+                 onPress: { closeDeck(); showPress = true },
                  onEnd: {
-                     aiming = nil
+                     closeDeck()
                      let canUse = legal.contains { if case .useDie = $0 { true } else { false } }
                      if canUse { confirmEnd = true } else { session.apply(.endTurn, by: viewer) }
                  })
@@ -438,6 +445,7 @@ struct GameScreen: View {
     /// Tap or shake: the dice fly up out of the tray, bounce and land on what was rolled.
     private func throwDice() {
         guard needsThrow, toss == nil else { return }
+        closeDeck()
         let dice = state.dice.indices.filter { !state.dice[$0].used }
         guard !reduceMotion, let toss = plannedThrow(of: dice) else {
             withAnimation(.easeInOut(duration: 0.2)) { session.thrownTurn = state.turn }
@@ -490,7 +498,7 @@ struct GameScreen: View {
 
     /// The meadow on the table a die move lands on or climbs, if it's one place.
     private func target(of a: Action) -> Int? {
-        guard case .useDie(_, let e) = a else { return nil }
+        guard let e = MoveWords.effect(a) else { return nil }
         switch e {
         case .fly(_, let to, _):
             switch to {
@@ -500,67 +508,121 @@ struct GameScreen: View {
         case .advance(let bee):
             let bees = state.players[viewer].bees
             return bees.indices.contains(bee) ? bees[bee].meadow : nil
+        case .usePower(let m, _):
+            return m
         default:
             return nil
         }
     }
 
-    private var aimTargets: Set<Int> {
-        guard let i = aiming else { return [] }
-        return Set(dieActions(i).compactMap(target(of:)))
-    }
+    /// The deck card a move is shown under: its meadow's, or the die's own.
+    private func pageKey(_ a: Action) -> String { target(of: a).map { "m\($0)" } ?? "die" }
 
     private func steps(_ a: Action, face: Face) -> [String] {
         if case .useDie(_, let e) = a { return d.steps(e, face: face, seat: viewer) }
         return []
     }
 
-    /// A die picked in the tray: one move is made straight away; moves onto meadows light those
-    /// meadows up to tap; anything else opens the list.
-    private func pickDie(_ i: Int) {
-        if aiming == i { aiming = nil; return }
-        let actions = dieActions(i)
+    // MARK: the deck: the meadows as big cards to swipe through
+
+    private var deckOpen: Bool { (aiming != nil || browsing != nil) && !session.showingNest }
+
+    private func closeDeck() { aiming = nil; browsing = nil }
+
+    /// The cards a die's moves are shown on: the meadows it can go to in table order, then any
+    /// other meadow (one you've claimed, for Tend the Garden), then the die itself for moves that
+    /// aren't about a meadow.
+    private func pages(forDie i: Int) -> [DeckPage] {
+        guard state.dice.indices.contains(i) else { return [] }
         let face = state.dice[i].face
-        let choices = session.choices(actions, seat: viewer) { steps($0, face: face) }
-        if choices.count == 1 {
-            use(choices[0].action, die: i)
+        return pages(of: session.choices(dieActions(i), seat: viewer) { steps($0, face: face) })
+    }
+
+    private func pages(of choices: [Choice]) -> [DeckPage] {
+        var pages: [String: DeckPage] = [:]
+        for c in choices {
+            let key = pageKey(c.action)
+            pages[key, default: DeckPage(id: key, meadow: target(of: c.action), choices: [])].choices.append(c)
+        }
+        func rank(_ p: DeckPage) -> Int { p.meadow.map { state.table.firstIndex(of: $0) ?? 1000 + $0 } ?? 1_000_000 }
+        let sorted = pages.values.sorted { rank($0) < rank($1) }
+        return sorted.isEmpty ? [DeckPage(id: "die", meadow: nil, choices: [])] : sorted
+    }
+
+    /// Looking around: your unused dice (one of each face) that can do something at this meadow.
+    private func dice(for m: Int) -> [Int] {
+        guard isMyTurn, !needsThrow else { return [] }
+        var faces = Set<Face>()
+        return state.dice.indices.filter { i in
+            !state.dice[i].used && !faces.contains(state.dice[i].face)
+                && dieActions(i).contains { target(of: $0) == m } && faces.insert(state.dice[i].face).inserted
+        }
+    }
+
+    @ViewBuilder private var deck: some View {
+        if let i = aiming, state.dice.indices.contains(i) {
+            MeadowDeck(session: session, seat: viewer, face: state.dice[i].face, pages: pages(forDie: i), page: $deckPage,
+                       onPick: { use($0, die: i) },
+                       onList: { pickingDie = DiePick(index: i, page: $0.id) },
+                       onClose: closeDeck)
+                // A new deck for each die, opened on its own first card.
+                .id(i)
+        } else {
+            MeadowDeck(session: session, seat: viewer, face: nil,
+                       pages: state.table.map { DeckPage(id: "m\($0)", meadow: $0, choices: []) }, page: $deckPage,
+                       diceFor: dice(for:),
+                       onPick: { _ in }, onList: { _ in },
+                       onDie: { i, m in pick(die: i, at: "m\(m)") },
+                       onClose: closeDeck)
+        }
+    }
+
+    /// A die tapped in the tray: the deck opens on the cards it can go to, each with its moves.
+    /// Nothing happens until a move is picked there; tapping the die again puts it back.
+    private func pickDie(_ i: Int) {
+        if aiming == i { closeDeck(); return }
+        // VoiceOver reads a list better than a deck of cards.
+        if UIAccessibility.isVoiceOverRunning {
+            closeDeck()
+            pickingDie = DiePick(index: i)
             return
         }
-        // Moves onto meadows: light those meadows up. Anything else (flying a bee home, say)
-        // stays in the list, a tap away from the tray.
-        let onTable = actions.contains { target(of: $0).map(state.table.contains) ?? false }
-        if onTable && !UIAccessibility.isVoiceOverRunning {
-            aiming = i
-        } else {
-            aiming = nil
-            pickingDie = DiePick(index: i)
-        }
+        // The same meadow as the die before, if this one can go there too.
+        pick(die: i, at: deckPage == "die" ? nil : deckPage)
+    }
+
+    private func pick(die i: Int, at page: String?) {
+        let pages = pages(forDie: i)
+        deckPage = pages.contains { $0.id == page } ? page : pages.first?.id
+        browsing = nil
+        aiming = i
     }
 
     private func tapMeadow(_ m: Int) {
-        guard let i = aiming else {
-            openMeadow = session.engine.meadow(m)
-            return
-        }
+        deckPage = "m\(m)"
         aiming = nil
-        guard aimTargets.union(Set(dieActions(i).compactMap(target(of:)))).contains(m) else { return }
-        let actions = dieActions(i).filter { target(of: $0) == m }
-        let face = state.dice[i].face
-        let choices = session.choices(actions, seat: viewer) { steps($0, face: face) }
-        if choices.count == 1 {
-            use(choices[0].action, die: i)
-        } else {
-            pickingDie = DiePick(index: i, meadow: m)
-        }
+        browsing = m
     }
 
     /// Makes a die's move: a bee flies there first if it's a Fly; everything else moves into place.
+    /// The table shows where it happened: the meadows for a bee flying, your hive for the rest.
     private func use(_ action: Action, die i: Int) {
         pickingDie = nil
-        aiming = nil
+        closeDeck()
         let settle: Animation? = reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.2)
-        if !reduceMotion, case .useDie(_, .fly(let bee, let to, _)) = action, let m = target(of: action),
-           let die = slots[i], let card = meadowFrames[m] {
+        guard !reduceMotion, case .useDie(_, .fly(let bee, let to, _)) = action, let m = target(of: action), state.table.contains(m) else {
+            scrollTarget = "top"
+            commit(action, settle)
+            return
+        }
+        scrollTarget = "meadows"
+        Task { @MainActor in
+            // Once the deck has gone and the meadows are in view.
+            try? await Task.sleep(for: .seconds(0.45))
+            guard let die = slots[i], let card = meadowFrames[m] else {
+                commit(action, settle)
+                return
+            }
             // Where a bee sits on a meadow card: on the flower, or on the track below it.
             func spot(onFlower: Bool, of card: CGRect) -> CGPoint {
                 onFlower ? CGPoint(x: card.midX, y: card.minY + card.width * 0.6)
@@ -575,13 +637,25 @@ struct GameScreen: View {
                 if case .flower = bees[bee] { start = spot(onFlower: true, of: from) } else { start = spot(onFlower: false, of: from) }
             }
             flight = BeeFlight(from: start, to: end, color: session.color(viewer))
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(BeeFlight.duration))
-                withAnimation(settle) { session.apply(action, by: viewer) }
-                flight = nil
-            }
-        } else {
-            withAnimation(settle) { session.apply(action, by: viewer) }
+            try? await Task.sleep(for: .seconds(BeeFlight.duration))
+            commit(action, settle, hold: 2.8)
+            flight = nil
+            // Then back to your hive, where what the move brought in shows.
+            try? await Task.sleep(for: .seconds(0.8))
+            scrollTarget = "top"
+        }
+    }
+
+    /// Makes the move. When it hands the phone on (the others may follow), the table stays up a
+    /// moment first, so whoever moved sees what it brought in.
+    private func commit(_ action: Action, _ animation: Animation?, hold: Double = 1.8) {
+        let me = viewer
+        withAnimation(animation) { session.apply(action, by: me) }
+        guard session.needsHandoff, session.state.result == nil else { return }
+        session.holdHandoff = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(hold))
+            session.holdHandoff = false
         }
     }
 
@@ -592,6 +666,8 @@ struct GameScreen: View {
                 set: { _ in })
     }
 
+    /// The other player's die, explained: what it does, what copying it costs, and what each way
+    /// of copying it would bring in for you.
     @ViewBuilder private var followSheet: some View {
         if let seat = session.decider, let face = state.followingFace {
             let cost = state.followCost ?? 0
@@ -600,40 +676,108 @@ struct GameScreen: View {
                 if case .follow(let e) = a { return d.steps(e, face: face, seat: seat) }
                 return []
             }
-            ChoicePicker(choices: choices, passLabel: "Pass", onPick: { session.apply($0, by: seat) },
-                         onPass: { session.apply(.pass, by: seat) }) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        HiveToken(session: session, seat: session.state.active, size: 30)
-                        Text("\(session.names[session.state.active]) used \(d.faceName(face))")
-                            .font(.fell(18))
-                            .foregroundStyle(Theme.ink)
-                    }
-                    Text("Follow, \(session.names[seat])?")
-                        .font(.fellCaps(26, .title2))
-                        .foregroundStyle(session.color(seat))
-                    if let online = state.online, online.offers.count > 1 {
-                        Text("Die \(online.offer + 1) of \(online.offers.count) from \(session.names[state.active])'s turn")
-                            .font(.fellItalic(15, .subheadline))
-                            .foregroundStyle(Theme.muted)
-                    }
-                    if let deadline = session.online?.deadline {
-                        Countdown(deadline: deadline, prefix: "Passes by itself in")
-                    }
-                    HStack(spacing: 4) {
-                        if cost == 0 {
-                            Text("Copy it for free")
-                        } else {
-                            Text("Copy it for \(cost)")
-                            ResourceIcon(resource: .pollen, size: 14)
-                            Text("· you have \(state.players[seat].pollen) Pollen")
-                        }
-                    }
-                    .font(.fell(16, .subheadline))
-                    .foregroundStyle(Theme.muted)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(cost == 0 ? "Copy it for free." : "Copy it for \(cost) Pollen. You have \(state.players[seat].pollen) Pollen.")
+            if followAsList {
+                ChoicePicker(choices: choices, passLabel: "Pass", onPick: { session.apply($0, by: seat) },
+                             onPass: { session.apply(.pass, by: seat) }) {
+                    followHeader(seat: seat, face: face, cost: cost)
                 }
+            } else if followUsesDeck {
+                // Copying a move onto a meadow: the same deck of cards as for your own dice.
+                VStack(spacing: 8) {
+                    followHeader(seat: seat, face: face, cost: cost, short: true)
+                        .padding(.horizontal, 18)
+                        .padding(.top, 18)
+                    MeadowDeck(session: session, seat: seat, face: face, pages: pages(of: choices), page: $followPage,
+                               showsHeader: false,
+                               onPick: { session.apply($0, by: seat) },
+                               onList: { _ in followAsList = true },
+                               onClose: {})
+                    Button { session.apply(.pass, by: seat) } label: { Text("Pass").frame(maxWidth: .infinity) }
+                        .buttonStyle(PaperButtonStyle(kind: .outline))
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 8)
+                }
+                .background(Theme.background.ignoresSafeArea())
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        followHeader(seat: seat, face: face, cost: cost)
+                        let labels = MoveWords.labels(for: choices, face: face, describer: d)
+                        ForEach(Array(choices.enumerated()), id: \.element.id) { k, choice in
+                            // What's left once the Pollen is paid: only the cost means nothing came in.
+                            let onlyPays = choice.outcome.isEmpty || choice.outcome == "−\(cost) Pollen"
+                            Button { session.apply(choice.action, by: seat) } label: {
+                                VStack(spacing: 0) {
+                                    Text(choices.count == 1 ? "Copy it" : labels[k])
+                                    Text(onlyPays ? (cost > 0 ? "You'd pay \(cost) Pollen and get nothing right now" : "It would bring you nothing right now")
+                                                  : "All told for you: \(choice.outcome)")
+                                        .font(.fellItalic(14, .footnote))
+                                        .opacity(0.85)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 3)
+                            }
+                            .buttonStyle(PaperButtonStyle(kind: onlyPays ? .outline : .primary))
+                        }
+                        if choices.isEmpty {
+                            Text("You can't copy it right now.")
+                                .font(.fellItalic(16))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        Button { session.apply(.pass, by: seat) } label: { Text("Pass").frame(maxWidth: .infinity) }
+                            .buttonStyle(PaperButtonStyle(kind: .outline))
+                    }
+                    .padding(18)
+                }
+            }
+        }
+    }
+
+    /// A follow whose choices are about meadows is picked from the deck of cards.
+    private var followUsesDeck: Bool {
+        guard let seat = session.decider, !UIAccessibility.isVoiceOverRunning else { return false }
+        return session.legal(for: seat).contains { a in
+            if case .follow = a { return target(of: a) != nil }
+            return false
+        }
+    }
+
+    private func followHeader(seat: Int, face: Face, cost: Int, short: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                HiveToken(session: session, seat: session.state.active, size: 26)
+                Text("\(session.names[session.state.active]) used a die")
+                    .font(.fellItalic(17))
+                    .foregroundStyle(Theme.muted)
+            }
+            HStack(alignment: .top, spacing: 12) {
+                DieView(face: face, size: 56)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(d.faceName(face)).font(.fellCaps(24, .title2)).foregroundStyle(Theme.ink)
+                    Text(d.faceText(face))
+                        .font(.fell(17))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Text("Copy it, \(session.names[seat])?")
+                .font(.fellCaps(24, .title2))
+                .foregroundStyle(session.color(seat))
+                .padding(.top, 4)
+            Text(short ? (cost == 0 ? "You may do the same, free." : "You may do the same for \(cost) Pollen (you have \(state.players[seat].pollen)).")
+                 : cost == 0 ? "When someone uses a die, the others may do the same thing. This time it's free."
+                 : "When someone uses a die, the others may pay Pollen to do the same thing. This one costs \(cost) Pollen; you have \(state.players[seat].pollen).")
+                .font(.fell(16, .subheadline))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            if let online = state.online, online.offers.count > 1 {
+                Text("Die \(online.offer + 1) of \(online.offers.count) from \(session.names[state.active])'s turn")
+                    .font(.fellItalic(15, .subheadline))
+                    .foregroundStyle(Theme.muted)
+            }
+            if let deadline = session.online?.deadline {
+                Countdown(deadline: deadline, prefix: "Passes by itself in")
             }
         }
     }
@@ -815,6 +959,8 @@ struct MeadowSlot: View {
     let meadow: Int
     let width: CGFloat
     var waspSpace: Namespace.ID? = nil
+    /// The small card on the table; false is the full card in the deck, with everything bigger.
+    var compact = true
     static let trackHeight: CGFloat = 24
 
     var body: some View {
@@ -825,16 +971,16 @@ struct MeadowSlot: View {
         }
         let length = session.engine.length(meadow)
         VStack(spacing: 4) {
-            MeadowCardView(meadow: m, width: width, compact: true)
+            MeadowCardView(meadow: m, width: width, compact: compact)
                 .overlay(alignment: .center) {
                     HStack(spacing: -6) {
                         ForEach(Array(onFlower.enumerated()), id: \.offset) { _, seat in
-                            BeeToken(color: session.color(seat), size: 26)
+                            BeeToken(color: session.color(seat), size: compact ? 26 : 44)
                         }
                     }
                     .offset(y: -width * 0.1)
                 }
-            HStack(spacing: 2) {
+            HStack(spacing: compact ? 2 : 4) {
                 ForEach(0..<length, id: \.self) { step in
                     let here = s.players.indices.flatMap { seat in
                         s.players[seat].bees.indices.filter { s.players[seat].bees[$0] == .track(meadow, step: step) }.map { seat * 100 + $0 }
@@ -848,15 +994,15 @@ struct MeadowSlot: View {
                                 if session.isNest(piece / 100), let waspSpace {
                                     WaspToken(size: 18).matchedGeometryEffect(id: piece % 100, in: waspSpace)
                                 } else {
-                                    HiveToken(session: session, seat: piece / 100, size: 16)
+                                    HiveToken(session: session, seat: piece / 100, size: compact ? 16 : 24)
                                 }
                             }
                         }
                     }
                 }
-                TrackIcon(isDance: m.track == .waggleDance, size: 18)
+                TrackIcon(isDance: m.track == .waggleDance, size: compact ? 18 : 24)
             }
-            .frame(height: Self.trackHeight)
+            .frame(height: compact ? Self.trackHeight : 32)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label(m, onFlower: onFlower, length: length))
