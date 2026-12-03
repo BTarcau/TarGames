@@ -40,17 +40,26 @@ struct EndScreen: View {
 
     private func winnerBanner(_ result: GameResult) -> some View {
         let names = result.winners.map { session.names[$0] }
-        let title = names.count == 1 ? "\(names[0]) wins!" : "\(ListFormatter.localizedString(byJoining: names)) share the win!"
+        var title = names.count == 1 ? "\(names[0]) wins!" : "\(ListFormatter.localizedString(byJoining: names)) share the win!"
+        if result.solo != nil {
+            title = result.nestWon ? "The wasps win" : result.winners.count > 1 ? "A draw with the wasps" : "You beat the wasps!"
+        }
         return VStack(spacing: 10) {
             HStack(spacing: -10) {
-                ForEach(result.winners, id: \.self) { BeeToken(color: session.color($0), size: 64) }
+                ForEach(result.winners, id: \.self) { HiveToken(session: session, seat: $0, size: 64) }
             }
             .scaleEffect(appeared ? 1 : 0.4)
             .rotationEffect(.degrees(appeared ? 0 : -20))
             Text(title)
                 .font(Fell.title(38, relativeTo: .largeTitle))
-                .foregroundStyle(result.winners.count == 1 ? session.color(result.winners[0]) : Theme.ink)
+                .foregroundStyle(result.nestWon ? Theme.waspInk : result.winners.count == 1 ? session.color(result.winners[0]) : Theme.ink)
                 .multilineTextAlignment(.center)
+            if let end = result.solo {
+                Text(soloReason(end, result))
+                    .font(.fell(19))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+            }
             Text("after \((session.state.turn + session.state.players.count - 1) / session.state.players.count) rounds")
                 .font(.fellItalic(17, .subheadline))
                 .foregroundStyle(Theme.muted)
@@ -63,12 +72,12 @@ struct EndScreen: View {
         let s = session.state
         let p = s.players[seat]
         let missionPts = result.missionPoints[seat]
-        let levelPts = session.cards.levels[p.level].points
         let tablePts = session.engine.score(p)
+        let levelPts = tablePts - p.claimed.reduce(0) { $0 + session.engine.value($1) }
         let isWinner = result.winners.contains(seat)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                BeeToken(color: session.color(seat), size: 30)
+                HiveToken(session: session, seat: seat, size: 30)
                 Text(session.names[seat]).font(.fellCaps(24, .title2)).foregroundStyle(Theme.ink)
                 if isWinner {
                     Image(systemName: "crown.fill").foregroundStyle(Theme.honey).accessibilityLabel("Winner")
@@ -79,7 +88,8 @@ struct EndScreen: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.ink)
             }
-            Text("Hive (\(session.describer.levelName(p.level))) \(levelPts) + meadows (\(p.claimed.count)) \(tablePts - levelPts) + mission \(missionPts)")
+            Text(p.isNest ? "Nest (\(session.describer.levelName(seat: seat))) \(levelPts) + meadows (\(p.claimed.count)) \(tablePts - levelPts)"
+                 : "Hive (\(session.describer.levelName(seat: seat))) \(levelPts) + meadows (\(p.claimed.count)) \(tablePts - levelPts) + mission \(missionPts)")
                 .font(.fell(15, .subheadline))
                 .foregroundStyle(Theme.muted)
             if let m = p.mission {
@@ -104,6 +114,19 @@ struct EndScreen: View {
         .paperPanel(padding: 14)
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(isWinner ? session.color(seat) : .clear, lineWidth: 2))
         .accessibilityElement(children: .combine)
+    }
+
+    private func soloReason(_ end: SoloEnd, _ result: GameResult) -> String {
+        let you = session.soloPlayer
+        let target = session.cards.target
+        switch end {
+        case .nestTopped: return "The nest grew past its top level and the swarm flew out."
+        case .nestReachedTarget: return "The nest reached \(target) points first."
+        case .youReachedTarget: return "You reached \(target) points first, with \(result.scores[you]) in all."
+        case .outOfMeadows:
+            return result.nestWon ? "The meadows ran out, and the nest had more points than your \(result.scores[you])."
+                : "The meadows ran out, and your \(result.scores[you]) points beat the nest."
+        }
     }
 
     private func tiebreakNote(_ result: GameResult) -> String {

@@ -67,18 +67,22 @@ struct GameScreen: View {
     @State private var confirmEnd = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Namespace private var waspSpace
 
-    private var state: GameState { session.state }
+    /// What's drawn: partway through the wasps' turn while it plays out.
+    private var state: GameState { session.shown }
     private var viewer: Int { session.viewer ?? state.active }
-    private var isMyTurn: Bool { state.phase == .playing && viewer == state.active }
+    private var isMyTurn: Bool { state.phase == .playing && viewer == state.active && !session.showingNest }
     private var legal: [Action] { session.legal(for: viewer) }
     private var d: Describer { session.describer }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 scoreChips
+                if session.isSolo { NestPanel(session: session, waspSpace: waspSpace).id("nest") }
                 meadows
                 diceTable
                 recentLog
@@ -87,7 +91,22 @@ struct GameScreen: View {
             .padding(.horizontal, 14)
             .padding(.bottom, 28)
         }
+        .onChange(of: session.showingNest) { _, showing in
+            // The wasps' turn happens up by the nest and the meadows.
+            if showing { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { proxy.scrollTo("nest", anchor: .top) } }
+        }
+        }
         .background(Theme.background.ignoresSafeArea())
+        .overlay { if session.showingNest { skipCatcher } }
+        .safeAreaInset(edge: .bottom) { if session.showingNest { waspBanner } }
+        .onAppear { session.reduceMotion = reduceMotion }
+        .onChange(of: reduceMotion) { session.reduceMotion = reduceMotion }
+        .sheet(isPresented: waspDieBinding) {
+            waspDieSheet
+                .presentationDetents([.medium])
+                .presentationBackground(Theme.panel)
+                .interactiveDismissDisabled()
+        }
         .sheet(item: $pickingDie) { pick in
             dieSheet(pick.index)
                 .presentationDetents([.medium, .large])
@@ -119,13 +138,12 @@ struct GameScreen: View {
                 .presentationDetents([.medium, .large])
                 .presentationBackground(Theme.background)
         }
-        .confirmationDialog("End your turn?", isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button("End turn") { session.apply(.endTurn, by: viewer) }
-            Button("Keep playing", role: .cancel) {}
-        } message: {
-            let left = state.dice.filter { !$0.used }.count
-            Text("You still have \(left) \(left == 1 ? "die" : "dice") to use.")
-        }
+        .paperConfirm("End your turn?", isPresented: $confirmEnd,
+                      message: {
+                          let left = state.dice.filter { !$0.used }.count
+                          return "You still have \(left) \(left == 1 ? "die" : "dice") to use."
+                      }(),
+                      confirm: "End turn") { session.apply(.endTurn, by: viewer) }
     }
 
     // MARK: header and scores
@@ -150,9 +168,10 @@ struct GameScreen: View {
             .accessibilityLabel("Game menu")
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(viewer == state.active ? "Your turn, \(session.names[state.active])" : "\(session.names[state.active])'s turn")
+                Text(session.isNest(state.active) ? "The wasps' turn"
+                     : viewer == state.active ? "Your turn, \(session.names[state.active])" : "\(session.names[state.active])'s turn")
                     .font(Fell.title(26, relativeTo: .title2))
-                    .foregroundStyle(session.color(state.active))
+                    .foregroundStyle(session.isNest(state.active) ? Theme.waspInk : session.color(state.active))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text("Round \((state.turn - 1) / state.players.count + 1) · first to \(session.cards.target)")
@@ -178,8 +197,9 @@ struct GameScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.honey.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
-                ForEach(state.players.indices, id: \.self) { seat in
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize || session.isSolo ? 1 : 2), spacing: 8) {
+                // Solo: the nest has its own panel below.
+                ForEach(state.players.indices.filter { !session.isNest($0) }, id: \.self) { seat in
                     ScoreChip(session: session, seat: seat)
                 }
             }
@@ -196,7 +216,7 @@ struct GameScreen: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: 8), count: 3), spacing: 12) {
                     ForEach(state.table, id: \.self) { m in
                         Button { openMeadow = session.engine.meadow(m) } label: {
-                            MeadowSlot(session: session, meadow: m, width: w)
+                            MeadowSlot(session: session, meadow: m, width: w, waspSpace: waspSpace)
                         }
                         .buttonStyle(.plain)
                     }
@@ -223,17 +243,21 @@ struct GameScreen: View {
         let unused = state.dice.indices.filter { !state.dice[$0].used }
         let activeName = session.names[state.active]
         return VStack(alignment: .leading, spacing: 10) {
-            SectionLabel(title: isMyTurn ? "Your dice · tap one to use it" : "\(activeName)'s dice",
+            SectionLabel(title: isMyTurn ? "Your dice · tap one to use it" : session.isNest(state.active) ? "The wasps' dice" : "\(activeName)'s dice",
                          note: "\(unused.count) left")
             if unused.isEmpty {
-                Text(isMyTurn ? "All your dice are used. Grow your hive if you can, then end your turn." : "No dice left.")
+                Text(isMyTurn ? "All your dice are used. Grow your hive if you can, then end your turn."
+                     : session.isNest(state.active) ? "The wasps roll one die at a time." : "No dice left.")
                     .font(.fellItalic(16))
                     .foregroundStyle(Theme.muted)
                     .frame(minHeight: 56)
             } else {
+                // Each die carries its face, so a row redrawn mid-animation never looks up a die
+                // that has gone (the wasps' turn swaps your dice for theirs).
+                let row = unused.map { (i: $0, face: state.dice[$0].face) }
                 HStack(spacing: 8) {
-                    ForEach(unused, id: \.self) { i in
-                        let face = state.dice[i].face
+                    ForEach(row, id: \.i) { die in
+                        let i = die.i, face = die.face
                         Button { pickingDie = DiePick(index: i) } label: {
                             DieView(face: face, size: 52, dim: !isMyTurn)
                         }
@@ -293,7 +317,7 @@ struct GameScreen: View {
     }
 
     private func dieSheet(_ i: Int) -> some View {
-        let face = state.dice[i].face
+        let face = state.dice.indices.contains(i) ? state.dice[i].face : .fly
         let actions = legal.compactMap { a -> Action? in
             if case .useDie(let j, let e) = a, state.dice.indices.contains(j), state.dice[j].face == face { return .useDie(i, e) }
             return nil
@@ -320,7 +344,7 @@ struct GameScreen: View {
     // MARK: following
 
     private var followBinding: Binding<Bool> {
-        Binding(get: { session.state.isFollowing && session.viewer == session.decider && session.decider != nil },
+        Binding(get: { session.state.isFollowing && session.viewer == session.decider && session.decider != nil && !session.showingNest },
                 set: { _ in })
     }
 
@@ -336,8 +360,8 @@ struct GameScreen: View {
                          onPass: { session.apply(.pass, by: seat) }) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 10) {
-                        BeeToken(color: session.color(state.active), size: 30)
-                        Text("\(session.names[state.active]) used \(d.faceName(face))")
+                        HiveToken(session: session, seat: session.state.active, size: 30)
+                        Text("\(session.names[session.state.active]) used \(d.faceName(face))")
                             .font(.fell(18))
                             .foregroundStyle(Theme.ink)
                     }
@@ -362,10 +386,88 @@ struct GameScreen: View {
         }
     }
 
+    // MARK: the wasps' turn (solo)
+
+    /// While the wasps' turn plays out, a tap anywhere jumps to its end.
+    private var skipCatcher: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture { session.skipNest() }
+            .accessibilityElement()
+            .accessibilityLabel("The wasps are taking their turn")
+            .accessibilityHint("Double-tap to skip to the end of it")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { session.skipNest() }
+    }
+
+    private var waspBanner: some View {
+        HStack(spacing: 10) {
+            WaspToken(size: 28)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("The wasps' turn").font(.fellCaps(19, .headline)).foregroundStyle(Theme.ink)
+                Text("Tap anywhere to skip").font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
+            }
+            Spacer()
+            Image(systemName: "forward.end.fill").foregroundStyle(Theme.muted)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Theme.panel, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.wasp, lineWidth: 2))
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
+        .onTapGesture { session.skipNest() }
+        .accessibilityHidden(true)
+    }
+
+    private var waspDieBinding: Binding<Bool> {
+        Binding(get: { session.state.waitingWaspDie != nil && !session.showingNest && session.state.result == nil },
+                set: { _ in })
+    }
+
+    @ViewBuilder private var waspDieSheet: some View {
+        let real = session.state
+        if let die = real.waitingWaspDie, real.dice.indices.contains(die) {
+            let face = real.dice[die].face
+            let you = real.players[session.soloPlayer]
+            let canReroll = session.legal(for: session.soloPlayer).contains(.rerollWasp)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top, spacing: 12) {
+                    DieView(face: face, size: 52)
+                        .overlay(alignment: .bottomTrailing) { WaspToken(size: 22).offset(x: 6, y: 6) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("The wasps rolled \(d.faceName(face))").font(.fellCaps(24, .title2)).foregroundStyle(Theme.ink)
+                        Text(d.waspFaceText(face)).font(.fell(17)).foregroundStyle(Theme.ink)
+                        let now = d.waspOutcome(face)
+                        if !now.isEmpty {
+                            Text("Now: \(now)").font(.fellItalic(17)).foregroundStyle(Theme.accent)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                Text("You may pay \(d.waspRerollPrice) to make it roll again before it acts. You have \(you.nectar) Nectar and \(you.pollen) Pollen.")
+                    .font(.fell(16, .subheadline))
+                    .foregroundStyle(Theme.muted)
+                Spacer(minLength: 0)
+                Button { session.apply(.letWaspGo, by: session.soloPlayer) } label: {
+                    Text("Let it be").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PaperButtonStyle(kind: .primary))
+                Button { session.apply(.rerollWasp, by: session.soloPlayer) } label: {
+                    Text("Reroll it · \(d.waspRerollPrice)").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PaperButtonStyle(kind: .outline))
+                .disabled(!canReroll)
+            }
+            .padding(20)
+        }
+    }
+
     // MARK: log
 
     private var recentLog: some View {
-        let lines = session.log.suffix(4)
+        let lines = session.visibleLog.suffix(4)
         return Group {
             if !lines.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -398,14 +500,14 @@ struct ScoreChip: View {
     let seat: Int
 
     var body: some View {
-        let s = session.state
+        let s = session.shown
         let p = s.players[seat]
         let color = session.color(seat)
         let points = session.engine.score(p)
         let isActive = s.active == seat
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                BeeToken(color: color, size: 20)
+                HiveToken(session: session, seat: seat, size: 20)
                 Text(session.names[seat])
                     .font(.fellCaps(18))
                     .foregroundStyle(Theme.ink)
@@ -417,7 +519,7 @@ struct ScoreChip: View {
                     .foregroundStyle(Theme.ink)
             }
             HStack(spacing: 8) {
-                Label("\(session.describer.levelName(p.level))", systemImage: "crown")
+                Label("\(session.describer.levelName(seat: seat))", systemImage: "crown")
                 HStack(spacing: 2) { ResourceIcon(resource: .nectar, size: 11); Text("\(p.nectar)") }
                 HStack(spacing: 2) { ResourceIcon(resource: .pollen, size: 11); Text("\(p.pollen)") }
                 HStack(spacing: 2) { Image(systemName: "seal"); Text("\(p.claimed.count)") }
@@ -435,7 +537,7 @@ struct ScoreChip: View {
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isActive ? color : .clear, lineWidth: 2))
         .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(session.names[seat])\(isActive ? ", playing now" : ""): \(points) points, hive level \(session.describer.levelName(p.level)), \(p.nectar) Nectar, \(p.pollen) Pollen, \(p.claimed.count) meadows claimed")
+        .accessibilityLabel("\(session.names[seat])\(isActive ? ", playing now" : ""): \(points) points, hive level \(session.describer.levelName(seat: seat)), \(p.nectar) Nectar, \(p.pollen) Pollen, \(p.claimed.count) meadows claimed")
     }
 }
 
@@ -450,11 +552,12 @@ struct MeadowSlot: View {
     let session: GameSession
     let meadow: Int
     let width: CGFloat
+    var waspSpace: Namespace.ID? = nil
     static let trackHeight: CGFloat = 24
 
     var body: some View {
         let m = session.engine.meadow(meadow)
-        let s = session.state
+        let s = session.shown
         let onFlower = s.players.indices.flatMap { seat in
             s.players[seat].bees.filter { $0 == .flower(meadow) }.map { _ in seat }
         }
@@ -472,14 +575,19 @@ struct MeadowSlot: View {
             HStack(spacing: 2) {
                 ForEach(0..<length, id: \.self) { step in
                     let here = s.players.indices.flatMap { seat in
-                        s.players[seat].bees.filter { $0 == .track(meadow, step: step) }.map { _ in seat }
+                        s.players[seat].bees.indices.filter { s.players[seat].bees[$0] == .track(meadow, step: step) }.map { seat * 100 + $0 }
                     }
                     ZStack {
                         RoundedRectangle(cornerRadius: 4).fill(Theme.panel)
                         RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.line)
                         HStack(spacing: -5) {
-                            ForEach(Array(here.enumerated()), id: \.offset) { _, seat in
-                                BeeToken(color: session.color(seat), size: 16)
+                            // Each piece is seat × 100 + bee, so wasps keep their identity as they fly.
+                            ForEach(here, id: \.self) { piece in
+                                if session.isNest(piece / 100), let waspSpace {
+                                    WaspToken(size: 18).matchedGeometryEffect(id: piece % 100, in: waspSpace)
+                                } else {
+                                    HiveToken(session: session, seat: piece / 100, size: 16)
+                                }
                             }
                         }
                     }
@@ -494,7 +602,7 @@ struct MeadowSlot: View {
     }
 
     private func label(_ m: Meadow, onFlower: [Int], length: Int) -> String {
-        let s = session.state
+        let s = session.shown
         var parts = ["\(m.name), \(m.res == .nectar ? "Nectar" : "Pollen") meadow, \(m.track.name) track of \(length) steps"]
         if !onFlower.isEmpty { parts.append("on the flower: " + onFlower.map { session.names[$0] }.joined(separator: ", ")) }
         for seat in s.players.indices {
@@ -511,7 +619,7 @@ struct Comb: View {
     let session: GameSession
 
     var body: some View {
-        let dice = session.state.dice
+        let dice = session.shown.dice
         let used = dice.filter(\.used)
         HStack(spacing: 3) {
             ForEach(Array(dice.indices), id: \.self) { k in

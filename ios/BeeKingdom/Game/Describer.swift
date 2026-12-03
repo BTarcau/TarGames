@@ -26,6 +26,17 @@ struct Describer {
         engine.cards.levels.indices.contains(level) ? engine.cards.levels[level].name : "Level \(level + 1)"
     }
 
+    /// A seat's level name: the hive's, or the Paper Nest's.
+    func levelName(seat: Int) -> String {
+        let p = state.players[seat]
+        return p.isNest ? nestLevelName(p.level) : levelName(p.level)
+    }
+
+    func nestLevelName(_ level: Int) -> String {
+        let names = engine.cards.paperNest.levelNames
+        return names.indices.contains(level) ? names[level] : engine.cards.paperNest.topName
+    }
+
     /// Where a bee is, e.g. "at home", "on Lavender Rows' flower", "Lavender Rows track, step 2 of 3".
     func spot(_ s: Spot) -> String {
         switch s {
@@ -316,6 +327,110 @@ struct Describer {
             return "\(who) followed with \(faceName(face))\(detail(effect, face: face, seat: seat))\(tail)"
         case .pass:
             return "\(who) passed."
+        case .rerollWasp:
+            return "\(who) paid \(waspRerollPrice) to make the wasps roll again."
+        case .letWaspGo:
+            return "\(who) let the wasp die be."
         }
+    }
+
+    // MARK: the Paper Nest
+
+    var waspRerollPrice: String {
+        Resource.allCases.compactMap { r in
+            engine.cards.paperNest.rerollCost[r].map { "\($0) \(resourceName(r))" }
+        }.joined(separator: " and ")
+    }
+
+    /// What a wasp die with this face does.
+    func waspFaceText(_ f: Face) -> String {
+        switch f {
+        case .fly: "A wasp leaves the nest for the first meadow without a wasp."
+        case .nectar: "The nest gains 1 Nectar for each wasp at the nest."
+        case .pollen: "The nest gains 1 Pollen for each wasp at the nest."
+        case .dance: "Every wasp on a Waggle Dance track climbs a step."
+        case .buzz: "Every wasp on a Buzz track climbs a step."
+        case .garden: "A raid: " + lowerFirst(engine.currentRaidText(state) ?? "nothing")
+        }
+    }
+
+    /// What a wasp die would do right now, e.g. "the nest +4 Nectar" or "Ann −1 Nectar".
+    func waspOutcome(_ f: Face) -> String {
+        guard let solo = state.solo else { return "" }
+        let after = engine.waspPreview(f, in: state)
+        var parts: [String] = []
+        func change(_ seat: Int) -> [String] {
+            let p = state.players[seat], q = after.players[seat]
+            return Resource.allCases.compactMap { r in
+                let d = q.resource(r) - p.resource(r)
+                return d == 0 ? nil : "\(d > 0 ? "+" : "−")\(abs(d)) \(resourceName(r))"
+            }
+        }
+        let nest = change(solo.nest), you = change(solo.player)
+        if !nest.isEmpty { parts.append("the nest " + nest.joined(separator: ", ")) }
+        if !you.isEmpty { parts.append("you " + you.joined(separator: ", ")) }
+        for m in after.players[solo.nest].claimed where !state.players[solo.nest].claimed.contains(m) {
+            parts.append("the wasps claim \(meadowName(m))")
+        }
+        let before = state.players[solo.nest].bees, moved = after.players[solo.nest].bees
+        for w in before.indices where before[w] != moved[w] {
+            if case .track(let m, let step) = moved[w] {
+                parts.append(step == 0 ? "a wasp flies to \(meadowName(m))" : "a wasp climbs \(meadowName(m))")
+            }
+        }
+        let pushed = zip(state.players[solo.player].bees, after.players[solo.player].bees).filter { $0 != $1 }
+        if let (_, to) = pushed.first, case .track(let m, let step) = to {
+            parts.append("your bee on \(meadowName(m)) slips to step \(step + 1)")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The "What happened" lines for what the wasps did: one per die, plus growing and swarming.
+    func nestLines(_ events: [NestEvent]) -> [String] {
+        var lines: [String] = []
+        var head: String?
+        var parts: [String] = []
+        var rolled: [Int: Face] = [:]
+        func flush() {
+            guard let h = head else { return }
+            lines.append(parts.isEmpty ? "\(h)." : "\(h): \(parts.joined(separator: ", ")).")
+            head = nil
+            parts = []
+        }
+        for e in events {
+            switch e {
+            case .rolled(let die, let face), .rerolled(let die, let face):
+                rolled[die] = face
+            case .discarded(let die):
+                flush()
+                let face = rolled[die].map(faceName) ?? "a die"
+                lines.append("The wasps rolled \(face): nothing to do, so it's put aside.")
+            case .acted(_, let face):
+                flush()
+                head = face == .garden ? "The wasps raid" : "The wasps used \(faceName(face))"
+            case .swarm(let faces):
+                flush()
+                lines.append("The nest's Pollen is full: the swarm comes out (\(faces.map(faceName).joined(separator: ", "))).")
+            case .swarmActed(let face):
+                flush()
+                head = face == .garden ? "The swarm raids" : "The swarm used \(faceName(face))"
+            case .swarmFizzled(let face):
+                flush()
+                lines.append("The swarm's \(faceName(face)) has nothing to do.")
+            case .grew(let level):
+                flush()
+                let top = level >= engine.cards.paperNest.levelNames.count
+                lines.append(top ? "The nest's Nectar is full at the top: the wasps swarm out and win!"
+                                 : "The nest's Nectar is full: it grows to \(nestLevelName(level)).")
+            case .flew(_, let m): parts.append("a wasp flies to \(meadowName(m))")
+            case .climbed(_, let m, let step): parts.append("a wasp climbs \(meadowName(m)) (step \(step + 1) of \(engine.length(m)))")
+            case .claimed(let m): parts.append("the wasps claim \(meadowName(m))")
+            case .gained(let r, let n): parts.append("the nest +\(n) \(resourceName(r))")
+            case .youLost(let r, let n, let stolen): parts.append(stolen ? "they take \(n) \(resourceName(r)) from \(names[0])" : "\(names[0]) loses \(n) \(resourceName(r))")
+            case .pushed(_, let m, let step): parts.append("\(names[0])'s bee slips to step \(step + 1) on \(meadowName(m))")
+            }
+        }
+        flush()
+        return lines
     }
 }

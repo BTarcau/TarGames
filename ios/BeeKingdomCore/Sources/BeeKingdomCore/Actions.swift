@@ -17,6 +17,10 @@ public enum Action: Codable, Hashable, Sendable {
     case follow(Effect)
     /// Don't follow.
     case pass
+    /// Solo: pay to roll the wasp die again before it acts.
+    case rerollWasp
+    /// Solo: let the wasp die act.
+    case letWaspGo
 }
 
 /// What a die (or a followed die) does.

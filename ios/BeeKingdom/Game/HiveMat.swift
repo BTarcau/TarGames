@@ -8,7 +8,7 @@ struct HiveMat: View {
     @Binding var missionShown: Bool
 
     var body: some View {
-        let s = session.state
+        let s = session.shown
         let p = s.players[seat]
         let d = session.describer
         let levels = session.cards.levels
@@ -308,7 +308,7 @@ struct LogSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(session.log.reversed()) { line in
+            List(session.visibleLog.reversed()) { line in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Circle().fill(session.color(line.seat)).frame(width: 9, height: 9).accessibilityHidden(true)
                     Text(line.text).font(.fell(16)).foregroundStyle(Theme.ink)

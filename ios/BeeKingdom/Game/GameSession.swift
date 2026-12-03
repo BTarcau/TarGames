@@ -2,8 +2,9 @@ import Foundation
 import SwiftUI
 import BeeKingdomCore
 
-/// One pass-and-play game on this phone: the engine's state plus what only the phone needs
-/// (names, who's holding the phone, one step of undo, a short log). Saved after every move.
+/// One game on this phone, pass-and-play or solo against the Paper Nest: the engine's state plus
+/// what only the phone needs (names, who's holding the phone, one step of undo, a short log, and
+/// the wasps' turn being played out). Saved after every move.
 @MainActor @Observable
 final class GameSession: Identifiable {
     let engine: Engine
@@ -22,6 +23,25 @@ final class GameSession: Identifiable {
     private(set) var claimTick = 0
     private(set) var winTick = 0
 
+    /// Solo: while the wasps' turn is being shown, the table as it stood partway through it
+    /// (the real `state` is already past it). nil the rest of the time.
+    private(set) var shownState: GameState?
+    private var nestTask: Task<Void, Never>?
+    /// Set from the screen: with Reduce Motion the wasps' turn steps through without movement.
+    var reduceMotion = false
+    /// Off while playing at random, so no wasps' turn is shown.
+    private var showsNest = true
+    /// While the wasps' turn is shown, log lines from this id on are kept out of sight, so the
+    /// log doesn't run ahead of the table. (They're in `log`, and saved, all along.)
+    private var hideLogFrom: Int?
+    private var heldLines: [String] = []
+
+    /// The log lines to show now.
+    var visibleLog: [LogLine] {
+        guard showingNest, let from = hideLogFrom else { return log }
+        return log.filter { $0.id < from }
+    }
+
     struct LogLine: Codable, Hashable, Identifiable {
         var id: Int
         var seat: Int
@@ -37,6 +57,16 @@ final class GameSession: Identifiable {
         self.log = log
     }
 
+    /// A solo game against the Paper Nest at `strength` (easiest first).
+    static func newSolo(cards: CardSet, name: String, hive: String, strength: Int, seed: UInt64 = .random(in: 1...UInt64.max), saving: Bool = true) -> GameSession {
+        let engine = Engine(cards: cards)
+        let state = engine.newSoloGame(hive: hive, strength: strength, seed: seed)
+        let session = GameSession(engine: engine, names: [name, cards.paperNest.name], state: state, viewer: 0)
+        session.savesToDisk = saving
+        session.save()
+        return session
+    }
+
     static func new(cards: CardSet, players: [(name: String, hive: String)], seed: UInt64 = .random(in: 1...UInt64.max), saving: Bool = true) -> GameSession {
         let engine = Engine(cards: cards)
         let state = engine.newGame(hives: players.map(\.hive), seed: seed)
@@ -47,6 +77,14 @@ final class GameSession: Identifiable {
     }
 
     var describer: Describer { Describer(engine: engine, state: state, names: names) }
+    /// The table to draw: partway through the wasps' turn while it's being shown, else the game.
+    var shown: GameState { shownState ?? state }
+    var isSolo: Bool { state.solo != nil }
+    func isNest(_ seat: Int) -> Bool { state.players.indices.contains(seat) && state.players[seat].isNest }
+    /// The solo player's seat.
+    var soloPlayer: Int { state.solo?.player ?? 0 }
+    /// The wasps' turn is being shown.
+    var showingNest: Bool { shownState != nil }
     var cards: CardSet { engine.cards }
 
     /// Who the engine is waiting on (nil once the game is over).
@@ -61,20 +99,33 @@ final class GameSession: Identifiable {
         return cards.hives.first { $0.id == id } ?? cards.hives[seat % cards.hives.count]
     }
 
-    func color(_ seat: Int) -> Color { Color(hexString: hive(seat).color) }
+    func color(_ seat: Int) -> Color {
+        isNest(seat) ? Theme.wasp : Color(hexString: hive(seat).color)
+    }
 
     func legal(for seat: Int) -> [Action] { engine.legalActions(in: state, for: seat) }
 
     /// The state `action` would lead to, without making the move (for previews).
-    func preview(_ action: Action, by seat: Int) -> GameState? { try? engine.apply(action, by: seat, to: state) }
+    /// A follow in the middle of the wasps' turn is shown without the rest of their turn, which
+    /// would give away dice not yet rolled.
+    func preview(_ action: Action, by seat: Int) -> GameState? {
+        if isSolo, case .follow(let e) = action, engine.isLegal(action, in: state, for: seat) {
+            return engine.followed(e, by: seat, in: state)
+        }
+        return try? engine.apply(action, by: seat, to: state)
+    }
 
     /// Makes a move. Returns false if the engine refused it.
     @discardableResult
     func apply(_ action: Action, by seat: Int) -> Bool {
         let before = state
         guard let after = try? engine.apply(action, by: seat, to: before) else { return false }
+        skipNest()
         state = after
         addLog(seat: seat, describer(for: before).logLine(action, by: seat, before: before, after: after))
+        let nestEvents = newNestEvents(before: before, after: after)
+        let nest = after.solo?.nest ?? 0
+        var nestLines = nestEvents.isEmpty ? [] : describer(for: after).nestLines(nestEvents).map { (seat: nest, text: $0) }
 
         // Undo only takes back moves that reveal nothing new: no dice rolled, no meadow dealt,
         // and nobody else got the chance to follow.
@@ -86,19 +137,117 @@ final class GameSession: Identifiable {
         undoState = undoable && seat == before.active && after.phase == .playing && before.phase == .playing
             && after.table == before.table && after.deck == before.deck && after.turn == before.turn ? before : nil
 
-        if after.turn != before.turn || isReroll(action) { rollTick += 1 }
+        if (after.turn != before.turn || isReroll(action)) && nestEvents.isEmpty { rollTick += 1 }
         let claims = { (s: GameState) in s.players.reduce(0) { $0 + $1.claimed.count } }
         if claims(after) > claims(before) { claimTick += 1 }
         if after.result != nil && before.result == nil { winTick += 1 }
-        if after.turn != before.turn, after.result == nil {
-            addLog(seat: after.active, "\(names[after.active])'s turn \(roundText(after)).")
+        if !nestEvents.isEmpty, before.active != nest {
+            var nestTurn = before
+            nestTurn.turn += 1
+            nestLines.insert((seat: nest, text: "\(names[nest])'s turn \(roundText(nestTurn))."), at: 0)
         }
+        if after.turn != before.turn, after.result == nil, after.active != nest || nestEvents.isEmpty {
+            nestLines.append((seat: after.active, text: "\(names[after.active])'s turn \(roundText(after))."))
+        }
+        if !nestEvents.isEmpty && showsNest {
+            hideLogFrom = (log.last?.id ?? 0) + 1
+            heldLines = nestLines.map(\.text)
+        }
+        for line in nestLines { addLog(seat: line.seat, line.text) }
         save()
+        if !nestEvents.isEmpty && showsNest {
+            var start = before
+            if case .follow(let e) = action { start = engine.followed(e, by: seat, in: before) }
+            playNest(from: start, events: nestEvents)
+        }
         return true
+    }
+
+    // MARK: - The wasps' turn
+
+    /// What the Paper Nest did during this move (empty if it didn't play).
+    private func newNestEvents(before: GameState, after: GameState) -> [NestEvent] {
+        guard let solo = after.solo else { return [] }
+        let nestPlayed = before.active == solo.nest || after.players[solo.nest].stats.turns > before.players[solo.nest].stats.turns
+        guard nestPlayed else { return [] }
+        let from = before.active == solo.nest ? (before.solo?.log.count ?? 0) : 0
+        return from < solo.log.count ? Array(solo.log[from...]) : []
+    }
+
+    /// Steps the table through the wasps' events, one at a time.
+    private func playNest(from start: GameState, events: [NestEvent]) {
+        var start = start
+        if let nest = start.solo?.nest, start.active != nest {
+            // The nest's turn starts: your dice are cleared away before its first roll.
+            start.active = nest
+            start.dice = []
+            start.phase = .playing
+        }
+        shownState = start
+        nestTask = Task { @MainActor [weak self] in
+            for event in events {
+                guard let self else { return }
+                try? await Task.sleep(for: .milliseconds(self.pause(before: event)))
+                if Task.isCancelled { return }
+                withAnimation(self.reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.45, bounce: 0.2)) {
+                    if var shown = self.shownState {
+                        self.engine.replay(event, on: &shown)
+                        self.shownState = shown
+                    }
+                }
+                switch event {
+                case .rolled, .rerolled: self.rollTick += 1
+                case .claimed: self.claimTick += 1
+                default: break
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(700))
+            if Task.isCancelled { return }
+            self?.finishNest()
+        }
+    }
+
+    /// Shows the log lines kept out of sight while the wasps' turn played, and reads them out
+    /// with VoiceOver.
+    private func flushNestLines() {
+        hideLogFrom = nil
+        if !heldLines.isEmpty, UIAccessibility.isVoiceOverRunning {
+            AccessibilityNotification.Announcement(heldLines.joined(separator: " ")).post()
+        }
+        heldLines = []
+    }
+
+    private func pause(before e: NestEvent) -> Int {
+        let base: Int
+        switch e {
+        case .rolled, .rerolled: base = 450
+        case .acted, .swarmActed: base = 500
+        case .discarded, .swarmFizzled: base = 450
+        case .flew, .climbed, .pushed, .gained, .youLost: base = 250
+        case .claimed, .grew, .swarm: base = 450
+        }
+        return reduceMotion ? base / 2 : base
+    }
+
+    private func finishNest() {
+        nestTask = nil
+        flushNestLines()
+        let wasShowing = shownState != nil
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { shownState = nil }
+        if wasShowing, state.active != state.solo?.nest { rollTick += 1 }
+    }
+
+    /// Jumps to the end of the wasps' turn (a tap on the table).
+    func skipNest() {
+        nestTask?.cancel()
+        nestTask = nil
+        shownState = nil
+        flushNestLines()
     }
 
     func undo() {
         guard let back = undoState else { return }
+        skipNest()
         state = back
         undoState = nil
         if !log.isEmpty { log.removeLast() }
@@ -150,8 +299,9 @@ final class GameSession: Identifiable {
         guard let data = try? Data(contentsOf: saveURL),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
         // viewer nil: whoever picks the phone up again is asked to hand it to the right player.
+        // Solo has no one to hand the phone to.
         return GameSession(engine: Engine(cards: cards), names: saved.names, state: saved.state,
-                           viewer: nil, undoState: saved.undoState, log: saved.log)
+                           viewer: saved.state.solo?.player, undoState: saved.undoState, log: saved.log)
     }
 
     static func deleteSave() { try? FileManager.default.removeItem(at: saveURL) }
@@ -164,11 +314,14 @@ final class GameSession: Identifiable {
         var rng = SystemRandomNumberGenerator()
         let stopTurn = turns == .max ? Int.max : state.turn + turns
         var guardMoves = 0
+        showsNest = false
+        skipNest()
         while state.decider != nil, state.turn < stopTurn, guardMoves < 20_000 {
             guardMoves += 1
             if !autoplayStep(using: &rng) { break }
         }
-        viewer = nil
+        showsNest = true
+        viewer = state.solo?.player
         save()
     }
 

@@ -465,6 +465,8 @@ func randomAction(_ engine: Engine, _ s: GameState, _ seat: Int, _ rng: inout Se
         case .endTurn: return 5
         case .follow: return 6
         case .pass: return 7
+        case .rerollWasp: return 9
+        case .letWaspGo: return 10
         }
     }
     // Climb a track a third of the time when possible, or aimless play takes thousands of turns.
@@ -491,15 +493,26 @@ func checkInvariants(_ engine: Engine, _ s: GameState, seed: UInt64) {
     let everywhere = s.table + s.deck + claimed
     #expect(everywhere.count == 40 && Set(everywhere).count == 40, "seed \(seed): meadows lost or doubled")
     for p in s.players {
-        #expect((0...cards.maxResource).contains(p.nectar) && (0...cards.maxResource).contains(p.pollen), "seed \(seed)")
-        #expect(p.bees.count == cards.levels[p.level].bees, "seed \(seed)")
+        let cap = engine.maxResource(of: p)
+        #expect((0...cap).contains(p.nectar) && (0...cap).contains(p.pollen), "seed \(seed)")
+        if p.isNest {
+            #expect(p.bees.count == cards.paperNest.wasps, "seed \(seed)")
+            #expect(!p.bees.contains { if case .flower = $0 { true } else { false } }, "seed \(seed): a wasp on a flower")
+            #expect(Set(p.bees.compactMap(\.meadow)).count == p.bees.compactMap(\.meadow).count, "seed \(seed): two wasps on one meadow")
+            #expect(p.level < cards.paperNest.strengths[p.nestStrength!].levels.count, "seed \(seed)")
+            #expect(p.mission == nil, "seed \(seed)")
+        } else {
+            #expect(p.bees.count == cards.levels[p.level].bees, "seed \(seed)")
+        }
         for spot in p.bees {
             if let m = spot.meadow { #expect(s.table.contains(m), "seed \(seed): bee at a meadow not on the table") }
             if case .track(let m, let step) = spot { #expect(step >= 0 && step < engine.length(m), "seed \(seed)") }
         }
     }
     // Growing mid-turn adds dice only from the next turn, so this turn can have fewer.
-    if s.phase == .playing { #expect(s.dice.count <= min(cards.levels[s.players[s.active].level].dice, cards.diceTotal)) }
+    if s.phase == .playing, !s.players[s.active].isNest {
+        #expect(s.dice.count <= min(cards.levels[s.players[s.active].level].dice, cards.diceTotal))
+    }
     if s.isOver { #expect(s.result.map { !$0.winners.isEmpty } == true) }
 }
 

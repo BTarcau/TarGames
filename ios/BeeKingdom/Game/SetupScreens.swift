@@ -107,6 +107,114 @@ struct NewGameView: View {
     }
 }
 
+/// Solo against the Paper Nest: your name, your hive, and how strong the nest is.
+struct SoloSetupView: View {
+    let cards: CardSet
+    let onStart: (_ name: String, _ hive: String, _ strength: Int) -> Void
+    let onCancel: () -> Void
+
+    @AppStorage("soloName") private var name = ""
+    @AppStorage("soloHive") private var hive = "amber"
+    @AppStorage("soloStrength") private var strength = 0
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 12) {
+                        WaspToken(size: 44)
+                        Text("Your hive against the Paper Nest. The wasps take their own turns, raid your meadows, and win if their nest reaches the top.")
+                            .font(.fell(17))
+                            .foregroundStyle(Theme.ink)
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionLabel(title: "You")
+                        HStack(spacing: 10) {
+                            BeeToken(color: Color(hexString: cards.hives.first { $0.id == hive }?.color ?? "#888888"), size: 30)
+                            TextField("Your name", text: $name)
+                                .font(.fell(20))
+                                .textInputAutocapitalization(.words)
+                                .autocorrectionDisabled()
+                                .submitLabel(.done)
+                                .frame(minHeight: 44)
+                                .accessibilityLabel("Your name")
+                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(cards.hives) { h in
+                                    let selected = h.id == hive
+                                    Button { hive = h.id } label: {
+                                        HStack(spacing: 6) {
+                                            BeeToken(color: Color(hexString: h.color), size: 22)
+                                            Text(h.name).font(.fellCaps(16, .subheadline))
+                                        }
+                                        .padding(.horizontal, 10)
+                                        .frame(minHeight: 44)
+                                        .foregroundStyle(Theme.ink)
+                                        .background(selected ? Color(hexString: h.color).opacity(0.18) : Theme.background, in: Capsule())
+                                        .overlay(Capsule().strokeBorder(selected ? Color(hexString: h.color) : Theme.line, lineWidth: selected ? 2 : 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(h.name)
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                }
+                            }
+                        }
+                    }
+                    .paperPanel()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionLabel(title: "The nest", note: "how hard the wasps play")
+                        ForEach(cards.paperNest.strengths.indices, id: \.self) { i in
+                            let st = cards.paperNest.strengths[i]
+                            let selected = i == strength
+                            Button { strength = i } label: {
+                                HStack(alignment: .top, spacing: 10) {
+                                    Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                                        .foregroundStyle(selected ? Theme.accent : Theme.muted)
+                                        .font(.title3)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(st.name).font(.fellCaps(20, .headline))
+                                        Text("Grows when its store of \(st.store) fills · up to \(st.levels.last?.points ?? 0) points from its level · \(st.levels.first?.dice ?? 0)–\(st.levels.last?.dice ?? 0) dice")
+                                            .font(.fell(15, .subheadline))
+                                            .foregroundStyle(Theme.muted)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .foregroundStyle(Theme.ink)
+                                .padding(10)
+                                .frame(minHeight: 44)
+                                .background(selected ? Theme.wasp.opacity(0.18) : Theme.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? Theme.wasp : Theme.line, lineWidth: selected ? 2 : 1))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                    .paperPanel()
+
+                    Button {
+                        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        onStart(n.isEmpty ? "You" : String(n.prefix(16)), hive, min(strength, cards.paperNest.strengths.count - 1))
+                    } label: {
+                        Text("Start against the wasps").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PaperButtonStyle(kind: .primary))
+                }
+                .padding(16)
+            }
+            .background(Theme.background)
+            .navigationTitle("Solo vs. wasps")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) }
+            }
+        }
+    }
+}
+
 /// The screen between turns: the phone goes to the next player, so nobody sees another's missions.
 struct HandoffView: View {
     let name: String

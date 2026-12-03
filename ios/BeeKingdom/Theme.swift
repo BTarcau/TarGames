@@ -14,6 +14,10 @@ enum Theme {
     static let accent = Color(light: 0x6b4f8f, dark: 0xb9a0d8)
     static let onAccent = Color(light: 0xfcf7ea, dark: 0x1f1a12)
     static let honey = Color(light: 0xe9c35c, dark: 0xe0b84e)
+    /// The Paper Nest (cards.json paperNest.color).
+    static let wasp = Color(hex: 0xe8c23a)
+    /// Text in the nest's color, dark enough to read on paper.
+    static let waspInk = Color(light: 0x8a6a10, dark: 0xe8c23a)
 
     // MARK: printed cards (fixed colors, like a real card)
     enum Card {

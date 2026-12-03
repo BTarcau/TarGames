@@ -107,9 +107,54 @@ For testing, the ⋯ menu in Debug builds can play 5 turns or the rest of the ga
 
 - ✓ Points, powers, track lengths, mission bonuses and hive levels filled in `cards.json` from the original cards (2026-12-03).
 - ✓ Each card's power written (`MeadowPowers` in `Powers.swift`) with a test for it (`PowerTests.swift`).
-- The Paper Nest (solo wasps), played automatically with a short animation.
+- ✓ The Paper Nest (solo wasps), played automatically with a short animation (2026-12-03).
 
 **Done when:** no blanks left, and a solo game against the Paper Nest plays through.
+
+### The Paper Nest: solo rules (from the original's solo rules page and its four rival mats)
+
+Setup is a two-player game (number of players + 2 = 4 meadows on the table), with the nest as the second hive: no mission, 0 Nectar, 0 Pollen, all 4 wasps at the nest, on the bottom level of its nest track. You pick how strong it is. You go first, and take your turns as usual.
+
+**The wasps' turn.** The nest rolls as many dice as its level shows, **one at a time**, and each die does its wasp action straight away:
+- **Fly:** one wasp leaves the nest for the bottom step of the claim track of the first meadow on the table (in table order) that has no wasp on it. Wasps never land on flowers.
+- **Waggle Dance / Buzz:** every wasp on a track of that kind climbs a step. A wasp climbing off the top claims the meadow for the nest, as a bee would: everyone at that meadow goes home and a new meadow is dealt.
+- **Sip Nectar / Dust Pollen:** the nest gains 1 of it for each wasp at the nest. (The nest makes both, unlike a hive, which only sips Nectar at home.)
+- **Tend the Garden: a raid**, which depends on the nest's level (table below).
+- A die that would do nothing (Fly with no wasp at home or no free meadow, a climb with no wasp on that kind of track, a gather with the store full or every wasp out, a raid with nothing to take) is **put aside**: it does nothing and can't be followed.
+
+**End of the wasps' turn.** If the nest's Nectar is full it grows a level and its Nectar goes back to 0; growing past the last level reaches the top and **the wasps win**. Then, if its Pollen is full, the **swarm** comes out: it acts out the strength's listed faces in order (they aren't rolled), and its Pollen goes back to 0.
+
+**You against the wasps.**
+- Before a wasp die acts, you may pay **1 Nectar and 1 Pollen** to make it roll again, as often as you can pay.
+- You may **follow one** of the first **3** wasp dice to act each turn, for **1 Pollen**, as you'd follow a hive.
+- The wasps never follow your dice.
+- Your claims send wasps home; your push-back powers can push wasps; powers that take from or borrow from "another hive" can use the nest.
+
+**Winning.** The first to reach **21** points wins **at once**: you (hive level + meadows + mission), or the nest (its level's points + the meadows it has claimed). The wasps also win by reaching the top of the nest track. If the meadows run out first, the higher score wins (your mission counts; ties use the usual tiebreaker).
+
+| Strength (original mat) | Store | Points by level | Dice by level | Swarm | Raids by level, bottom to top |
+|---|---|---|---|---|---|
+| Sleepy (Easy) | 7 | 0 1 2 4 6 | 4 4 4 5 6 | Fly, Sip Nectar | you lose 1 Nectar · you lose 1 Pollen · nest +1 Nectar · nest +1 Pollen · one of your bees slips 1 step |
+| Busy (Medium) | 6 | 0 1 3 5 7 | 4 4 5 5 6 | Raid, Fly, Fly | you lose 1 Pollen · wasps take 1 Nectar · wasps on Waggle Dance tracks climb · wasps on Buzz tracks climb · wasps take 1 Pollen |
+| Angry (Hard) | 6 | 0 2 4 6 9 | 4 4 5 6 6 | Sip Nectar, Raid, Sip Nectar | nest +2 Nectar · nest +1 Nectar +1 Pollen · wasps take 1 Nectar and 1 Pollen · one of your bees slips 1 step · every wasp at the nest flies out |
+| Furious (Epic) | 5 | 0 3 6 8 10 | 4 5 5 6 6 | Fly, Buzz, Waggle Dance, Raid | wasps take 1 Nectar · wasps take 1 Pollen · one of your bees slips 2 steps · wasps take 1 Nectar and 1 Pollen · every wasp at the nest flies out |
+
+All of it is in `cards.json` → `paperNest` (the nest-level names Stalk, Cup, Cone, Globe, Lantern and the top, Swarm, are ours).
+
+Choices where the original is unclear (each is one line or number in `Solo.swift` or `cards.json`):
+- How the original's resources and actions map to ours: its two resources are Nectar and Pollen (the first one grows the nest, the second sends the swarm), "move a ship" is Fly, its two colony tracks are Waggle Dance (the gear icon) and Buzz (the leaf), "utilize" is the raid. Swap dance and buzz in the Busy raids and the Furious swarm if they read the other way round.
+- The nest gathers 1 for each wasp at the nest, for both Nectar and Pollen, following our "bees at home sip Nectar" rule.
+- "Regress a ship" picks your bee closest to claiming its meadow (lowest-numbered on a tie), like Rhododendron Walk, and never below the bottom step. The Furious mat's double arrow is read as 2 steps for one bee (not 1 step for two bees).
+- A die is "unusable" whenever it would change nothing (the original names only an empty galaxy and a full store); a raid with nothing to take is put aside too.
+- Rerolling is offered only for a die that can act; a put-aside die is never offered.
+- The swarm's faces are acted out, not rolled, so they can't be rerolled or followed; if they fill the store again, the end-of-turn check runs again (Nectar first).
+- The 21-point race ends the game at once for either side (the original says "instantly"), so there's no final round in solo; your mission is added to your score but the win was already decided by reaching 21.
+- "Most"/"fewest" missions compare you with the nest (it counts as the other hive; a tie gets the full bonus, as with 2 players). Borage Bed's "smallest hive" ignores the nest, whose levels aren't hive levels.
+- Thistle Hill needs two other hives, so it does nothing in solo.
+
+**How it ended up:** `Solo.swift` in the engine. `Engine.newSoloGame(hive:strength:seed:)` puts the nest in seat 1 as a hive with `nestStrength` set, so claims, push-backs and missions treat it like another hive; its wasps are its "bees" (`.home` or `.track`). `GameState.solo` holds the seats and `log`, the `NestEvent`s of the wasps' latest turn. The nest's turn plays itself inside `apply` from the seeded dice, stopping only for your choices: the new phase `Phase.waspDie` with `.rerollWasp` / `.letWaspGo`, and the usual `.following` with `.follow` / `.pass`. `GameResult.solo` says how it ended (`nestTopped`, `nestReachedTarget`, `youReachedTarget`, `outOfMeadows`) and `nestWon` who won. `Engine.replay(_:on:)` applies one event to a state, so the app can step the table through the wasps' turn, and `Engine.followed(_:by:in:)` gives the state after a follow without the rest of the wasps' turn (so the follow preview doesn't give away dice). `SoloTests.swift`: a test for each wasp rule, one that replaying the events always lands where the engine did, and 400 random solo games (100 per strength) with the state checked after every move. The aimless random player loses nearly every game (the wasps win in 9–13 rounds), so the strengths still need balancing against real play.
+
+In the app: Play → **Solo vs. wasps** (name, hive, nest strength) → keep a mission → play; no hand-over screens. The **nest panel** under your score shows its points, the nest track (lit to its level, the red Swarm at the top), its Nectar and Pollen store, the wasps at home, and the raid at its level, with an ⓘ for the solo rules. Wasp tokens (`WaspToken` in `GamePieces.swift`, nest color #e8c23a) sit on the meadows' claim tracks. On the wasps' turn the screen scrolls up to the nest and plays each event in turn (dice rolling into the comb, wasps flying from the nest to a meadow, climbing, claiming, your Nectar going, the nest growing); a tap anywhere skips to the end, and with Reduce Motion the steps fade instead of moving. The "What happened" lines for it appear when it has played out (VoiceOver reads them). A wasp die you can pay to reroll gets a sheet with what it will do ("Now: the nest +4 Nectar"). Asking before ending a turn with dice left uses `PaperConfirm` (a paper card in the game's look, in `GamePieces.swift`) instead of the system dialog. The end screen says "The wasps win" (and why) or "You beat the wasps!", with your mission revealed. Debug: `-demo solo|solo-mid|solo-end` with `-strength 0…3`, and the ⋯ menu's random play works in solo.
 
 ## Phase 4 — Online play, each player on their own iPhone
 

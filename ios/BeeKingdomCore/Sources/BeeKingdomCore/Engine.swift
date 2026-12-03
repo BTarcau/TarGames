@@ -66,7 +66,8 @@ public struct Engine: Sendable {
 
     /// Points on the table right now: hive level plus claimed meadows (missions count only at the end).
     public func score(_ p: PlayerState) -> Int {
-        cards.levels[p.level].points + p.claimed.reduce(0) { $0 + value($1) }
+        let level = p.nestStrength.map { nestLevel($0, p.level).points } ?? cards.levels[p.level].points
+        return level + p.claimed.reduce(0) { $0 + value($1) }
     }
 
     // MARK: - Legal actions
@@ -79,6 +80,8 @@ public struct Engine: Sendable {
             return []
         case .choosingMission:
             return s.players[seat].missionChoices.indices.map { .keepMission($0) }
+        case .waspDie:
+            return [.letWaspGo] + (canPayWaspReroll(s) ? [.rerollWasp] : [])
         case .following(let face, _, let cost):
             return [.pass] + followEffects(face, seat: seat, cost: cost, in: s).map { .follow($0) }
         case .playing:
@@ -139,7 +142,7 @@ public struct Engine: Sendable {
     public func growCost(_ seat: Int, _ s: GameState) -> Int? {
         let p = s.players[seat]
         guard p.level + 1 < cards.levels.count, let cost = cards.levels[p.level + 1].cost else { return nil }
-        let smallest = s.players.allSatisfy { $0.level >= p.level }
+        let smallest = s.players.allSatisfy { $0.isNest || $0.level >= p.level }
         let discount = smallest && p.claimed.contains { powers[$0] == .smallHiveDiscount } ? 1 : 0
         return max(0, cost - discount)
     }
@@ -216,8 +219,8 @@ public struct Engine: Sendable {
         case .keepMission(let i):
             s.players[seat].mission = s.players[seat].missionChoices[i]
             s.players[seat].missionChoices = []
-            if seat + 1 < s.players.count {
-                s.phase = .choosingMission(seat: seat + 1)
+            if let next = s.players.indices.first(where: { $0 > seat && !s.players[$0].isNest }) {
+                s.phase = .choosingMission(seat: next)
             } else {
                 startTurn(of: 0, in: &s)
             }
@@ -250,11 +253,7 @@ public struct Engine: Sendable {
 
         case .follow(let effect):
             guard case .following(let face, var queue, let cost) = s.phase else { break }
-            s.players[seat].pollen -= cost
-            s.players[seat].stats.follows += 1
-            if !s.followedBy.contains(seat) { s.followedBy.append(seat) }
-            resolve(effect, face: face, ctx: PowerContext(seat: seat, die: nil, depth: 0), in: &s)
-            checkTarget(&s, actor: seat)
+            s = followed(effect, by: seat, in: s)
             queue.removeFirst()
             continueFollowing(face, queue, cost: cost, in: &s)
 
@@ -262,7 +261,26 @@ public struct Engine: Sendable {
             guard case .following(let face, var queue, let cost) = s.phase else { break }
             queue.removeFirst()
             continueFollowing(face, queue, cost: cost, in: &s)
+
+        case .rerollWasp:
+            rerollWasp(&s)
+
+        case .letWaspGo:
+            letWaspGo(&s)
         }
+        return s
+    }
+
+    /// The state right after `seat` follows with `effect`, before anyone else decides (and, in a
+    /// solo game, before the nest's turn carries on). The app shows the wasps' turn from here.
+    public func followed(_ effect: Effect, by seat: Int, in state: GameState) -> GameState {
+        guard case .following(let face, _, let cost) = state.phase else { return state }
+        var s = state
+        s.players[seat].pollen -= cost
+        s.players[seat].stats.follows += 1
+        if !s.followedBy.contains(seat) { s.followedBy.append(seat) }
+        resolve(effect, face: face, ctx: PowerContext(seat: seat, die: nil, depth: 0), in: &s)
+        checkTarget(&s, actor: seat)
         return s
     }
 
@@ -270,19 +288,27 @@ public struct Engine: Sendable {
         Face.allCases[rng.int(below: Face.allCases.count)]
     }
 
-    private func startTurn(of seat: Int, in s: inout GameState) {
+    func startTurn(of seat: Int, in s: inout GameState) {
         s.active = seat
         s.turn += 1
         s.players[seat].stats.turns += 1
         s.pressUsed = false
         s.followedBy = []
         s.onceUsed = []
+        if s.players[seat].isNest {
+            // The wasps roll one die at a time as their turn plays out.
+            s.dice = []
+            s.solo?.log = []
+            s.phase = .playing
+            runNest(&s)
+            return
+        }
         let n = min(cards.levels[s.players[seat].level].dice, cards.diceTotal)
         s.dice = (0..<n).map { _ in Die(face: roll(&s.rng)) }
         s.phase = .playing
     }
 
-    private func endTurn(_ s: inout GameState) {
+    func endTurn(_ s: inout GameState) {
         let next = (s.active + 1) % s.players.count
         // Out of meadows: nothing left to claim, so this round is the last.
         if s.table.isEmpty && s.deck.isEmpty { s.finalRound = true }
@@ -297,7 +323,8 @@ public struct Engine: Sendable {
     /// Following costs Pollen (2 if the active player has Sunflower Field), or nothing after Orange Grove.
     private func beginFollowing(_ face: Face, free: Bool, in s: inout GameState) {
         let n = s.players.count
-        let queue = (1..<n).map { (s.active + $0) % n }
+        // The Paper Nest never follows.
+        let queue = (1..<n).map { (s.active + $0) % n }.filter { !s.players[$0].isNest }
         let dear = s.players[s.active].claimed.contains { powers[$0] == .dearFollows }
         let cost = free ? 0 : rules.followCost + (dear ? 1 : 0)
         continueFollowing(face, queue, cost: cost, in: &s)
@@ -305,10 +332,17 @@ public struct Engine: Sendable {
 
     /// Leave out anyone who can't pay or has nothing the die would do (checked again after each
     /// follow, since a claim can send bees home); back to the active player when no one is left.
-    private func continueFollowing(_ face: Face, _ queue: [Int], cost: Int, in s: inout GameState) {
+    func continueFollowing(_ face: Face, _ queue: [Int], cost: Int, in s: inout GameState) {
+        if s.isOver { return }
         let state = s
         let queue = queue.filter {
             state.players[$0].pollen >= cost && !followEffects(face, seat: $0, cost: cost, in: state).isEmpty
+        }
+        if queue.isEmpty && s.players[s.active].isNest {
+            // You followed (or passed on) a wasp die: the nest's turn carries on.
+            s.phase = .playing
+            runNest(&s)
+            return
         }
         s.phase = queue.isEmpty ? .playing : .following(face: face, queue: queue, cost: cost)
     }
@@ -322,7 +356,9 @@ public struct Engine: Sendable {
     }
 
     /// Notes who reached the target first (the player acting, then seat order, if several at once).
-    private func checkTarget(_ s: inout GameState, actor: Int) {
+    func checkTarget(_ s: inout GameState, actor: Int) {
+        if s.isOver { return }
+        if s.solo != nil { checkSoloTarget(&s, actor: actor); return }
         let reached = s.players.indices.filter { score(s.players[$0]) >= cards.target }
         guard !reached.isEmpty else { return }
         s.finalRound = true
@@ -330,10 +366,17 @@ public struct Engine: Sendable {
     }
 
     func gain(_ n: Int, _ r: Resource, seat: Int, in s: inout GameState) {
+        let cap = maxResource(of: s.players[seat])
         switch r {
-        case .nectar: s.players[seat].nectar = min(cards.maxResource, s.players[seat].nectar + n)
-        case .pollen: s.players[seat].pollen = min(cards.maxResource, s.players[seat].pollen + n)
+        case .nectar: s.players[seat].nectar = min(cap, s.players[seat].nectar + n)
+        case .pollen: s.players[seat].pollen = min(cap, s.players[seat].pollen + n)
         }
+    }
+
+    /// The most Nectar (or Pollen) a hive can hold: the nest's store is smaller.
+    public func maxResource(of p: PlayerState) -> Int {
+        if let n = p.nestStrength { return cards.paperNest.strengths[n].store }
+        return cards.maxResource
     }
 
     func pay(_ n: Int, _ r: Resource, seat: Int, in s: inout GameState) {
@@ -392,7 +435,7 @@ public struct Engine: Sendable {
     }
 
     /// The meadow goes to `seat`, every bee there (anyone's) flies home, and a new meadow is dealt.
-    private func claim(_ m: Int, seat: Int, in s: inout GameState) {
+    func claim(_ m: Int, seat: Int, in s: inout GameState) {
         s.players[seat].claimed.append(m)
         for p in s.players.indices {
             for b in s.players[p].bees.indices where s.players[p].bees[b].meadow == m {
@@ -406,7 +449,9 @@ public struct Engine: Sendable {
 
     // MARK: - End of game
 
-    private func finish(_ s: inout GameState) {
+    /// Ends the game. `solo` says how a solo game ended: when someone reached the target or the
+    /// nest reached the top, that decides the winner, not the scores.
+    func finish(_ s: inout GameState, solo: SoloEnd? = nil) {
         let bonus = s.players.map { missionPoints(for: $0.seat, in: s) }
         let scores = s.players.map { score($0) + bonus[$0.seat] }
         let top = scores.max() ?? 0
@@ -420,8 +465,16 @@ public struct Engine: Sendable {
             let best = winners.map(key).max { $0 < $1 }!
             winners = winners.filter { key($0) == best }
         }
+        var soloEnd = solo
+        if let solo = s.solo {
+            switch soloEnd {
+            case .nestTopped, .nestReachedTarget: winners = [solo.nest]; tiebreak = false
+            case .youReachedTarget: winners = [solo.player]; tiebreak = false
+            case .outOfMeadows, nil: soloEnd = .outOfMeadows
+            }
+        }
         s.result = GameResult(scores: scores, missionsMet: bonus.map { $0 > 0 }, missionPoints: bonus,
-                              winners: winners, wonOnTiebreak: tiebreak && winners.count == 1)
+                              winners: winners, wonOnTiebreak: tiebreak && winners.count == 1, solo: soloEnd)
         s.phase = .over
         s.dice = []
     }

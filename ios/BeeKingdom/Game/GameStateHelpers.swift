@@ -11,6 +11,9 @@ extension GameState {
 
     var isFollowing: Bool { if case .following = phase { true } else { false } }
     var isChoosingMission: Bool { if case .choosingMission = phase { true } else { false } }
+
+    /// Solo: the wasp die waiting for you to let it act or pay to reroll it.
+    var waitingWaspDie: Int? { if case .waspDie(let die) = phase { die } else { nil } }
 }
 
 extension Mission {

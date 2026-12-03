@@ -7,6 +7,7 @@ struct PlayScreen: View {
     @State private var session: GameSession?
     @State private var saved: GameSession?
     @State private var settingUp = false
+    @State private var settingUpSolo = false
     @State private var launchArgsRead = false
 
     var body: some View {
@@ -29,7 +30,8 @@ struct PlayScreen: View {
 
                     VStack(spacing: 10) {
                         if let saved, saved.state.result == nil {
-                            BigButton(title: "Carry on: " + ListFormatter.localizedString(byJoining: saved.names), style: .honey) {
+                            BigButton(title: saved.isSolo ? "Carry on: \(saved.names[0]) vs. the wasps"
+                                      : "Carry on: " + ListFormatter.localizedString(byJoining: saved.names), style: .honey) {
                                 session = saved
                             }
                             .accessibilityHint("Turn \(saved.state.turn) of the saved game")
@@ -37,9 +39,9 @@ struct PlayScreen: View {
                         BigButton(title: "New game · pass and play", style: .primary) { settingUp = true }
                         HStack(spacing: 10) {
                             BigButton(title: "Join with a code", style: .outline, enabled: false)
-                            BigButton(title: "Solo vs. wasps", style: .outline, enabled: false)
+                            BigButton(title: "Solo vs. wasps", style: .outline) { settingUpSolo = true }
                         }
-                        Text("Online play and solo games against the wasps are still being built.")
+                        Text("Online play is still being built.")
                             .font(.footnote)
                             .foregroundStyle(Theme.muted)
                             .multilineTextAlignment(.center)
@@ -64,6 +66,14 @@ struct PlayScreen: View {
                 session = new
             }, onCancel: { settingUp = false })
         }
+        .sheet(isPresented: $settingUpSolo) {
+            SoloSetupView(cards: data.cards, onStart: { name, hive, strength in
+                settingUpSolo = false
+                let new = GameSession.newSolo(cards: data.cards, name: name, hive: hive, strength: strength)
+                saved = new
+                session = new
+            }, onCancel: { settingUpSolo = false })
+        }
         .fullScreenCover(item: $session, onDismiss: load) { session in
             GameFlowView(session: session, onLeave: { self.session = nil }, onFinished: {
                 GameSession.deleteSave()
@@ -76,7 +86,8 @@ struct PlayScreen: View {
         saved = GameSession.restore(cards: data.cards)
         guard session == nil, !launchArgsRead else { return }
         launchArgsRead = true
-        // Launch arguments for testing: -demo end | game | follow
+        // Launch arguments for testing: -demo end | game | mid, or solo | solo-mid | solo-end
+        // (with -strength 0…3 for the nest).
         let args = ProcessInfo.processInfo.arguments
         #if DEBUG
         if args.contains("-describe-powers") {
@@ -88,6 +99,18 @@ struct PlayScreen: View {
             let demo = args[i + 1]
             let names = ["Ann", "Mia", "Sam", "Lou"]
             let count = Int(args.firstIndex(of: "-players").map { args[$0 + 1] } ?? "") ?? 3
+            if demo.hasPrefix("solo") {
+                let strength = Int(args.firstIndex(of: "-strength").map { args[$0 + 1] } ?? "") ?? 0
+                let s = GameSession.newSolo(cards: data.cards, name: "Ann", hive: "amber", strength: strength, seed: 7)
+                switch demo {
+                case "solo-mid": s.autoplay(turns: 6)
+                case "solo-end": s.autoplay()
+                default: break
+                }
+                saved = s
+                session = s
+                return
+            }
             let s = GameSession.new(cards: data.cards, players: (0..<count).map { (names[$0], data.cards.hives[$0].id) }, seed: 7)
             switch demo {
             case "end": s.autoplay()

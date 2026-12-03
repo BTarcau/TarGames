@@ -25,6 +25,8 @@ public struct GameState: Codable, Hashable, Sendable {
     public var onceUsed: [Int]
     public var result: GameResult?
     public var rng: SeededRandom
+    /// Set in a solo game against the Paper Nest.
+    public var solo: Solo? = nil
 
     /// The seat that has to decide next, or nil when the game is over.
     public var decider: Int? {
@@ -32,6 +34,7 @@ public struct GameState: Codable, Hashable, Sendable {
         case .choosingMission(let seat): seat
         case .playing: active
         case .following(_, let queue, _): queue.first
+        case .waspDie: solo?.player
         case .over: nil
         }
     }
@@ -47,6 +50,8 @@ public enum Phase: Codable, Hashable, Sendable {
     /// The active player just used a die with this face; the seats in `queue` may each pay `cost`
     /// Pollen to copy it, first in the queue deciding first.
     case following(face: Face, queue: [Int], cost: Int)
+    /// Solo: a wasp die has just been rolled. You may pay to make it roll again before it acts.
+    case waspDie(die: Int)
     case over
 }
 
@@ -66,7 +71,10 @@ public struct PlayerState: Codable, Hashable, Sendable {
     public var missionChoices: [Int]
     public var mission: Int?
     public var stats: PlayerStats
+    /// The Paper Nest's strength (an index into `PaperNest.strengths`); nil for a bee hive.
+    public var nestStrength: Int? = nil
 
+    public var isNest: Bool { nestStrength != nil }
     public func resource(_ r: Resource) -> Int { r == .nectar ? nectar : pollen }
 }
 
@@ -130,4 +138,63 @@ public struct GameResult: Codable, Hashable, Sendable {
     public var winners: [Int]
     /// The top score was shared and the tiebreaker decided it.
     public var wonOnTiebreak: Bool
+    /// How a solo game ended; nil in a game between hives.
+    public var solo: SoloEnd? = nil
+
+    /// Solo: the Paper Nest won.
+    public var nestWon: Bool { solo != nil && winners.count == 1 && winners != [0] }
 }
+
+/// How a solo game against the Paper Nest ended.
+public enum SoloEnd: String, Codable, Hashable, Sendable {
+    /// The nest climbed past its top level: the wasps win.
+    case nestTopped
+    /// The nest reached the target score: the wasps win.
+    case nestReachedTarget
+    /// You reached the target score: you win.
+    case youReachedTarget
+    /// The meadows ran out: the higher score wins.
+    case outOfMeadows
+}
+
+/// The solo game's extra state.
+public struct Solo: Codable, Hashable, Sendable {
+    /// Your seat (0) and the nest's (1).
+    public var player: Int
+    public var nest: Int
+    /// What the nest has done this turn (or on its last turn), oldest first.
+    public var log: [NestEvent]
+}
+
+/// One thing the wasps did, for the app to show and animate.
+public enum NestEvent: Codable, Hashable, Sendable {
+    /// A wasp die rolled this face.
+    case rolled(die: Int, Face)
+    /// You paid to roll it again.
+    case rerolled(die: Int, Face)
+    /// The die would do nothing, so it's put aside (and can't be followed).
+    case discarded(die: Int)
+    /// The die acts.
+    case acted(die: Int, Face)
+    /// A wasp flew from the nest onto a meadow's claim track.
+    case flew(wasp: Int, meadow: Int)
+    /// A wasp climbed to this step (0 = bottom).
+    case climbed(wasp: Int, meadow: Int, step: Int)
+    /// The nest claimed a meadow.
+    case claimed(meadow: Int)
+    /// The nest gained Nectar or Pollen.
+    case gained(Resource, Int)
+    /// You lost Nectar or Pollen (to the wasps if `stolen`).
+    case youLost(Resource, Int, stolen: Bool)
+    /// One of your bees slipped down its track.
+    case pushed(bee: Int, meadow: Int, toStep: Int)
+    /// The nest's Nectar was full: it grew a level.
+    case grew(level: Int)
+    /// The nest's Pollen was full: the swarm acts out these faces.
+    case swarm([Face])
+    /// A swarm face that would do nothing.
+    case swarmFizzled(Face)
+    /// A swarm face acts.
+    case swarmActed(Face)
+}
+
