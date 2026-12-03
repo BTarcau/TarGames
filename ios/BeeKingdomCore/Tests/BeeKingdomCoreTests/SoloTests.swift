@@ -426,10 +426,19 @@ private struct Board: Equatable {
     }
 }
 
-@Test func replayingTheNestsEventsEndsWhereTheEngineDid() throws {
+@Test func replayingTheNestsEventsEndsWhereTheEngineDid() async throws {
     let engine = Engine(cards: cardSet)
+    let counts = await inParallel(UInt64(1)...60) { seed in
+        do { return try replayChecks(engine, seed: seed) } catch { Issue.record("seed \(seed): \(error)"); return 0 }
+    }
+    #expect(counts.reduce(0, +) > 100)
+}
+
+/// One random solo game, checking after each move that replaying the nest's events lands on
+/// the engine's own state. Returns how many moves were checked.
+private func replayChecks(_ engine: Engine, seed: UInt64) throws -> Int {
     var checked = 0
-    for seed in UInt64(1)...60 {
+    do {
         var s = engine.newSoloGame(hive: "clover", strength: Int(seed % 4), seed: seed &+ 300)
         var chooser = SeededRandom(seed: seed)
         while let seat = s.decider {
@@ -447,15 +456,17 @@ private struct Board: Equatable {
             checked += 1
         }
     }
-    #expect(checked > 100)
+    return checked
 }
 
 @Test(arguments: 0..<4)
-func randomSoloGamesAlwaysFinish(strength: Int) {
+func randomSoloGamesAlwaysFinish(strength: Int) async {
     let engine = Engine(cards: cardSet)
     var nestWins = 0, rounds = 0
-    for seed in UInt64(1)...100 {
-        let s = playRandomSolo(engine, strength: strength, seed: seed &+ UInt64(strength) * 7_000, check: true)
+    let games = await inParallel(UInt64(1)...100) { seed in
+        playRandomSolo(engine, strength: strength, seed: seed &+ UInt64(strength) * 7_000, check: true)
+    }
+    for (seed, s) in zip(UInt64(1)...100, games) {
         guard let result = s.result, let end = result.solo else { Issue.record("seed \(seed) never ended"); return }
         #expect(!result.winners.isEmpty)
         switch end {

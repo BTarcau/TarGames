@@ -127,10 +127,10 @@ private func at(hour: Int) -> Date { Calendar.current.date(bySettingHour: hour, 
     #expect(r.soloGames == 1 && r.soloWins == 1 && r.soloBest == solo.result!.scores[0])
 }
 
-@Test func randomGamesRecordWithoutTrouble() {
+@Test func randomGamesRecordWithoutTrouble() async {
     var r = PlayerRecord()
-    for seed in UInt64(1)...40 {
-        let s = playRandomGame(engine, players: Int(seed % 3) + 2, seed: seed)
+    let games = await inParallel(UInt64(1)...40) { playRandomGame(engine, players: Int($0 % 3) + 2, seed: $0) }
+    for (seed, s) in zip(UInt64(1)...40, games) {
         r.record(s, seat: 0, gameID: "g\(seed)", engine: engine)
     }
     #expect(r.games == 40)

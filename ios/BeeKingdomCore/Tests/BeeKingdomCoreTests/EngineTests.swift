@@ -128,6 +128,23 @@ func missionIndex(_ name: String) -> Int { cardSet.missions.firstIndex { $0.name
     #expect(engine.score(s.players[0]) == engine.value(m))
 }
 
+@Test func aHiveHasOneBeePerClaimTrack() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try started(engine)
+    let m = try #require(tableMeadow(engine, s, track: .buzz))
+    s.players[0].bees = [.track(m, step: 1), .home]
+    s = withDice(s, [.fly])
+    let flies = engine.effects(for: .fly, seat: 0, in: s)
+    #expect(!flies.contains(.fly(bee: 1, to: .track(m), power: nil)))
+    #expect(flies.contains(.fly(bee: 1, to: .flower(m), power: nil)))
+    #expect(throws: EngineError.self) {
+        try engine.apply(.useDie(0, .fly(bee: 1, to: .track(m), power: nil)), by: 0, to: s)
+    }
+    // Another hive's bee may still join that track.
+    s.players[1].bees[0] = .home
+    #expect(engine.destinations(for: 0, of: s.players[1], in: s).contains(.track(m)))
+}
+
 @Test func claimingSendsEveryBeeAtThatMeadowHome() throws {
     let engine = Engine(cards: cardSet)
     var s = try started(engine)
@@ -422,6 +439,17 @@ func powersUsed(by action: Action) -> [Int] {
 /// checking the state after every move. Returns the final state; `used` collects the powers used,
 /// always-on ones included.
 @discardableResult
+/// Runs `body` for each seed on every core (as child tasks, so `#expect` inside still counts)
+/// and gives back the results in seed order.
+func inParallel<T: Sendable>(_ seeds: some Sequence<UInt64>, _ body: @escaping @Sendable (UInt64) -> T) async -> [T] {
+    await withTaskGroup(of: (Int, T).self) { group in
+        for (i, seed) in seeds.enumerated() { group.addTask { (i, body(seed)) } }
+        var out: [(Int, T)] = []
+        for await r in group { out.append(r) }
+        return out.sorted { $0.0 < $1.0 }.map(\.1)
+    }
+}
+
 func playRandomGame(_ engine: Engine, players: Int, seed: UInt64, check: Bool = false,
                      used: UnsafeMutablePointer<Set<Int>>? = nil) -> GameState {
     var s = engine.newGame(hives: Array(hiveIDs.prefix(players)), seed: seed)
@@ -517,10 +545,12 @@ func checkInvariants(_ engine: Engine, _ s: GameState, seed: UInt64) {
 }
 
 @Test(arguments: 1...5)
-func randomGamesAlwaysFinishWithAWinner(players: Int) {
+func randomGamesAlwaysFinishWithAWinner(players: Int) async {
     let engine = Engine(cards: cardSet)
-    for seed in UInt64(1)...400 {
-        let s = playRandomGame(engine, players: players, seed: seed &+ UInt64(players) * 10_000, check: seed <= 60)
+    let games = await inParallel(UInt64(1)...400) { seed in
+        playRandomGame(engine, players: players, seed: seed &+ UInt64(players) * 10_000, check: seed <= 60)
+    }
+    for (seed, s) in zip(UInt64(1)...400, games) {
         guard let result = s.result else { Issue.record("seed \(seed) never ended"); return }
         #expect(!result.winners.isEmpty)
         #expect(result.scores.indices.contains(result.winners[0]))
@@ -529,20 +559,22 @@ func randomGamesAlwaysFinishWithAWinner(players: Int) {
     }
 }
 
-@Test func randomGamesUseEveryPower() {
+@Test func randomGamesUseEveryPower() async {
     let engine = Engine(cards: cardSet)
-    var used = Set<Int>()
-    for seed in UInt64(1)...200 {
+    let perGame = await inParallel(UInt64(1)...200) { seed in
+        var used = Set<Int>()
         playRandomGame(engine, players: 2 + Int(seed % 4), seed: seed &+ 50_000, used: &used)
+        return used
     }
+    let used = perGame.reduce(into: Set<Int>()) { $0.formUnion($1) }
     #expect(used == Set(1...40), "never used: \(Set(1...40).subtracting(used).sorted())")
 }
 
 /// Prints how long random games run, for a feel of the pacing (not a rule check).
-@Test func randomGameLengths() {
+@Test func randomGameLengths() async {
     let engine = Engine(cards: cardSet)
     for players in 1...5 {
-        let games = (UInt64(1)...40).map { playRandomGame(engine, players: players, seed: $0 &+ 99_000) }
+        let games = await inParallel(UInt64(1)...40) { playRandomGame(engine, players: players, seed: $0 &+ 99_000) }
         let rounds = games.map { Double($0.turn) / Double(players) }
         let avg = rounds.reduce(0, +) / Double(rounds.count)
         print("\(players) players: \(String(format: "%.1f", avg)) rounds on average, longest \(Int(rounds.max()!))")

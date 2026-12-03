@@ -188,8 +188,18 @@ extension Engine {
             var out: [PowerTarget] = []
             for a in me.bees.indices {
                 for b in me.bees.indices where b > a {
-                    for d1 in destinations(from: me.bees[a], in: s) {
-                        for d2 in destinations(from: me.bees[b], in: s) {
+                    // One bee per track, judged on where the bees end up: the others (not these two)
+                    // hold their tracks, and the two can't both join the same one.
+                    let held = Set(me.bees.indices.compactMap { i -> Int? in
+                        guard i != a, i != b, case .track(let m, _) = me.bees[i] else { return nil }
+                        return m
+                    })
+                    func open(_ d: Destination) -> Bool { if case .track(let m) = d { !held.contains(m) } else { true } }
+                    let d1s = destinations(from: me.bees[a], in: s).filter(open)
+                    let d2s = destinations(from: me.bees[b], in: s).filter(open)
+                    for d1 in d1s {
+                        for d2 in d2s {
+                            if case .track(let m1) = d1, case .track(let m2) = d2, m1 == m2 { continue }
                             out.append(.flyTwo(bee: a, to: d1, bee2: b, to2: d2))
                         }
                     }
@@ -200,7 +210,10 @@ extension Engine {
             return me.bees.indices.flatMap { b -> [PowerTarget] in
                 guard case .track(let from, let step) = me.bees[b] else { return [] }
                 // Only to a track long enough that the bee doesn't claim on arrival.
-                return s.table.filter { $0 != from && step < length($0) }.map { .move(bee: b, to: $0) }
+                // Not to a track another of your bees is on: one bee per track.
+                return s.table.filter { m in
+                    m != from && step < length(m) && !me.bees.contains { $0.isOnTrack(of: m) }
+                }.map { .move(bee: b, to: $0) }
             }
         case .callHome:
             return beesOnTracks(of: nil, player: me).flatMap { b in Resource.allCases.map { .callHome(bee: b, gain: $0) } }

@@ -168,7 +168,7 @@ public struct Engine: Sendable {
         case .fly:
             var out: [Effect] = []
             for (b, spot) in p.bees.enumerated() {
-                for dest in destinations(from: spot, in: s) {
+                for dest in destinations(for: b, of: p, in: s) {
                     out.append(.fly(bee: b, to: dest, power: nil))
                     if case .flower(let m) = dest, usable(m, ctx, s) != nil {
                         // The power's choices are worked out with the bee already landed.
@@ -189,6 +189,16 @@ public struct Engine: Sendable {
         }
     }
 
+    /// Where bee `b` can fly. A hive has at most one bee on each claim track, so a track
+    /// another of its bees is already climbing isn't one of them.
+    func destinations(for b: Int, of p: PlayerState, in s: GameState) -> [Destination] {
+        destinations(from: p.bees[b], in: s).filter { dest in
+            guard case .track(let m) = dest else { return true }
+            return !p.bees.indices.contains { $0 != b && p.bees[$0].isOnTrack(of: m) }
+        }
+    }
+
+    /// Every place a bee at `spot` could fly, before the one-bee-per-track rule.
     func destinations(from spot: Spot, in s: GameState) -> [Destination] {
         var out: [Destination] = []
         if spot != .home { out.append(.home) }

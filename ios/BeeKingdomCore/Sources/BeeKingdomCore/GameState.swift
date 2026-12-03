@@ -103,6 +103,11 @@ public enum Spot: Codable, Hashable, Sendable {
         case .flower(let m), .track(let m, _): m
         }
     }
+
+    /// On meadow `m`'s claim track, at any step.
+    public func isOnTrack(of m: Int) -> Bool {
+        if case .track(m, _) = self { true } else { false }
+    }
 }
 
 /// Where a flying bee can go.
@@ -110,6 +115,7 @@ public enum Destination: Codable, Hashable, Sendable {
     case home
     case flower(Int)
     case track(Int)
+
 }
 
 public enum Face: String, Codable, Hashable, Sendable, CaseIterable {
