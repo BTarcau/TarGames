@@ -274,10 +274,12 @@ struct MeadowDetail: View {
     var body: some View {
         let s = session.state
         let d = session.describer
+        GeometryReader { geo in
         ScrollView {
             VStack(spacing: 16) {
-                MeadowCardView(meadow: meadow, width: 300)
-                    .padding(.top, 20)
+                // As big as the screen allows, leaving room for the track line and Close below.
+                MeadowCardView(meadow: meadow, width: max(260, min(geo.size.width - 32, (geo.size.height - 200) * 5 / 7)))
+                    .padding(.top, 12)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Claim track: \(session.engine.length(meadow.num)) steps, moved up by \(meadow.track.name).")
                     ForEach(s.players.indices, id: \.self) { seat in
@@ -298,6 +300,7 @@ struct MeadowDetail: View {
                 Button("Close") { dismiss() }.buttonStyle(PaperButtonStyle(kind: .outline))
             }
             .padding(16)
+        }
         }
     }
 }

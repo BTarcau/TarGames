@@ -71,7 +71,7 @@ private struct CardViewer: View {
     var body: some View {
         GeometryReader { geo in
             VStack(spacing: 14) {
-                MeadowCardView(meadow: meadow, width: min(380, geo.size.width - 40))
+                MeadowCardView(meadow: meadow, width: min(geo.size.width - 32, (geo.size.height - 70) * 5 / 7))
                 Text("Tap anywhere to close")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.85))
