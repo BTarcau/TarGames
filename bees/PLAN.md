@@ -2,7 +2,7 @@
 
 **Decided 2026-12-03:** Bee Kingdom will be a native iPhone app written in Swift (SwiftUI), for the App Store. The web pages in `bees/` and `design/` stay as the design prototype and card reference; the app is built in a new `ios/` folder.
 
-Where things stand: the card set, the painted look and all 40 meadow paintings are done (`bees/art/meadows/`). The game itself isn't playable yet. Card points, powers and mission bonuses are blank until they're matched by card number from the photos of the original cards.
+Where things stand: Phase 0 is done. The app runs on the iPhone simulator with all 40 painted cards, in light and dark mode. The game itself isn't playable yet. Card points, powers and mission bonuses are blank until they're matched by card number from the photos of the original cards.
 
 This Mac has what's needed: Xcode 27.2, Swift 6.4 and iPhone simulators. Each phase ends with something you can run on the simulator or your own iPhone. Phases 1–3 run on one phone with no network, so the rules get settled before online play makes bugs harder to find.
 
@@ -13,7 +13,7 @@ This Mac has what's needed: Xcode 27.2, Swift 6.4 and iPhone simulators. Each ph
 - Web Phase 0: `bees/index.html`, the menu tile, `cards.js` (all card data), `art.js` (drawn icons), the card gallery.
 - The painted card look: `bees/meadow-card.css/.js`, 40 Canva paintings with whitened paper (`design/whiten-paper.py`), Latin names. These carry straight over to the app.
 
-## Phase 0 — The app shell and the cards
+## Phase 0 — The app shell and the cards ✓ done 2026-12-03
 
 - `ios/BeeKingdom.xcodeproj`: a SwiftUI iPhone app (iOS 18 and later), portrait, light and dark mode.
 - Two parts, so the rules can be tested without the screens:
@@ -25,6 +25,8 @@ This Mac has what's needed: Xcode 27.2, Swift 6.4 and iPhone simulators. Each ph
 - A Cards screen with all 40 meadows and the Nectar/Pollen filter.
 
 **Done when:** the app runs on the simulator and shows all 40 painted cards, looking like the web design.
+
+**How it ended up:** `ios/BeeKingdom.xcodeproj` (open it in Xcode and press Run) and the `ios/BeeKingdomCore` package (`swift test` there). A build step copies `bees/cards.json` and the paintings from `bees/art/` into the app, so they live in one place. Edit card data in `bees/cards.json`, then run `python3 design/cards-to-js.py` to refresh the web's `cards.js`. The app icon is the straw skep in heather. Fonts are registered at launch from `ios/BeeKingdom/Fonts/`.
 
 ## Phase 1 — Rules engine (in `BeeKingdomCore`, no screens)
 

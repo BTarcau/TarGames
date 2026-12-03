@@ -1,0 +1,94 @@
+import Foundation
+
+/// Bee Kingdom's card data, decoded from `bees/cards.json` (the one source shared with the web pages).
+/// Numbers that come from photos of the original cards (a meadow's points, track length and power,
+/// a mission's bonus) are optional until they're filled in.
+public struct CardSet: Decodable, Sendable {
+    public let target: Int
+    public let maxResource: Int
+    public let diceTotal: Int
+    public let start: Start
+    public let levels: [Level]
+    public let dice: [DieFace]
+    public let hives: [Hive]
+    public let paperNest: PaperNest
+    public let meadows: [Meadow]
+    public let missions: [Mission]
+    public let awards: [Award]
+
+    public static func load(from url: URL) throws -> CardSet {
+        try JSONDecoder().decode(CardSet.self, from: Data(contentsOf: url))
+    }
+}
+
+public enum Resource: String, Decodable, Sendable {
+    case nectar = "N", pollen = "P"
+}
+
+public enum ClaimTrack: String, Decodable, Sendable {
+    case waggleDance = "dance", buzz = "buzz"
+    public var name: String { self == .waggleDance ? "Waggle Dance" : "Buzz" }
+}
+
+public struct Meadow: Decodable, Identifiable, Hashable, Sendable {
+    public let num: Int
+    public let name: String
+    public let latin: String
+    /// Path of the painting relative to bees/, e.g. "art/meadows/02-lavender-rows.jpg".
+    public let painting: String
+    public let res: Resource
+    public let track: ClaimTrack
+    public let points: Int?
+    public let trackLen: Int?
+    public let power: String?
+    public let flavor: String
+    public var id: Int { num }
+}
+
+public struct Mission: Decodable, Hashable, Sendable {
+    public let name: String
+    public let goal: String
+    public let bonus: Int?
+    public let flavor: String
+}
+
+public struct DieFace: Decodable, Hashable, Sendable {
+    public let id: String
+    public let icon: String
+    public let name: String
+    public let text: String
+}
+
+public struct Hive: Decodable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let name: String
+    public let color: String
+    public let text: String
+}
+
+public struct PaperNest: Decodable, Hashable, Sendable {
+    public let name: String
+    public let color: String
+    public let text: String
+}
+
+public struct Start: Decodable, Hashable, Sendable {
+    public let bees: Int
+    public let nectar: Int
+    public let pollen: Int
+}
+
+public struct Level: Decodable, Hashable, Sendable {
+    public let name: String
+    public let cost: Int?
+    public let dice: Int
+    public let bees: Int
+    public let points: Int
+}
+
+public struct Award: Decodable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let name: String
+    public let desc: String
+    public let isNew: Bool?
+}
