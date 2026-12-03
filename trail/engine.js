@@ -47,8 +47,15 @@
   // ---------- solver ----------
   // Finds up to `limit` solutions. nums[i] = the number on square i, or 0.
   // Returns {sols, complete}; complete is false if it gave up after `budget` steps.
-  function solve(N, nums, limit, budget) {
-    const C = N * N, nb = neighbors(N);
+  // walls: optional list of [a, b] square pairs the trail may not cross between.
+  const edgeKey = (a, b) => a < b ? a * 4096 + b : b * 4096 + a;
+  function openNeighbors(N, walls) {
+    if (!walls || !walls.length) return neighbors(N);
+    const w = new Set(walls.map(([a, b]) => edgeKey(a, b)));
+    return neighbors(N).map((ns, i) => ns.filter(j => !w.has(edgeKey(i, j))));
+  }
+  function solve(N, nums, limit, budget, walls) {
+    const C = N * N, nb = openNeighbors(N, walls);
     let K = 0, start = -1; for (let i = 0; i < C; i++) if (nums[i]) { K = Math.max(K, nums[i]); if (nums[i] === 1) start = i; }
     const endCell = nums.indexOf(K);
     const used = new Uint8Array(C), path = [start]; used[start] = 1;
@@ -88,13 +95,51 @@
   }
 
   // ---------- puzzles ----------
-  // easy: 5x5 with more numbers; hard: 7x7 with fewer; daily: 6x6 in between.
+  // easy: 7x7; hard: 10x10. Both have walls: a wall between two squares means the trail can't
+  // go straight from one to the other. The puzzle starts with only a few numbers, and walls are
+  // added only where another solution would get through, so the board stays open and twisty.
+  // daily: 6x6, numbers only (unchanged, so every past and present Daily stays the same puzzle).
   const LEVELS = {
-    easy: { N: 5, start: 6 },
-    hard: { N: 7, start: 5 },
+    easy: { N: 7, start: 5, walls: true, wallStart: .25 },
+    hard: { N: 10, start: 6, walls: true, wallStart: .3 },
     daily: { N: 6, start: 6 }
   };
   function makeFromRand(level, rand) {
+    const L = LEVELS[level];
+    return L.walls ? makeWalled(level, rand) : makeNumbered(level, rand);
+  }
+  function spreadMarks(L, C, rand) {
+    const marks = new Set([0, C - 1]);
+    const gap = (C - 1) / (L.start - 1);
+    for (let k = 1; k < L.start - 1; k++) marks.add(Math.max(1, Math.min(C - 2, Math.round(k * gap + (rand() - .5) * gap * .6))));
+    return marks;
+  }
+  function makeWalled(level, rand) {
+    const L = LEVELS[level], N = L.N, C = N * N;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const sol = randomPath(N, rand);
+      const marks = spreadMarks(L, C, rand);
+      const nums = new Array(C).fill(0);
+      [...marks].sort((a, b) => a - b).forEach((p, k) => { nums[sol[p]] = k + 1; });
+      const onPath = new Set(); for (let k = 1; k < C; k++) onPath.add(edgeKey(sol[k - 1], sol[k]));
+      const free = []; // edges the answer never crosses: the only places a wall can go
+      for (let i = 0; i < C; i++) for (const j of neighbors(N)[i]) if (i < j && !onPath.has(edgeKey(i, j))) free.push([i, j]);
+      const walls = [], walled = new Set();
+      const addWall = (a, b) => { const k = edgeKey(a, b); if (walled.has(k) || onPath.has(k)) return false; walled.add(k); walls.push(a < b ? [a, b] : [b, a]); return true; };
+      // a few walls to start with, so the search has less to try
+      for (let n = Math.round(free.length * (L.wallStart || 0)); n > 0;) { const [a, b] = free[Math.floor(rand() * free.length)]; if (addWall(a, b)) n--; }
+      for (let tries = 0; tries < free.length + 5; tries++) {
+        const r = solve(N, nums, 2, 4e5, walls);
+        if (r.complete && r.sols.length === 1) return { N, level, nums, sol: r.sols[0], K: marks.size, walls };
+        const alt = r.sols.find(p => p.some((x, k) => x !== sol[k]));
+        if (alt) { const d = alt.findIndex((x, k) => x !== sol[k]); addWall(alt[d - 1], alt[d]); continue; }
+        // Too many ways to search through: add a few walls where the answer doesn't go.
+        for (let n = 0, added = 0; n < 50 && added < 3; n++) { const [a, b] = free[Math.floor(rand() * free.length)]; if (addWall(a, b)) added++; }
+      }
+    }
+    throw new Error('Could not make a puzzle');
+  }
+  function makeNumbered(level, rand) {
     const L = LEVELS[level], N = L.N, C = N * N;
     for (let attempt = 0; attempt < 20; attempt++) {
       const sol = randomPath(N, rand);

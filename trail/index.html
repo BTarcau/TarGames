@@ -37,6 +37,7 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .tboard .num.hit text{fill:var(--on-accent)}
 .tboard .num.next circle{stroke:var(--gold);stroke-width:7}
 .tboard .head{fill:var(--accent)}
+.tboard .wall{stroke:var(--ink);stroke-width:12;stroke-linecap:round}
 .tboard.won .trail{stroke:var(--good)}
 .tboard.won .on{fill:var(--good-soft)}
 .tboard.won .num.hit circle{fill:var(--good);stroke:var(--good)}
@@ -77,7 +78,7 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
     <button id="againBtn">New puzzle</button>
   </div>
 
-  <p class="rules" id="rules">Start at <b>1</b> and drag one trail through <b>every square</b>, passing the numbers in order. Drag back to undo a step.</p>
+  <p class="rules" id="rules">Start at <b>1</b> and drag one trail through <b>every square</b>, passing the numbers in order. The trail can't cross a <b>wall</b>. Drag back to undo a step.</p>
 
   <div class="tboard" id="board"><svg id="svg" role="img" aria-label="Trail board"></svg></div>
 
@@ -171,18 +172,31 @@ function dailyStreakNow(st){if(!st.lastDate)return 0;const t=today();return (st.
 let S=null,tick=null,view='play';
 const key=m=>'trail-g-'+m;
 function save(){if(S)store.set(key(S.mode),S);}
+// Easy and Hard: the next puzzle is made in the background (maker.js) and kept as trail-next-<mode>,
+// so a 10x10 doesn't make anyone wait. Without one ready, it's made here and now.
 function makeGame(mode){
-  const p=mode==='daily'?T.daily(today()):T.generate(mode);
-  return {mode,N:p.N,nums:p.nums,sol:p.sol,K:p.K,daily:p.daily||null,path:[],hist:[],hints:0,time:0,started:false,done:false,counted:false};
+  let p=null;
+  if(mode!=='daily'){const n=store.get('trail-next-'+mode,null);store.remove('trail-next-'+mode);if(n&&n.N===T.LEVELS[mode].N)p=n;}
+  if(!p)p=mode==='daily'?T.daily(today()):T.generate(mode);
+  return {mode,N:p.N,nums:p.nums,sol:p.sol,K:p.K,walls:p.walls||[],daily:p.daily||null,path:[],hist:[],hints:0,time:0,started:false,done:false,counted:false};
+}
+let maker=null;
+function makeNext(mode){
+  if(mode==='daily'||store.get('trail-next-'+mode,null)||!window.Worker)return;
+  try{
+    maker=maker||new Worker('maker.js');
+    maker.onmessage=e=>{if(e.data&&e.data.puzzle)store.set('trail-next-'+e.data.mode,e.data.puzzle);};
+    maker.postMessage(mode);
+  }catch(e){}
 }
 function openMode(mode){
   if(S)save();
   const g=store.get(key(mode),null);
-  const fresh=g&&g.sol&&(mode==='daily'?g.daily===today():(!g.done&&g.path.length>0));
+  const fresh=g&&g.sol&&(mode==='daily'?g.daily===today():(!g.done&&g.path.length>0&&g.N===T.LEVELS[mode].N));
   if(fresh){activate(g);return;}
   TG.withBusy('Making a puzzle…',()=>activate(makeGame(mode)));
 }
-function activate(g){S=g;store.set('trail-mode',S.mode);showView('play');buildBoard();render();startTimer();save();}
+function activate(g){S=g;store.set('trail-mode',S.mode);showView('play');buildBoard();render();startTimer();save();makeNext(S.mode);}
 function newGame(){
   if(!S||S.mode==='daily')return;
   if(!S.done&&S.counted){const all=getStats();all[S.mode].streak=0;putStats(all);}
@@ -193,13 +207,16 @@ function startClock(){if(!S.started){S.started=true;}if(!S.counted){S.counted=tr
 
 // ---------- trail rules ----------
 const C=()=>S.N*S.N;
+let wallSet=new Set();
+const wallKey=(a,b)=>a<b?a+'-'+b:b+'-'+a;
+const canStep=(a,b)=>T.adjacent(S.N,a,b)&&!wallSet.has(wallKey(a,b)); // next to each other, no wall between
 function nextNumber(){let n=1;for(const c of S.path)if(S.nums[c])n++;return n;}
 function head(){return S.path[S.path.length-1];}
 function canAdd(c){
   if(S.path.includes(c))return false;
   if(!S.path.length)return S.nums[c]===1;
   if(S.nums[head()]===S.K)return false; // the last number ends the trail
-  if(!T.adjacent(S.N,head(),c))return false;
+  if(!canStep(head(),c))return false;
   return !S.nums[c]||S.nums[c]===nextNumber();
 }
 function snapshot(){S.hist.push(S.path.slice());if(S.hist.length>200)S.hist.shift();}
@@ -215,7 +232,13 @@ function buildBoard(){
   for(let c=0;c<N*N;c++)cellEls.push(el('rect',{x:(c%N)*100,y:Math.floor(c/N)*100,width:100,height:100,fill:'transparent'},svg));
   const g=el('g',{class:'grid'},svg);
   for(let k=1;k<N;k++){el('line',{x1:k*100,y1:0,x2:k*100,y2:N*100},g);el('line',{x1:0,y1:k*100,x2:N*100,y2:k*100},g);}
-  trailEl=el('polyline',{class:'trail','stroke-width':44},svg);
+  wallSet=new Set((S.walls||[]).map(([a,b])=>wallKey(a,b)));
+  for(const [a,b] of S.walls||[]){ // the border line between squares a and b (a is above or left of b)
+    const ar=Math.floor(a/N),ac=a%N;
+    if(b===a+1)el('line',{class:'wall',x1:(ac+1)*100,y1:ar*100,x2:(ac+1)*100,y2:(ar+1)*100},svg);
+    else el('line',{class:'wall',x1:ac*100,y1:(ar+1)*100,x2:(ac+1)*100,y2:(ar+1)*100},svg);
+  }
+  trailEl=el('polyline',{class:'trail','stroke-width':N>8?40:44},svg);
   headEl=el('circle',{class:'head',r:16},svg);
   for(let c=0;c<N*N;c++)if(S.nums[c]){
     const [x,y]=center(c),grp=el('g',{class:'num'},svg);
@@ -269,7 +292,7 @@ function stepToward(c){
     if(T.adjacent(S.N,h,c))nxt=c;
     else{const hr=Math.floor(h/S.N),hc=h%S.N,cr=Math.floor(c/S.N),cc=c%S.N;
       if(hr===cr)nxt=h+Math.sign(cc-hc);else if(hc===cc)nxt=h+S.N*Math.sign(cr-hr);else break;}
-    if(S.path.length>=2&&nxt===S.path[S.path.length-2]){S.path.pop();moved=true;continue;}
+    if(S.path.length>=2&&nxt===S.path[S.path.length-2]&&canStep(h,nxt)){S.path.pop();moved=true;continue;}
     if(!canAdd(nxt))break;
     S.path.push(nxt);moved=true;
   }
@@ -347,8 +370,8 @@ const ACH=[
   {id:'daily1',name:'First daily',desc:'Solve a daily puzzle',test:c=>c.mode==='daily'},
   {id:'clean',name:'No help needed',desc:'Solve without hints',test:c=>!c.hints},
   {id:'cleanHard',name:'Pathfinder',desc:'Hard without hints',test:c=>c.mode==='hard'&&!c.hints},
-  {id:'quickEasy',name:'Quick feet',desc:'Easy in under 30 seconds',test:c=>c.mode==='easy'&&c.time<30},
-  {id:'quickHard',name:'Sprinter',desc:'Hard in under 2 minutes',test:c=>c.mode==='hard'&&c.time<120},
+  {id:'quickEasy',name:'Quick feet',desc:'Easy in under 1 minute',test:c=>c.mode==='easy'&&c.time<60},
+  {id:'quickHard',name:'Sprinter',desc:'Hard in under 3 minutes',test:c=>c.mode==='hard'&&c.time<180},
   {id:'week',name:'Full week',desc:'7-day daily streak',test:c=>c.dailyStreak>=7},
   {id:'ten',name:'Ten trails',desc:'Solve 10 puzzles',test:c=>c.total>=10},
   {id:'fifty',name:'Fifty trails',desc:'Solve 50 puzzles',test:c=>c.total>=50}
@@ -503,7 +526,7 @@ function showView(v){
 document.querySelectorAll('.tabbar button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 TG.lockZoom();
 TG.enterGame('trail');
-TG.watchUpdates({files:['./','engine.js','../shared/core.js','../shared/base.css'],key:'trail-build',beforeReload:save,idle:()=>!S||S.done||!S.started});
+TG.watchUpdates({files:['./','engine.js','maker.js','../shared/core.js','../shared/base.css'],key:'trail-build',beforeReload:save,idle:()=>!S||S.done||!S.started});
 
 // ---------- start ----------
 renderBadges();
