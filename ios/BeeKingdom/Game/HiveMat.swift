@@ -184,6 +184,8 @@ private struct HiveWatermark: View {
     /// How strongly each painting shows on light paper, set by eye: Bluebell's wall is dense, so
     /// it's the lightest; the pale box of Clover and the straw of Heather need the most.
     private static let strength = 0.6
+    /// How strongly every painting shows on dark paper.
+    private static let dimmed = 0.24
     private static let strengths: [String: Double] = ["bluebell": 0.46, "clover": 0.78, "heather": 0.78]
     /// Bluebell's stone wall is dense all over, so it's shown closer in, on the comb in the gap
     /// between the stones.
@@ -198,14 +200,16 @@ private struct HiveWatermark: View {
                 let whole = max(width, geo.size.height)
                 Group {
                     if scheme == .dark {
-                        // On dark paper the painting is shown as pale lines, like an engraving.
+                        // On dark paper the painting is laid over dimly, in its own colors. (Multiplying
+                        // would vanish into the dark, and turning it into pale lines made a negative:
+                        // Clover's white box became a black hole.) It runs off the card on three
+                        // sides and fades out on the fourth, so its white paper shows no edge.
                         Image(uiImage: image).resizable().scaledToFill()
                             .frame(width: whole, height: geo.size.height)
                             .scaleEffect(Self.closeUp[hive]?.zoom ?? 1, anchor: Self.closeUp[hive]?.on ?? .center)
                             .clipped()
-                            .grayscale(1).colorInvert()
-                            .blendMode(.screen)
-                            .opacity(0.3)
+                            .saturation(0.85)
+                            .opacity(Self.dimmed)
                     } else {
                         Image(uiImage: image).resizable().scaledToFill()
                             .frame(width: whole, height: geo.size.height)
