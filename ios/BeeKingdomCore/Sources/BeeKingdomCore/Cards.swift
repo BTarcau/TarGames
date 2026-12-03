@@ -42,6 +42,8 @@ public struct Meadow: Decodable, Identifiable, Hashable, Sendable {
     public let trackLen: Int?
     /// The power as display text. What it does is in `MeadowPowers`, keyed by `num`.
     public let power: String?
+    /// The power again in everyday words, for players learning the game.
+    public let plain: String?
     public let flavor: String
     /// The card's place in the original print-and-play sheets, for checking against them.
     public let originalCard: Int?

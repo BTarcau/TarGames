@@ -9,6 +9,7 @@ struct MeadowCardView: View {
     let meadow: Meadow
     var width: CGFloat = 240
     var compact = false
+    @State private var explaining = false
 
     private var u: CGFloat { width / 20 }
     private var height: CGFloat { width * 7 / 5 }
@@ -37,6 +38,8 @@ struct MeadowCardView: View {
         .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.35), radius: 0.8 * u, y: 0.6 * u)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(meadow.name), \(meadow.res == .nectar ? "Nectar" : "Pollen") meadow, claimed by \(meadow.track.name)")
+        .accessibilityValue(compact ? "" : meadow.power ?? "")
+        .modifier(ExplainAction(enabled: !compact && meadow.plain != nil, explaining: $explaining))
     }
 
     // MARK: paper and painting
@@ -144,9 +147,7 @@ struct MeadowCardView: View {
                 .foregroundStyle(Theme.Card.soft)
                 .padding(.top, 0.1 * u)
             if !compact {
-                Text(meadow.power ?? "Power · from the original #\(meadow.num)")
-                    .font(.custom(Fell.roman, fixedSize: 0.66 * u))
-                    .foregroundStyle(Theme.Card.soft)
+                powerText
                     .padding(.vertical, 0.22 * u)
                     .frame(maxWidth: 15 * 0.66 * u)
                     .overlay(alignment: .top) { Rectangle().fill(Theme.Card.rule).frame(height: max(0.5, 0.04 * u)) }
@@ -158,6 +159,67 @@ struct MeadowCardView: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 0.35 * u)
             }
+        }
+    }
+
+    /// The power as printed, with an (i) when there's an everyday explanation: tap it to read that.
+    @ViewBuilder private var powerText: some View {
+        let text = Text(meadow.power ?? "Power · from the original #\(meadow.num)")
+            .font(.custom(Fell.roman, fixedSize: 0.66 * u))
+            .foregroundStyle(Theme.Card.soft)
+        if let plain = meadow.plain {
+            Button { explaining = true } label: {
+                (text + Text("  ") + Text(Image(systemName: "info.circle"))
+                    .font(.system(size: 0.7 * u, weight: .semibold))
+                    .foregroundStyle(Theme.Card.danceRing))
+                    .multilineTextAlignment(.leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $explaining) {
+                PowerExplanation(meadow: meadow, plain: plain)
+                    .presentationCompactAdaptation(.popover)
+            }
+        } else {
+            text
+        }
+    }
+}
+
+/// The everyday explanation of a meadow's power, shown from the (i) on the card.
+private struct PowerExplanation: View {
+    let meadow: Meadow
+    let plain: String
+
+    private var alwaysOn: Bool { meadow.power?.hasPrefix("Always on") == true }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(meadow.name).font(.fellCaps(19, .headline)).foregroundStyle(Theme.ink)
+            Text(plain).font(.fell(18)).foregroundStyle(Theme.ink)
+            Text(alwaysOn
+                 ? "It works by itself once you've claimed this meadow."
+                 : "To use it, land a bee on this flower, or roll Tend the Garden once you've claimed the meadow.")
+                .font(.fellItalic(16, .footnote))
+                .foregroundStyle(Theme.muted)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 300, alignment: .leading)
+        .padding(18)
+        .background(Theme.background)
+    }
+}
+
+/// VoiceOver: the card reads as one element, so its explanation is an action on it.
+private struct ExplainAction: ViewModifier {
+    let enabled: Bool
+    @Binding var explaining: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.accessibilityAction(named: "Explain the power") { explaining = true }
+        } else {
+            content
         }
     }
 }
