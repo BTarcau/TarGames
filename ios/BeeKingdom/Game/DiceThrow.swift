@@ -3,8 +3,8 @@ import SwiftUI
 import UIKit
 import BeeKingdomCore
 
-/// One throw of the dice in 3D: they shoot out of the tray in every direction, tumble across the
-/// table, roll to a stop within a second showing the faces the engine already rolled, wait a
+/// One throw of the dice in 3D: they burst out of the tray in every direction, bang off the edges
+/// of the screen, tumble across the table, roll to a stop showing the faces the engine already rolled, wait a
 /// moment, then slide down into their places in the tray, where the flat dice take over.
 /// Positions are in window points.
 struct DiceThrow: Equatable {
@@ -18,8 +18,10 @@ struct DiceThrow: Equatable {
     var dice: [Die]
     /// Size of a flat die in the tray.
     var size: CGFloat
-    /// The part of the screen the dice bounce around in (window points).
+    /// The walls the dice bounce off: the edges of the phone's screen (window points).
     var table: CGRect
+    /// Where the dice may come to rest: above the tray, below the top bar (window points).
+    var rest: CGRect
 }
 
 /// Plays a `DiceThrow` over the whole screen. Doesn't take touches.
@@ -89,7 +91,7 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
         let sun = SCNNode()
         sun.light = SCNLight()
         sun.light?.type = .directional
-        sun.light?.intensity = 750
+        sun.light?.intensity = 785
         sun.light?.castsShadow = true
         sun.light?.shadowMode = .deferred
         sun.light?.shadowColor = UIColor(red: 0.24, green: 0.16, blue: 0, alpha: 0.32)
@@ -103,7 +105,7 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
         let fill = SCNNode()
         fill.light = SCNLight()
         fill.light?.type = .ambient
-        fill.light?.intensity = 520
+        fill.light?.intensity = 425
         fill.light?.color = UIColor(red: 1, green: 0.96, blue: 0.88, alpha: 1)
         scene.rootNode.addChildNode(fill)
 
@@ -118,8 +120,8 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
         let materials = DiceFaces.materials()
         nodes = toss.dice.map { _ in
             let e = CGFloat(sim.edge)
-            let box = SCNBox(width: e, height: e, length: e, chamferRadius: e * 0.2)
-            box.chamferSegmentCount = 6
+            let box = SCNBox(width: e, height: e, length: e, chamferRadius: e * 0.09)
+            box.chamferSegmentCount = 4
             box.materials = materials
             let node = SCNNode(geometry: box)
             node.castsShadow = true
@@ -161,7 +163,7 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
             node.simdPosition = pose.position
             node.simdOrientation = pose.orientation
             // Nearer the camera looks bigger: a die high in the air is drawn larger.
-            node.simdScale = SIMD3(repeating: 1 + max(0, pose.position.y - edge / 2) / 650)
+            node.simdScale = SIMD3(repeating: pose.scale * (1 + max(0, pose.position.y - edge * pose.scale / 2) / 650))
         }
     }
 
@@ -192,17 +194,23 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
 /// that the side on top is the face the engine rolled, which looks the same as a real throw.
 /// World units are screen points: x across, z down the screen, y up towards the camera.
 struct DiceSim {
-    struct Pose { var position: SIMD3<Float>; var orientation: simd_quatf }
+    struct Pose {
+        var position: SIMD3<Float>, orientation: simd_quatf
+        /// Drawn at this times the thrown size; shrinks to the tray's size on the way down.
+        var scale: Float = 1
+    }
 
     static let rate: Double = 120
     /// The dice have all stopped by this long after the throw.
-    static let longestRoll = 1.0
+    static let longestRoll = 1.6
     let toss: DiceThrow
     let screen: CGSize
     /// The camera looks straight down from here; the screen's height fits its view at table level.
     let cameraHeight: Float = 1600
-    /// The dice are the size of the flat ones (the camera has no perspective).
-    var edge: Float { Float(toss.size) }
+    /// Thrown dice are bigger than the flat ones in the tray, and shrink to their size as they
+    /// slide down into it (the camera has no perspective, so drawn size is real size).
+    static let enlarge: Float = 1.2
+    var edge: Float { Float(toss.size) * Self.enlarge }
     /// When each die hits the table, and how hard (0–1): for the haptics.
     private(set) var impacts: [(time: Double, strength: Double)] = []
     /// The frame where the dice are all at rest, just before they slide into the tray.
@@ -333,7 +341,8 @@ struct DiceSim {
                 let s = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
                 let xz = SIMD2(rested.position.x, rested.position.z) * (1 - s) + target * s
                 let lift = sin(s * .pi) * e * 0.6
-                poses[i].append(Pose(position: SIMD3(xz.x, h + lift, xz.y), orientation: simd_slerp(rested.orientation, upright, s)))
+                let size = 1 + (1 / Self.enlarge - 1) * s
+                poses[i].append(Pose(position: SIMD3(xz.x, h * size + lift, xz.y), orientation: simd_slerp(rested.orientation, upright, s), scale: size))
             }
         }
         return poses
@@ -360,19 +369,21 @@ struct DiceSim {
         let table = toss.table
         let lo = world(CGPoint(x: table.minX, y: table.minY), height: e)
         let hi = world(CGPoint(x: table.maxX, y: table.maxY), height: e)
+        let restLo = world(CGPoint(x: toss.rest.minX, y: toss.rest.minY), height: e)
+        let restHi = world(CGPoint(x: toss.rest.maxX, y: toss.rest.maxY), height: e)
         let up = SIMD3<Float>(0, 1, 0)
         let corners: [SIMD3<Float>] = [-1, 1].flatMap { x in [-1, 1].flatMap { y in [-1, 1].map { z in SIMD3<Float>(x, y, z) * h } } }
 
-        // Out of the tray like a handful thrown from a cup: each die its own way across the
-        // table, its own speed, its own spin.
+        // Out of the tray like a handful slammed from a cup: each die its own way, hard enough to
+        // hit the sides of the phone, its own speed, its own spin.
         var dice = toss.dice.map { d -> Body in
             let start = world(d.from, height: e)
-            let heading = r(-1.15, 1.15)            // up to about 65° either side of straight up the screen
-            let speed = r(900, 2500)
+            let heading = r(-1.35, 1.35)            // up to about 77° either side of straight up the screen
+            let speed = r(2200, 3800)
             return Body(p: SIMD3(start.x, h + 4, start.y),
-                        v: SIMD3(sin(heading) * speed, r(1100, 1900), -cos(heading) * speed),
+                        v: SIMD3(sin(heading) * speed, r(1500, 2500), -cos(heading) * speed),
                         q: simd_quatf(angle: r(0, .pi * 2), axis: simd_normalize(SIMD3(r(-1, 1), r(-1, 1), r(-1, 1)) + 0.001)),
-                        w: SIMD3(r(-28, 28), r(-14, 14), r(-28, 28)))
+                        w: SIMD3(r(-40, 40), r(-20, 20), r(-40, 40)))
         }
         var poses = Array(repeating: [Pose](), count: n)
         var hits: [(time: Double, strength: Double)] = []
@@ -420,20 +431,29 @@ struct DiceSim {
                         d.v.x *= 1 - 1.4 * dt; d.v.z *= 1 - 1.4 * dt
                     }
 
-                    // The edges of the table area. The dice start in the tray below it, so its
-                    // bottom edge only counts once they're in.
-                    if d.p.z < hi.y - h { d.entered = true }
-                    var knocked = false
-                    if d.p.x < lo.x + h { d.p.x = lo.x + h; d.v.x = abs(d.v.x) * 0.55; knocked = true }
-                    if d.p.x > hi.x - h { d.p.x = hi.x - h; d.v.x = -abs(d.v.x) * 0.55; knocked = true }
-                    if d.p.z < lo.y + h { d.p.z = lo.y + h; d.v.z = abs(d.v.z) * 0.55; knocked = true }
-                    if d.entered, d.p.z > hi.y - h { d.p.z = hi.y - h; d.v.z = -abs(d.v.z) * 0.55; knocked = true }
-                    if knocked { d.w = d.w * 0.7 + SIMD3(r(-5, 5), r(-5, 5), r(-5, 5)) }
+                    // Over the tray the table tips gently up the screen, so the dice roll off
+                    // it and come to rest above it.
+                    if touching, d.p.z > restHi.y - h { d.v.z -= 1400 * dt }
+                    if d.p.z < restHi.y - h { d.entered = true }
+
+                    // The walls are the edges of the phone: the dice bang off them and fly back.
+                    var knock: Float = 0
+                    if d.p.x < lo.x + h { d.p.x = lo.x + h; knock = max(knock, -d.v.x); d.v.x = abs(d.v.x) * 0.78 }
+                    if d.p.x > hi.x - h { d.p.x = hi.x - h; knock = max(knock, d.v.x); d.v.x = -abs(d.v.x) * 0.78 }
+                    if d.p.z < lo.y + h { d.p.z = lo.y + h; knock = max(knock, -d.v.z); d.v.z = abs(d.v.z) * 0.78 }
+                    if d.p.z > hi.y - h { d.p.z = hi.y - h; knock = max(knock, d.v.z); d.v.z = -abs(d.v.z) * 0.78 }
+                    if knock > 0 {
+                        // Knocked into a fresh tumble, harder the harder it hit.
+                        let jolt = min(1, knock / 1500) * 16 + 4
+                        d.w = d.w * 0.6 + SIMD3(r(-jolt, jolt), r(-jolt / 2, jolt / 2), r(-jolt, jolt))
+                        if knock > 150 { hits.append((Double(frame) / Self.rate, Double(min(1, knock / 2000)))) }
+                    }
 
                     // Lying flat and all but still: it has stopped.
                     let calm = touching && simd_length(d.v) < 28 && simd_length(d.w) < 0.9 && Self.sideOnTop(d.q).level > 0.9975
                     d.calm = calm ? d.calm + 1 : 0
-                    if d.calm >= 6, d.entered {
+                    let resting = d.p.x > restLo.x && d.p.x < restHi.x && d.p.z > restLo.y + h * 0.5 && d.p.z < restHi.y - h
+                    if d.calm >= 6, resting {
                         let lying = Pose(position: d.p, orientation: d.q)
                         let flat = Self.squaredUp(lying, half: h)
                         d.asleep = (frame, lying)
@@ -514,8 +534,9 @@ enum DiceFaces {
     private static func image(_ face: Face) -> UIImage {
         let side: CGFloat = 120
         let view = ZStack {
-            LinearGradient(colors: [Theme.Card.paperMid, Theme.Card.paperEdge], startPoint: .top, endPoint: .bottom)
-            FaceIcon(face: face, size: side * 0.58)
+            // Darker, warmer ivory than the cards, so the dice don't wash out under the light.
+            LinearGradient(colors: [Color(hex: 0xf5ebd4), Color(hex: 0xe8d7b5)], startPoint: .top, endPoint: .bottom)
+            FaceIcon(face: face, size: side * 0.64)
         }
         .frame(width: side, height: side)
         .environment(\.colorScheme, .light)

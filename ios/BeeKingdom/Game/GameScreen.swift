@@ -467,12 +467,15 @@ struct GameScreen: View {
     private func plannedThrow(of dice: [Int]) -> DiceThrow? {
         let spots = dice.compactMap { slots[$0] }
         guard !dice.isEmpty, spots.count == dice.count, trayTop > 200 else { return nil }
-        let width = UIScreen.main.bounds.width
-        let table = CGRect(x: 12, y: 110, width: width - 24, height: max(200, trayTop - 130))
+        let screen = UIScreen.main.bounds
+        // The dice bounce off the phone's own edges (a little in, for its rounded corners) and
+        // come to rest on the table above the tray.
+        let table = screen.insetBy(dx: 3, dy: 3)
+        let rest = CGRect(x: 12, y: 110, width: screen.width - 24, height: max(200, trayTop - 130))
         return DiceThrow(dice: dice.enumerated().map { k, i in
             let c = CGPoint(x: spots[k].midX, y: spots[k].midY)
             return DiceThrow.Die(face: state.dice[i].face, from: c, to: c)
-        }, size: TurnTray.dieSize(count: state.dice.count), table: table)
+        }, size: TurnTray.dieSize(count: state.dice.count), table: table, rest: rest)
     }
 
     /// The thrown dice are down in the tray: the flat ones take over.
