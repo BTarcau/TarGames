@@ -428,10 +428,10 @@ private struct Board: Equatable {
 
 @Test func replayingTheNestsEventsEndsWhereTheEngineDid() async throws {
     let engine = Engine(cards: cardSet)
-    let counts = await inParallel(UInt64(1)...60) { seed in
+    let counts = await inParallel(TestDepth.seeds(60)) { seed in
         do { return try replayChecks(engine, seed: seed) } catch { Issue.record("seed \(seed): \(error)"); return 0 }
     }
-    #expect(counts.reduce(0, +) > 100)
+    #expect(counts.reduce(0, +) > counts.count * 5 / 3)
 }
 
 /// One random solo game, checking after each move that replaying the nest's events lands on
@@ -463,10 +463,10 @@ private func replayChecks(_ engine: Engine, seed: UInt64) throws -> Int {
 func randomSoloGamesAlwaysFinish(strength: Int) async {
     let engine = Engine(cards: cardSet)
     var nestWins = 0, rounds = 0
-    let games = await inParallel(UInt64(1)...100) { seed in
+    let games = await inParallel(TestDepth.seeds(100)) { seed in
         playRandomSolo(engine, strength: strength, seed: seed &+ UInt64(strength) * 7_000, check: true)
     }
-    for (seed, s) in zip(UInt64(1)...100, games) {
+    for (seed, s) in zip(TestDepth.seeds(100), games) {
         guard let result = s.result, let end = result.solo else { Issue.record("seed \(seed) never ended"); return }
         #expect(!result.winners.isEmpty)
         switch end {
@@ -478,5 +478,5 @@ func randomSoloGamesAlwaysFinish(strength: Int) async {
         if result.nestWon { nestWins += 1 }
         rounds += s.turn / 2
     }
-    print("\(cardSet.paperNest.strengths[strength].name): the wasps won \(nestWins) of 100 random games, \(rounds / 100) rounds on average")
+    print("\(cardSet.paperNest.strengths[strength].name): the wasps won \(nestWins) of \(games.count) random games, \(rounds / games.count) rounds on average")
 }

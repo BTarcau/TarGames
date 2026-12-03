@@ -255,7 +255,7 @@ private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64) throws
 @Test(arguments: 2...4)
 func randomOnlineGamesAlwaysFinish(players: Int) throws {
     let engine = Engine(cards: cardSet)
-    for seed in UInt64(1)...100 {
+    for seed in TestDepth.seeds(100) {
         let match = try playOnlineGame(engine, players: players, seed: seed &+ UInt64(players) * 70_000)
         guard let result = match.state.result else { Issue.record("seed \(seed) never ended"); return }
         #expect(!result.winners.isEmpty)

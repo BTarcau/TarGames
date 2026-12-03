@@ -547,10 +547,10 @@ func checkInvariants(_ engine: Engine, _ s: GameState, seed: UInt64) {
 @Test(arguments: 1...5)
 func randomGamesAlwaysFinishWithAWinner(players: Int) async {
     let engine = Engine(cards: cardSet)
-    let games = await inParallel(UInt64(1)...400) { seed in
+    let games = await inParallel(TestDepth.seeds(400)) { seed in
         playRandomGame(engine, players: players, seed: seed &+ UInt64(players) * 10_000, check: seed <= 60)
     }
-    for (seed, s) in zip(UInt64(1)...400, games) {
+    for (seed, s) in zip(TestDepth.seeds(400), games) {
         guard let result = s.result else { Issue.record("seed \(seed) never ended"); return }
         #expect(!result.winners.isEmpty)
         #expect(result.scores.indices.contains(result.winners[0]))
@@ -559,7 +559,7 @@ func randomGamesAlwaysFinishWithAWinner(players: Int) async {
     }
 }
 
-@Test func randomGamesUseEveryPower() async {
+@Test(.fullRunOnly) func randomGamesUseEveryPower() async {
     let engine = Engine(cards: cardSet)
     let perGame = await inParallel(UInt64(1)...200) { seed in
         var used = Set<Int>()
@@ -571,7 +571,7 @@ func randomGamesAlwaysFinishWithAWinner(players: Int) async {
 }
 
 /// Prints how long random games run, for a feel of the pacing (not a rule check).
-@Test func randomGameLengths() async {
+@Test(.fullRunOnly) func randomGameLengths() async {
     let engine = Engine(cards: cardSet)
     for players in 1...5 {
         let games = await inParallel(UInt64(1)...40) { playRandomGame(engine, players: players, seed: $0 &+ 99_000) }
