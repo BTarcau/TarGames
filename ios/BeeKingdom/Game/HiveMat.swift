@@ -37,6 +37,10 @@ struct HiveMat: View {
                     .font(.fellItalic(15, .subheadline))
                     .foregroundStyle(Theme.accent)
                     .fixedSize(horizontal: false, vertical: true)
+                    // A glow of paper behind the words, so they read over the hive's painting.
+                    .shadow(color: Theme.panel, radius: 2)
+                    .shadow(color: Theme.panel, radius: 3)
+                    .shadow(color: Theme.panel, radius: 5)
                     .id(line.id)
                     .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
             }
@@ -166,8 +170,8 @@ struct HiveMat: View {
     }
 }
 
-/// The hive's painting as a watermark: faint, filling the right side of the hive card from top
-/// to bottom and fading out towards the words on the left.
+/// The hive's painting as a watermark: faint, on the hive card from top to bottom, strongest on
+/// the right and fading slowly across the whole painting to nothing at its left edge.
 private struct HiveWatermark: View {
     let hive: String
     @Environment(\.colorScheme) private var scheme
@@ -177,35 +181,46 @@ private struct HiveWatermark: View {
     /// body, or the oak's trunk, is past the edge. Clover: the box just crosses it. Bluebell's
     /// wall fills its painting, so it moves as far as Heather. Rosehip's comb is already clear.
     private static let pastTheEdge: [String: CGFloat] = ["heather": 0.23, "amber": 0.33, "clover": 0.18, "bluebell": 0.23]
-    /// Bluebell's stone wall is dense all over, so it's drawn fainter than the others.
-    private static let faint: [String: Double] = ["bluebell": 0.26]
+    /// How strongly each painting shows on light paper, set by eye: Bluebell's wall is dense, so
+    /// it's the lightest; the pale box of Clover and the straw of Heather need the most.
+    private static let strength = 0.6
+    private static let strengths: [String: Double] = ["bluebell": 0.46, "clover": 0.78, "heather": 0.78]
+    /// Bluebell's stone wall is dense all over, so it's shown closer in, on the comb in the gap
+    /// between the stones.
+    private static let closeUp: [String: (zoom: CGFloat, on: UnitPoint)] = ["bluebell": (1.45, UnitPoint(x: 0.5, y: 0.22))]
 
     var body: some View {
         if let image = Paintings.image("art/hives/\(hive).jpg") {
             GeometryReader { geo in
+                // `width` is the part of the painting the shifts are measured in; the whole square
+                // painting is drawn, so the picture carries on to the left of it across the card.
                 let width = min(geo.size.width * 0.72, max(geo.size.height, geo.size.width * 0.5))
+                let whole = max(width, geo.size.height)
                 Group {
                     if scheme == .dark {
                         // On dark paper the painting is shown as pale lines, like an engraving.
                         Image(uiImage: image).resizable().scaledToFill()
-                            .frame(width: width, height: geo.size.height)
+                            .frame(width: whole, height: geo.size.height)
+                            .scaleEffect(Self.closeUp[hive]?.zoom ?? 1, anchor: Self.closeUp[hive]?.on ?? .center)
                             .clipped()
                             .grayscale(1).colorInvert()
                             .blendMode(.screen)
                             .opacity(0.3)
                     } else {
                         Image(uiImage: image).resizable().scaledToFill()
-                            .frame(width: width, height: geo.size.height)
+                            .frame(width: whole, height: geo.size.height)
+                            .scaleEffect(Self.closeUp[hive]?.zoom ?? 1, anchor: Self.closeUp[hive]?.on ?? .center)
                             .clipped()
                             .blendMode(.multiply)
-                            .opacity(Self.faint[hive] ?? 0.34)
+                            .opacity(Self.strengths[hive] ?? Self.strength)
                     }
                 }
+                // A slow fade across the whole painting: nothing at its left edge, full by its right.
                 .mask {
-                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.45)],
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.92)],
                                    startPoint: .leading, endPoint: .trailing)
                 }
-                .offset(x: width * (Self.pastTheEdge[hive] ?? 0))
+                .offset(x: width * (Self.pastTheEdge[hive] ?? 0) + (whole - width) / 2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

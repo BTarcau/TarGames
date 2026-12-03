@@ -96,7 +96,7 @@ struct PlayScreen: View {
         guard session == nil, !launchArgsRead else { return }
         launchArgsRead = true
         // Launch arguments for testing: -demo end | game | mid, or solo | solo-mid | solo-end
-        // (with -strength 0…3 for the nest).
+        // (with -strength 0…3 for the nest, -players 2…4, -firstHive 0…4).
         let args = ProcessInfo.processInfo.arguments
         #if DEBUG
         if args.contains("-describe-powers") {
@@ -120,7 +120,10 @@ struct PlayScreen: View {
                 session = s
                 return
             }
-            let s = GameSession.new(cards: data.cards, players: (0..<count).map { (names[$0], data.cards.hives[$0].id) }, seed: 7)
+            // -firstHive 0…4 gives the first player that hive (the others follow on), to look at each one.
+            let firstHive = Int(args.firstIndex(of: "-firstHive").map { args[$0 + 1] } ?? "") ?? 0
+            let hives = data.cards.hives
+            let s = GameSession.new(cards: data.cards, players: (0..<count).map { (names[$0], hives[($0 + firstHive) % hives.count].id) }, seed: 7)
             switch demo {
             case "end": s.autoplay(); s.recordDemoFinish()
             case "game": s.autoplay(turns: 1)
