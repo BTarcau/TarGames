@@ -33,6 +33,8 @@ struct TurnTray: View {
     static let spacing: CGFloat = 8
     private var size: CGFloat { Self.dieSize(count: state.dice.count) }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The turn a die was first picked in: the dice legend is put away from then on.
+    @State private var pickedTurn: Int?
 
     private var state: GameState { session.state }
     private var legal: [Action] { session.legal(for: seat) }
@@ -59,7 +61,7 @@ struct TurnTray: View {
         .overlay(alignment: .top) {
             Capsule().fill(Theme.Card.honeyLine.opacity(0.6)).frame(width: 40, height: 4).padding(.top, 5)
         }
-        // Before the throw, what each face of the die is for floats above the tray.
+        // What each face of the die is for floats above the tray until a die is picked.
         .overlay(alignment: .top) {
             if showsLegend {
                 DiceLegend(describer: session.describer)
@@ -75,8 +77,8 @@ struct TurnTray: View {
         .animation(.easeOut(duration: 0.25), value: showsLegend)
     }
 
-    /// The dice are waiting to be thrown and none are in the air yet.
-    private var showsLegend: Bool { needsThrow && inTheAir.isEmpty }
+    /// Up from the start of the turn, through the throw, until a die is picked.
+    private var showsLegend: Bool { pickedTurn != state.turn && !state.dice.contains(where: \.used) }
 
     // MARK: dice
 
@@ -84,7 +86,9 @@ struct TurnTray: View {
         let unused = state.dice.indices.filter { !state.dice[$0].used }
         return HStack(spacing: Self.spacing) {
             ForEach(unused, id: \.self) { i in
-                Button { needsThrow ? onThrow() : onPick(i) } label: {
+                Button {
+                    if needsThrow { onThrow() } else { pickedTurn = state.turn; onPick(i) }
+                } label: {
                     Group {
                         if needsThrow {
                             BlankDie(size: size, index: i, wobble: !reduceMotion)
