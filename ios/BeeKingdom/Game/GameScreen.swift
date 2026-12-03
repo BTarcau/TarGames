@@ -11,6 +11,8 @@ struct GameFlowView: View {
         Group {
             if session.state.result != nil {
                 EndScreen(session: session, onDone: onFinished)
+            } else if let online = session.online, !online.isSetUp || (session.state.isChoosingMission && session.decider != session.viewer) {
+                OnlineWaitingView(game: online, onLeave: onLeave)
             } else if session.needsHandoff, let seat = session.decider {
                 HandoffView(name: session.names[seat], color: session.color(seat), reason: handoffReason(seat),
                             passLabel: session.state.isFollowing ? "\(session.names[seat]) passes" : nil,
@@ -27,6 +29,8 @@ struct GameFlowView: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: session.rollTick)
         .sensoryFeedback(.success, trigger: session.claimTick)
         .sensoryFeedback(.success, trigger: session.winTick)
+        .sensoryFeedback(.warning, trigger: session.online?.yourTurnTick ?? 0)
+        .onChange(of: session.online?.yourTurnTick ?? 0) { session.online?.announceYourTurn() }
     }
 
     private var leaveButton: some View {
@@ -65,6 +69,7 @@ struct GameScreen: View {
     @State private var showLog = false
     @State private var missionShown = false
     @State private var confirmEnd = false
+    @State private var confirmQuit = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var waspSpace
@@ -81,6 +86,7 @@ struct GameScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                if let online = session.online { OnlineBar(game: online) }
                 scoreChips
                 if session.isSolo { NestPanel(session: session, waspSpace: waspSpace).id("nest") }
                 meadows
@@ -144,6 +150,11 @@ struct GameScreen: View {
                           return "You still have \(left) \(left == 1 ? "die" : "dice") to use."
                       }(),
                       confirm: "End turn") { session.apply(.endTurn, by: viewer) }
+        .paperConfirm("Quit this game?", isPresented: $confirmQuit,
+                      message: "You leave the online game for good. The others carry on, and the game passes for you from now on.",
+                      confirm: "Quit the game", cancel: "Stay in") {
+            Task { await session.online?.quit(); onLeave() }
+        }
     }
 
     // MARK: header and scores
@@ -151,13 +162,16 @@ struct GameScreen: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 8) {
             Menu {
-                Button("Leave (the game is saved)", systemImage: "door.left.hand.open", action: onLeave)
+                Button(session.isOnline ? "Back to the Play screen" : "Leave (the game is saved)", systemImage: "door.left.hand.open", action: onLeave)
                 Button("What happened", systemImage: "list.bullet") { showLog = true }
+                if session.isOnline {
+                    Button("Quit this game", systemImage: "xmark.circle", role: .destructive) { confirmQuit = true }
+                }
                 #if DEBUG
-                Section("Testing") {
+                if !session.isOnline { Section("Testing") {
                     Button("Play 5 turns at random") { session.autoplay(turns: 5) }
                     Button("Play to the end at random") { session.autoplay() }
-                }
+                } }
                 #endif
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -168,8 +182,7 @@ struct GameScreen: View {
             .accessibilityLabel("Game menu")
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(session.isNest(state.active) ? "The wasps' turn"
-                     : viewer == state.active ? "Your turn, \(session.names[state.active])" : "\(session.names[state.active])'s turn")
+                Text(headerTitle)
                     .font(Fell.title(26, relativeTo: .title2))
                     .foregroundStyle(session.isNest(state.active) ? Theme.waspInk : session.color(state.active))
                     .lineLimit(1)
@@ -185,6 +198,16 @@ struct GameScreen: View {
             EmptyView()
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var headerTitle: String {
+        if session.isNest(state.active) { return "The wasps' turn" }
+        // Online, the others follow after the turn: say whose follows they are.
+        if session.isOnline, state.isFollowing, let seat = state.decider {
+            if seat == viewer { return "Your follows" }
+            return viewer == state.active ? "Follows on your turn" : "\(session.names[seat])'s follows"
+        }
+        return viewer == state.active ? "Your turn, \(session.names[state.active])" : "\(session.names[state.active])'s turn"
     }
 
     private var scoreChips: some View {
@@ -368,6 +391,14 @@ struct GameScreen: View {
                     Text("Follow, \(session.names[seat])?")
                         .font(.fellCaps(26, .title2))
                         .foregroundStyle(session.color(seat))
+                    if let online = state.online, online.offers.count > 1 {
+                        Text("Die \(online.offer + 1) of \(online.offers.count) from \(session.names[state.active])'s turn")
+                            .font(.fellItalic(15, .subheadline))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    if let deadline = session.online?.deadline {
+                        Countdown(deadline: deadline, prefix: "Passes by itself in")
+                    }
                     HStack(spacing: 4) {
                         if cost == 0 {
                             Text("Copy it for free")
@@ -530,6 +561,15 @@ struct ScoreChip: View {
             .foregroundStyle(Theme.muted)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
+            if let presence = session.online?.presence(seat) {
+                Label(presence.text, systemImage: presence.symbol)
+                    .labelStyle(TightLabel())
+                    .imageScale(.small)
+                    .font(.fellItalic(13, .caption))
+                    .foregroundStyle(presence.isHere ? Theme.muted : Theme.accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 7)
@@ -537,7 +577,7 @@ struct ScoreChip: View {
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isActive ? color : .clear, lineWidth: 2))
         .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(session.names[seat])\(isActive ? ", playing now" : ""): \(points) points, hive level \(session.describer.levelName(seat: seat)), \(p.nectar) Nectar, \(p.pollen) Pollen, \(p.claimed.count) meadows claimed")
+        .accessibilityLabel("\(session.names[seat])\(isActive ? ", playing now" : "")\(session.online.map { ", " + $0.presence(seat).text } ?? ""): \(points) points, hive level \(session.describer.levelName(seat: seat)), \(p.nectar) Nectar, \(p.pollen) Pollen, \(p.claimed.count) meadows claimed")
     }
 }
 

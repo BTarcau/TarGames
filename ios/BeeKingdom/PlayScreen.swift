@@ -4,6 +4,8 @@ import SwiftUI
 /// Joining online and solo games come in later phases, so those buttons stay off.
 struct PlayScreen: View {
     @Environment(GameData.self) private var data
+    @Environment(OnlineHub.self) private var online
+    @State private var showingOnline = false
     @State private var session: GameSession?
     @State private var saved: GameSession?
     @State private var settingUp = false
@@ -36,16 +38,18 @@ struct PlayScreen: View {
                             }
                             .accessibilityHint("Turn \(saved.state.turn) of the saved game")
                         }
-                        BigButton(title: "New game · pass and play", style: .primary) { settingUp = true }
+                        if let waiting = online.matches.first(where: { $0.isLocalTurn && !$0.isOver }) {
+                            BigButton(title: "Your move: " + online.summary(waiting).title.lowercased(), style: .honey) {
+                                online.open(waiting)
+                            }
+                            .accessibilityHint("Opens the online game waiting on you")
+                        }
+                        BigButton(title: "Play online · each on their phone", style: .primary) { showingOnline = true }
+                            .accessibilityHint("Start a game and invite family, or join one")
                         HStack(spacing: 10) {
-                            BigButton(title: "Join with a code", style: .outline, enabled: false)
+                            BigButton(title: "Pass and play", style: .outline) { settingUp = true }
                             BigButton(title: "Solo vs. wasps", style: .outline) { settingUpSolo = true }
                         }
-                        Text("Online play is still being built.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.muted)
-                            .multilineTextAlignment(.center)
-                            .padding(.top, 4)
                     }
                     .padding(16)
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -58,6 +62,11 @@ struct PlayScreen: View {
             .navigationTitle("Bee Kingdom")
         }
         .onAppear(perform: load)
+        .sheet(isPresented: $showingOnline) {
+            OnlineLobbyView(cards: data.cards, onClose: { showingOnline = false })
+                .onlineGameCover(online)
+        }
+        .onlineGameCover(online, enabled: !showingOnline)
         .sheet(isPresented: $settingUp) {
             NewGameView(cards: data.cards, onStart: { players in
                 settingUp = false
@@ -147,5 +156,15 @@ private struct BigButton: View {
         }
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.55)
+    }
+}
+
+extension View {
+    /// Shows the online game the hub has open, full screen. Only one place presents it at a time
+    /// (the Play screen, or the online lobby sheet while that's up).
+    func onlineGameCover(_ hub: OnlineHub, enabled: Bool = true) -> some View {
+        fullScreenCover(item: Binding(get: { enabled ? hub.open : nil }, set: { hub.open = $0 })) { game in
+            GameFlowView(session: game.session, onLeave: { hub.open = nil }, onFinished: { hub.open = nil })
+        }
     }
 }

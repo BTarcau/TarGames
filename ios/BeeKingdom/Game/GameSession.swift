@@ -89,8 +89,14 @@ final class GameSession: Identifiable {
 
     /// Who the engine is waiting on (nil once the game is over).
     var decider: Int? { state.decider }
-    /// The phone has to change hands before the next decision.
-    var needsHandoff: Bool { decider != nil && decider != viewer }
+    /// The phone has to change hands before the next decision (never online: each player has their own).
+    var needsHandoff: Bool { online == nil && decider != nil && decider != viewer }
+
+    /// Set for an online game: moves go to the host instead of straight to the engine.
+    weak var online: OnlineGame?
+    var isOnline: Bool { online != nil }
+    /// Online: how many moves had been made when the state last arrived.
+    private var onlineMoves: Int?
 
     func takePhone() { viewer = decider; save() }
 
@@ -118,6 +124,7 @@ final class GameSession: Identifiable {
     /// Makes a move. Returns false if the engine refused it.
     @discardableResult
     func apply(_ action: Action, by seat: Int) -> Bool {
+        if let online { return seat == viewer && online.send(action) }
         let before = state
         guard let after = try? engine.apply(action, by: seat, to: before) else { return false }
         skipNest()
@@ -161,6 +168,35 @@ final class GameSession: Identifiable {
             playNest(from: start, events: nestEvents)
         }
         return true
+    }
+
+    // MARK: - Online
+
+    /// A new state from the host (this phone's moves come back here too). Missions of the other
+    /// players aren't in it. Writes the log and fires the haptics the way a move here would.
+    func receiveOnline(_ view: SeatView) {
+        let before = state
+        let after = view.state
+        let oldMoves = onlineMoves
+        names = view.names
+        state = after
+        onlineMoves = view.moves
+        undoState = nil
+        guard let oldMoves, view.moves > oldMoves else { return }
+        let new = view.recent.filter { $0.move >= oldMoves }
+        if new.count == 1, let m = new.first {
+            addLog(seat: m.seat, describer(for: before).logLine(m.action, by: m.seat, before: before, after: after))
+        } else if !new.isEmpty {
+            addLog(seat: after.active, "\(new.count) moves were made since you last looked.")
+        }
+        if after.turn != before.turn && after.result == nil {
+            addLog(seat: after.active, "\(names[after.active])'s turn \(roundText(after)).")
+        }
+        if after.turn != before.turn || after.dice.map(\.face) != before.dice.map(\.face) && after.turn == before.turn && !after.dice.isEmpty
+            && new.contains(where: { isReroll($0.action) }) { rollTick += 1 }
+        let claims = { (s: GameState) in s.players.reduce(0) { $0 + $1.claimed.count } }
+        if claims(after) > claims(before) { claimTick += 1 }
+        if after.result != nil && before.result == nil { winTick += 1 }
     }
 
     // MARK: - The wasps' turn

@@ -3,9 +3,13 @@ import UIKit
 
 @main
 struct BeeKingdomApp: App {
-    @State private var data = GameData()
+    @State private var data: GameData
+    @State private var online: OnlineHub
 
     init() {
+        let data = GameData()
+        _data = State(initialValue: data)
+        _online = State(initialValue: OnlineHub(cards: data.cards))
         Fell.register()
         // screen titles in IM Fell small caps, in the ink color
         let ink = UIColor(Theme.ink)
@@ -22,6 +26,8 @@ struct BeeKingdomApp: App {
         WindowGroup {
             RootView()
                 .environment(data)
+                .environment(online)
+                .task { await online.start() }
         }
     }
 }

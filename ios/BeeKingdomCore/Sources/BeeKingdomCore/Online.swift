@@ -157,6 +157,11 @@ public struct OnlineMatch: Codable, Hashable, Sendable {
     public var since: Date
     /// Decisions each seat let run out.
     public var timeouts: [Int]
+    /// The code the others join with, while seats are open (shown on the table).
+    public var joinCode: String? = nil
+    /// Shorter time limits, for testing (nil: `followLimit` and `turnLimit`).
+    public var followSeconds: TimeInterval? = nil
+    public var turnSeconds: TimeInterval? = nil
 
     public static let recentKept = 40
 
@@ -170,8 +175,8 @@ public struct OnlineMatch: Codable, Hashable, Sendable {
     /// When the current decision runs out.
     public var deadline: Date? {
         guard !state.isOver else { return nil }
-        if case .following = state.phase { return since.addingTimeInterval(Self.followLimit) }
-        return since.addingTimeInterval(Self.turnLimit)
+        if case .following = state.phase { return since.addingTimeInterval(followSeconds ?? Self.followLimit) }
+        return since.addingTimeInterval(turnSeconds ?? Self.turnLimit)
     }
 
     /// Small enough for Game Center's match data (64 KB): JSON, compressed.
