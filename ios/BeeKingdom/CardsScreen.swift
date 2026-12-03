@@ -1,25 +1,30 @@
 import SwiftUI
 import BeeKingdomCore
 
-/// All 40 meadow cards, two to a row, with a Nectar / Pollen filter. Tap a card to see it full size.
+/// The collection: the five hives, the Paper Nest and all 40 meadow cards, two to a row, with a filter.
+/// Tap a card to see it full size, in a deck to swipe through.
 struct CardsScreen: View {
     @Environment(GameData.self) private var data
     @State private var filter: Filter = .all
-    @State private var open: Meadow?
+    @State private var open: CollectionCard?
 
     enum Filter: String, CaseIterable, Identifiable {
-        case all = "All", nectar = "Nectar", pollen = "Pollen"
+        case all = "All", hives = "Hives", nectar = "Nectar", pollen = "Pollen"
         var id: Self { self }
     }
 
-    private var meadows: [Meadow] {
-        data.cards.meadows.filter {
+    /// What's shown: the hives first, then the meadows in card order.
+    private var cards: [CollectionCard] {
+        let hives = filter == .all || filter == .hives ? data.cards.hives.map(CollectionCard.hive) + [.nest(data.cards.paperNest)] : []
+        let meadows = data.cards.meadows.filter {
             switch filter {
             case .all: true
+            case .hives: false
             case .nectar: $0.res == .nectar
             case .pollen: $0.res == .pollen
             }
         }
+        return hives + meadows.map(CollectionCard.meadow)
     }
 
     var body: some View {
@@ -35,9 +40,9 @@ struct CardsScreen: View {
                         .pickerStyle(.segmented)
 
                         LazyVGrid(columns: [GridItem(.fixed(cardWidth), spacing: spacing), GridItem(.fixed(cardWidth))], spacing: spacing) {
-                            ForEach(meadows) { m in
-                                Button { open = m } label: {
-                                    MeadowCardView(meadow: m, width: cardWidth, compact: cardWidth < 220)
+                            ForEach(cards) { card in
+                                Button { open = card } label: {
+                                    CollectionCardView(card: card, start: data.cards.start, width: cardWidth, compact: cardWidth < 220)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -48,40 +53,117 @@ struct CardsScreen: View {
                 }
             }
             .background(Theme.background)
-            .navigationTitle("Meadows")
+            .navigationTitle("Cards")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Text("\(meadows.count) meadows")
+                    Text("\(cards.count) cards")
                         .font(.custom(Fell.italic, size: 15, relativeTo: .subheadline))
                         .foregroundStyle(Theme.muted)
                 }
             }
         }
         .fullScreenCover(item: $open) { m in
-            CardViewer(meadow: m) { open = nil }
+            CardViewer(cards: cards, start: data.cards.start, opened: m) { open = nil }
         }
     }
 }
 
-/// One card full size over a dimmed page; tap anywhere to close.
+/// The cards full size over a dimmed page, as a deck to swipe through sideways, opened on the
+/// card that was tapped. The (i) on a card explains its power; tap outside a card, or the cross,
+/// to close.
 private struct CardViewer: View {
-    let meadow: Meadow
+    let cards: [CollectionCard]
+    let start: Start
+    let opened: CollectionCard
     let close: () -> Void
+    @State private var front: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
+            let width = max(200, min(geo.size.width - 76, (geo.size.height - 110) * 5 / 7))
             VStack(spacing: 14) {
-                MeadowCardView(meadow: meadow, width: min(geo.size.width - 32, (geo.size.height - 70) * 5 / 7))
-                Text("Tap anywhere to close")
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.85))
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 10) {
+                            ForEach(cards) { card in
+                                CollectionCardView(card: card, start: start, width: width, compact: false)
+                                    .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                                        content
+                                            .scaleEffect(phase.isIdentity ? 1 : 0.9)
+                                            .rotation3DEffect(.degrees(reduceMotion ? 0 : phase.value * -22), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+                                            .opacity(phase.isIdentity ? 1 : 0.6)
+                                    }
+                                    .id(card.id)
+                            }
+                        }
+                        .scrollTargetLayout()
+                        .padding(.vertical, 24)
+                    }
+                    .contentMargins(.horizontal, max(0, (geo.size.width - width) / 2), for: .scrollContent)
+                    .scrollTargetBehavior(.viewAligned)
+                    .scrollPosition(id: $front)
+                    .scrollIndicators(.hidden)
+                    .frame(height: width * 7 / 5 + 48)
+                    .onAppear {
+                        front = opened.id
+                        proxy.scrollTo(opened.id, anchor: .center)
+                    }
+                }
+                if let k = cards.firstIndex(where: { $0.id == (front ?? opened.id) }) {
+                    Text("\(k + 1) of \(cards.count) · swipe for more")
+                        .font(.custom(Fell.italic, size: 16, relativeTo: .subheadline))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .accessibilityHidden(true)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color(red: 0.12, green: 0.09, blue: 0.03).opacity(0.6))
-        .contentShape(Rectangle())
-        .onTapGesture(perform: close)
+        .background {
+            Color(red: 0.12, green: 0.09, blue: 0.03).opacity(0.6)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: close)
+        }
+        .overlay(alignment: .topTrailing) {
+            Button("Close", systemImage: "xmark.circle.fill", action: close)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 30))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 48, height: 48)
+                .padding(.trailing, 8)
+        }
         .presentationBackground(.clear)
         .accessibilityAction(.escape, close)
+    }
+}
+
+/// A card in the collection: a hive, the wasps' Paper Nest, or a meadow.
+enum CollectionCard: Identifiable, Hashable {
+    case hive(Hive)
+    case nest(PaperNest)
+    case meadow(Meadow)
+
+    var id: String {
+        switch self {
+        case .hive(let h): "hive-\(h.id)"
+        case .nest: "paper-nest"
+        case .meadow(let m): "meadow-\(m.num)"
+        }
+    }
+}
+
+private struct CollectionCardView: View {
+    let card: CollectionCard
+    let start: Start
+    let width: CGFloat
+    let compact: Bool
+
+    var body: some View {
+        switch card {
+        case .hive(let h): HiveCardView(hive: h, start: start, width: width, compact: compact)
+        case .nest(let n): HiveCardView(nest: n, width: width, compact: compact)
+        case .meadow(let m): MeadowCardView(meadow: m, width: width, compact: compact)
+        }
     }
 }
