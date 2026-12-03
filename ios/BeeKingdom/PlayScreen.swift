@@ -113,7 +113,7 @@ struct PlayScreen: View {
                 let s = GameSession.newSolo(cards: data.cards, name: "Ann", hive: "amber", strength: strength, seed: 7)
                 switch demo {
                 case "solo-mid": s.autoplay(turns: 6)
-                case "solo-end": s.autoplay()
+                case "solo-end": s.autoplay(); s.recordDemoFinish()
                 default: break
                 }
                 saved = s
@@ -122,7 +122,7 @@ struct PlayScreen: View {
             }
             let s = GameSession.new(cards: data.cards, players: (0..<count).map { (names[$0], data.cards.hives[$0].id) }, seed: 7)
             switch demo {
-            case "end": s.autoplay()
+            case "end": s.autoplay(); s.recordDemoFinish()
             case "game": s.autoplay(turns: 1)
             case "mid": s.autoplay(turns: 3 * count)
             default: break

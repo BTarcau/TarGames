@@ -108,7 +108,7 @@
   {"id": "no-second-tries", "name": "No Second Tries", "desc": "Win without rerolling any dice.", "note": "Same as the original. The game tracks it, so there's no need to announce it."},
   {"id": "own-path", "name": "Own Path", "desc": "Win without following anyone's die.", "note": "Same as the original. The game tracks it too."},
   {"id": "wasp-swatter", "name": "Wasp Swatter", "desc": "Beat the Paper Nest in a solo game.", "note": "New. Replaces playing outside.", "isNew": true},
-  {"id": "full-hive-house", "name": "Full Hive House", "desc": "Win a game with 4 or 5 players.", "note": "New. Replaces playing at a convention.", "isNew": true},
+  {"id": "full-hive-house", "name": "Full Hive House", "desc": "Win a game with 4 players.", "note": "New. Replaces playing at a convention.", "isNew": true},
   {"id": "clean-sweep", "name": "Clean Sweep", "desc": "Win 3 games in a row.", "note": "New. Replaces playing in another country.", "isNew": true},
   {"id": "targames-champion", "name": "TarGames Champion", "desc": "Win Bee Kingdom, solve an Expert Sudoku and solve a Hard Trail.", "note": "New. Replaces the cross-game award, using our own games.", "isNew": true}
  ]

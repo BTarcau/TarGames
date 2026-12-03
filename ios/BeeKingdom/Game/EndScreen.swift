@@ -17,6 +17,7 @@ struct EndScreen: View {
             ScrollView {
                 VStack(spacing: 16) {
                     winnerBanner(result)
+                    if !session.newAwards.isEmpty { newAwards }
                     ForEach(order, id: \.self) { seat in row(seat, result: result) }
                     if result.wonOnTiebreak || result.winners.count > 1 {
                         Text(tiebreakNote(result))
@@ -66,6 +67,32 @@ struct EndScreen: View {
         }
         .padding(.top, 24)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The awards the phone's owner earned for the first time in this game.
+    private var newAwards: some View {
+        let awards = session.newAwards.compactMap { id in session.cards.awards.first { $0.id == id } }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(awards.count == 1 ? "New award" : "\(awards.count) new awards")
+                .font(.fellCaps(22, .title3))
+                .foregroundStyle(Theme.ink)
+            ForEach(Array(awards.enumerated()), id: \.element.id) { i, award in
+                HStack(spacing: 12) {
+                    AwardBadge(earned: true)
+                        .frame(width: 30, height: 34)
+                        .scaleEffect(appeared ? 1 : 0.2)
+                        .animation(reduceMotion ? nil : .spring(duration: 0.5).delay(0.3 + Double(i) * 0.15), value: appeared)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(award.name).font(.fellCaps(19, .headline)).foregroundStyle(Theme.ink)
+                        Text(award.desc).font(.fell(15, .subheadline)).foregroundStyle(Theme.muted)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .paperPanel(padding: 14)
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.Card.honeyLine, lineWidth: 2))
     }
 
     private func row(_ seat: Int, result: GameResult) -> some View {

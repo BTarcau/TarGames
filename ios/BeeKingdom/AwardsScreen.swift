@@ -1,42 +1,156 @@
 import SwiftUI
+import GameKit
 import BeeKingdomCore
 
-/// The 15 awards. Earned ones fill with honey; none can be earned until the game is playable.
+/// Your stats over every Bee Kingdom game on this phone, then the 15 awards, earned ones first.
 struct AwardsScreen: View {
     @Environment(GameData.self) private var data
-    private let earned: Set<String> = []
+    private var store: RecordStore { RecordStore.shared }
 
     var body: some View {
+        let record = store.record
+        let awards = data.cards.awards
+        let earned = awards.filter { record.earned[$0.id] != nil }
+        let rest = awards.filter { record.earned[$0.id] == nil }
         NavigationStack {
-            List(data.cards.awards) { award in
-                HStack(spacing: 12) {
-                    AwardBadge(earned: earned.contains(award.id))
-                        .frame(width: 30, height: 34)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(award.name)
-                            .font(.custom(Fell.smallCaps, size: 18, relativeTo: .headline))
-                            .foregroundStyle(Theme.ink)
-                        Text(award.desc)
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.muted)
+            List {
+                Section {
+                    StatsPanel(record: record, hives: data.cards.hives)
+                        .listRowBackground(Theme.panel)
+                    if GKLocalPlayer.local.isAuthenticated {
+                        Button {
+                            GKAccessPoint.shared.trigger(state: .leaderboards) {}
+                        } label: {
+                            Label("Leaderboards and achievements", systemImage: "trophy")
+                                .font(.fell(17))
+                                .foregroundStyle(Theme.accent)
+                        }
+                        .listRowBackground(Theme.panel)
                     }
+                } header: {
+                    sectionTitle("Your games")
                 }
-                .padding(.vertical, 4)
-                .listRowBackground(Theme.panel)
-                .accessibilityElement(children: .combine)
-                .accessibilityValue(earned.contains(award.id) ? "Earned" : "Not earned yet")
+                Section {
+                    ForEach(earned + rest) { award in
+                        AwardRow(award: award, earnedOn: record.earned[award.id])
+                            .listRowBackground(Theme.panel)
+                    }
+                } header: {
+                    sectionTitle("Awards")
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background)
             .navigationTitle("Awards")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Text("\(earned.count) of \(data.cards.awards.count)")
+                    Text("\(earned.count) of \(awards.count)")
                         .font(.custom(Fell.italic, size: 15, relativeTo: .subheadline))
                         .foregroundStyle(Theme.muted)
                 }
             }
+            .task { await store.reportToGameCenter() }
         }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.fellCaps(19, .headline))
+            .foregroundStyle(Theme.muted)
+            .textCase(nil)
+    }
+}
+
+/// Games, wins and the rest, in a grid of small figures.
+private struct StatsPanel: View {
+    let record: PlayerRecord
+    let hives: [Hive]
+
+    var body: some View {
+        if record.games == 0 {
+            Text("Finish a game and your wins, best score and favorite hive show up here.")
+                .font(.fellItalic(16, .subheadline))
+                .foregroundStyle(Theme.muted)
+                .padding(.vertical, 6)
+        } else {
+            let favorite = record.favoriteHive.flatMap { id in hives.first { $0.id == id } }
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
+                GridRow {
+                    figure("\(record.games)", "games")
+                    figure("\(record.wins)", record.wins == 1 ? "win" : "wins")
+                    figure("\(record.games > 0 ? record.wins * 100 / record.games : 0)%", "won")
+                }
+                GridRow {
+                    figure("\(record.bestScore)", "best score")
+                    figure("\(record.totalScore / max(record.games, 1))", "average")
+                    figure("\(record.bestStreak)", "best run of wins")
+                }
+                GridRow {
+                    figure("\(record.meadowsClaimed)", "meadows claimed")
+                    figure("\(record.soloWins)/\(record.soloGames)", "wasps beaten")
+                    figure("\(record.onlineWins)/\(record.onlineGames)", "online wins")
+                }
+            }
+            .padding(.vertical, 6)
+            if let favorite {
+                HStack(spacing: 8) {
+                    BeeToken(color: Color(hexString: favorite.color), size: 22)
+                    Text("Favorite hive: \(favorite.name)")
+                        .font(.fell(16, .subheadline))
+                        .foregroundStyle(Theme.ink)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func figure(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value)
+                .font(.fellCaps(24, .title2))
+                .monospacedDigit()
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label)
+                .font(.fellItalic(13, .caption))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct AwardRow: View {
+    let award: Award
+    let earnedOn: Date?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AwardBadge(earned: earnedOn != nil)
+                .frame(width: 30, height: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(award.name)
+                    .font(.custom(Fell.smallCaps, size: 18, relativeTo: .headline))
+                    .foregroundStyle(Theme.ink)
+                Text(award.desc)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                if let earnedOn {
+                    Text("Earned \(earnedOn.formatted(date: .abbreviated, time: .omitted))")
+                        .font(.fellItalic(13, .caption))
+                        .foregroundStyle(Theme.Card.honeyLine)
+                } else if award.id == Awards.targamesChampion {
+                    Text("Comes once Sudoku and Trail are in the app.")
+                        .font(.fellItalic(13, .caption))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(earnedOn != nil ? "Earned" : "Not earned yet")
     }
 }
 

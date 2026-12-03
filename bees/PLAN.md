@@ -2,7 +2,7 @@
 
 **Decided 2026-12-03:** Bee Kingdom will be a native iPhone app written in Swift (SwiftUI), for the App Store. The web pages in `bees/` and `design/` stay as the design prototype and card reference; the app is built in a new `ios/` folder.
 
-Where things stand: Phases 0–3 are done, and Phase 4 (online play) is built and tested on simulators; a first game on real devices (an iPhone and an iPad, through Game Center) worked; a fuller test with three players is still to come (see Phase 4). The app runs with all 40 painted cards, in light and dark mode; pass-and-play, solo against the Paper Nest and online play each on their own iPhone.
+Where things stand: Phases 0–3 are done; Phase 5 (awards and stats) is built, with its Game Center achievements and leaderboards still to set up in App Store Connect. Phase 4 (online play) is built and tested on simulators; a first game on real devices (an iPhone and an iPad, through Game Center) worked; a fuller test with three players is still to come (see Phase 4). The app runs with all 40 painted cards, in light and dark mode; pass-and-play, solo against the Paper Nest and online play each on their own iPhone.
 
 **Decided 2026-12-03:** the iPhone app ships as **TarGames**, with Bee Kingdom as one game inside it (Sudoku and Trail may join later). Bundle ID `com.targames.app` on the Ben Tarcau developer team (T5C5GL2LW4), App Store Connect record "TarGames" (SKU `targames`) with Game Center on.
 
@@ -193,11 +193,22 @@ The other choice is our own Cloudflare server, like the family leaderboard. It w
 
 **Real-device test, 2026-12-03:** an online game between the iPhone 18 Pro Max (Bee One) and Lilly's iPad (Bee Two), signed in to Game Center with sandbox accounts and installed from Xcode, worked. Still to try: a third player, the join code, the 5-hour pass and a phone on mobile data.
 
-## Phase 5 — Awards, stats and leaderboard
+## Phase 5 — Awards, stats and leaderboard (built 2026-12-03; Game Center side still to set up)
 
 - The 15 awards, checked at game end by the engine, shown on an Awards screen and also as Game Center achievements.
 - Stats: games, wins, best score, favorite hive, meadows claimed.
 - A Game Center leaderboard (wins, best score; solo vs the Paper Nest as its own board).
+
+**How it ended up:**
+
+- **Engine** (`Record.swift` in BeeKingdomCore): `Awards.earned(in:seat:engine:hour:)` checks one finished game; `PlayerRecord` keeps the stats (games, wins, best and average score, best run of wins, meadows claimed, favorite hive, solo and online records) and the awards with the date each was first earned. A game is counted once by its id, so an online game that's opened again isn't counted twice. Clean Sweep comes from the run of wins. Tests in `RecordTests.swift`; all 83 engine tests pass.
+- **Whose record:** the phone owner's. In solo that's you; online, your own seat; in pass-and-play, the seat with the name the owner typed for themselves (the first seat if none matches). Other players at the table aren't tracked on this phone.
+- **Award changes:** Full Hive House is now "Win a game with 4 players" (the game goes up to 4). TarGames Champion stays on the list but can't be earned until Sudoku and Trail are in the app.
+- **App:** `RecordStore.swift` saves the record (`bee-kingdom-record.json`). The end screen shows "New award" with each award earned for the first time. The Awards tab starts with "Your games" (the stats) and lists earned awards first, with the date. Debug builds count a `-demo end` / `-demo solo-end` game, so these screens can be checked.
+- **Game Center:** when signed in, the app reports every earned award as an achievement and sends three scores; it sends them again whenever the Awards tab opens, which catches up on games played while signed out. A "Leaderboards and achievements" button opens Game Center. **To do in App Store Connect** (TarGames → Features → Game Center), with these exact ids:
+  - Leaderboards (classic, high score is best, integer): `bk.wins` (total wins), `bk.best_score` (best score in a game), `bk.solo_best` (best score beating the Paper Nest).
+  - Achievements (one each, 100 points split as you like, not hidden): `bk.` + the award id with `_` for `-`, e.g. `bk.not_a_drop_spilled`, `bk.by_a_whisker`, `bk.empty_combs`, `bk.small_but_mighty`, `bk.only_the_finest`, `bk.wildflower_mix`, `bk.queen_of_the_meadow`, `bk.overflowing`, `bk.night_shift`, `bk.no_second_tries`, `bk.own_path`, `bk.wasp_swatter`, `bk.full_hive_house`, `bk.clean_sweep`, `bk.targames_champion`. Each needs a name, a description, and a 512×512 (or 1024×1024) image.
+- Until those exist, Game Center turns the reports down quietly; the awards and stats on the phone work regardless.
 
 ## Phase 6 — Polish
 

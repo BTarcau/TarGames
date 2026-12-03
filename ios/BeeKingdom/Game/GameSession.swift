@@ -165,7 +165,10 @@ final class GameSession: Identifiable {
         if (after.turn != before.turn || isReroll(action)) && nestEvents.isEmpty { rollTick += 1 }
         let claims = { (s: GameState) in s.players.reduce(0) { $0 + $1.claimed.count } }
         if claims(after) > claims(before) { claimTick += 1 }
-        if after.result != nil && before.result == nil { winTick += 1 }
+        if after.result != nil && before.result == nil {
+            winTick += 1
+            if savesToDisk && showsNest { recordFinish(after, seat: ownerSeat, gameID: UUID().uuidString) }
+        }
         if !nestEvents.isEmpty, before.active != nest {
             var nestTurn = before
             nestTurn.turn += 1
@@ -215,6 +218,34 @@ final class GameSession: Identifiable {
         let claims = { (s: GameState) in s.players.reduce(0) { $0 + $1.claimed.count } }
         if claims(after) > claims(before) { claimTick += 1 }
         if after.result != nil && before.result == nil { winTick += 1 }
+        // Counted once per match, however often the finished game is opened again.
+        if after.result != nil, let online { recordFinish(after, seat: online.localSeat, gameID: "gc:" + online.id) }
+    }
+
+    // MARK: - Awards and stats
+
+    /// Awards this phone's owner earned for the first time in this game, for the end screen.
+    private(set) var newAwards: [String] = []
+
+    /// The owner's seat in a game on this phone: you in solo, else the seat with the name the
+    /// owner gave themselves (the first seat if none matches).
+    var ownerSeat: Int {
+        if let solo = state.solo { return solo.player }
+        let me = OwnerName.saved.lowercased()
+        return names.firstIndex { !me.isEmpty && $0.trimmingCharacters(in: .whitespaces).lowercased() == me } ?? 0
+    }
+
+    /// Counts a game played to the end at random (the `-demo end` launch argument), so the end
+    /// screen and the Awards tab can be checked. Debug builds only.
+    func recordDemoFinish() {
+        #if DEBUG
+        if let _ = state.result { recordFinish(state, seat: ownerSeat, gameID: UUID().uuidString) }
+        #endif
+    }
+
+    private func recordFinish(_ state: GameState, seat: Int, gameID: String) {
+        let new = RecordStore.shared.finished(state, seat: seat, gameID: gameID, engine: engine)
+        if !new.isEmpty { newAwards = new }
     }
 
     // MARK: - The wasps' turn

@@ -7,8 +7,11 @@ import GameKit
 enum OwnerName {
     private static let key = "ownerName"
 
+    /// The name the owner last typed for themselves ("" if never).
+    static var saved: String { UserDefaults.standard.string(forKey: key) ?? "" }
+
     static var suggestion: String {
-        let saved = UserDefaults.standard.string(forKey: key) ?? ""
+        let saved = saved
         if !saved.isEmpty { return saved }
         let player = GKLocalPlayer.local
         return player.isAuthenticated ? String(player.displayName.prefix(16)) : ""
