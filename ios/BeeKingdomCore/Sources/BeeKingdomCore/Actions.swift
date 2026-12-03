@@ -20,7 +20,7 @@ public enum Action: Codable, Hashable, Sendable {
 }
 
 /// What a die (or a followed die) does.
-public enum Effect: Codable, Hashable, Sendable {
+public indirect enum Effect: Codable, Hashable, Sendable {
     /// Fly a bee. Landing on a flower may use that meadow's power right away (`power` nil = don't).
     case fly(bee: Int, to: Destination, power: PowerTarget?)
     /// Sip Nectar or Dust Pollen.
@@ -31,11 +31,44 @@ public enum Effect: Codable, Hashable, Sendable {
     case usePower(meadow: Int, PowerTarget)
 }
 
-/// The choice inside a power, when it needs one.
-public enum PowerTarget: Codable, Hashable, Sendable {
+/// The choices inside a meadow power. Which ones a power takes is in `Power`.
+public indirect enum PowerTarget: Codable, Hashable, Sendable {
+    /// The power needs no choice.
     case nothing
+    /// One of your bees.
     case bee(Int)
-    case fly(bee: Int, to: Destination)
+    /// Lilac Bush: one of your bees goes down a step so another goes up one.
+    case bees(down: Int, up: Int)
+    /// Another hive's bee.
+    case otherBee(seat: Int, bee: Int)
+    /// Thistle Hill: bees of two different other hives.
+    case otherBees(seat: Int, bee: Int, seat2: Int, bee2: Int)
+    /// Sage Garden: fly two different bees of yours.
+    case flyTwo(bee: Int, to: Destination, bee2: Int, to2: Destination)
+    /// Foxglove Glen: a bee on a claim track moves to another meadow's track, keeping its steps.
+    case move(bee: Int, to: Int)
+    /// Yarrow Bank: a bee on a claim track comes home and you gain its steps in this resource.
+    case callHome(bee: Int, gain: Resource)
+    /// How much to convert (Rosemary Hedge, Aster Ridge).
+    case amount(Int)
+    /// Another hive (to take from).
+    case hive(Int)
+    /// Marigold Terrace: grow, paying this much Nectar and the rest in Pollen.
+    case grow(nectar: Int)
+    /// Unused dice (to reroll, or to set aside).
+    case dice([Int])
+    /// Goldenrod Ditch: turn an unused die to this face.
+    case setDie(Int, Face)
+    /// Linden Lane: use one of your used dice again.
+    case reuse(die: Int, Effect)
+    /// Orange Grove: take any action.
+    case action(Face, Effect)
+    /// Bee Balm Border, Pumpkin Patch: use another hive's claimed meadow's power.
+    case borrow(seat: Int, meadow: Int, PowerTarget)
+    /// Poppy Meadow: use the power of a meadow on the table.
+    case table(meadow: Int, PowerTarget)
+    /// Calendula Bed: swap this meadow (with no bees on it) for a new one from the deck.
+    case swap(meadow: Int)
 }
 
 /// Numbers the rulebook sets that aren't printed on cards. Change them here.
@@ -47,8 +80,6 @@ public struct Rules: Codable, Hashable, Sendable {
     /// Meadows face up on the table: number of players plus this.
     public var extraMeadows = 2
     public var missionsDealt = 2
-    /// Used while a mission's bonus is still blank in cards.json.
-    public var placeholderMissionBonus = 3
 
     public init() {}
 }
@@ -57,41 +88,4 @@ public enum EngineError: Error, Equatable, Sendable {
     case notYourTurn
     case illegal(Action)
     case gameOver
-}
-
-/// A meadow power: what Tend the Garden (or landing on the flower) does. Written in cards.json's
-/// `power` field as a short code. Codes this engine doesn't know yet do nothing and aren't offered.
-public enum Power: Hashable, Sendable {
-    /// "nectar+2", "pollen+1"
-    case gain(Resource, Int)
-    /// "dance", "buzz" (one bee up a track of that kind) or "advance" (any track)
-    case advance(ClaimTrack?)
-    /// "fly": fly a bee, without that landing using a power.
-    case fly
-
-    public init?(code: String?) {
-        guard let code = code?.trimmingCharacters(in: .whitespaces).lowercased(), !code.isEmpty else { return nil }
-        switch code {
-        case "dance": self = .advance(.waggleDance)
-        case "buzz": self = .advance(.buzz)
-        case "advance": self = .advance(nil)
-        case "fly": self = .fly
-        default:
-            let parts = code.split(separator: "+")
-            guard parts.count == 2, let n = Int(parts[1]), n > 0 else { return nil }
-            switch parts[0] {
-            case "nectar": self = .gain(.nectar, n)
-            case "pollen": self = .gain(.pollen, n)
-            default: return nil
-            }
-        }
-    }
-}
-
-extension Meadow {
-    /// Points, with a stand-in until the real number comes from the card photos.
-    public var value: Int { points ?? 2 + num % 3 }
-    /// Steps on the claim track, with a stand-in until the real number comes from the photos.
-    public var length: Int { trackLen ?? 2 + (num / 3) % 3 }
-    public var parsedPower: Power? { Power(code: power) }
 }

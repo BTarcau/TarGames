@@ -47,9 +47,9 @@ A pure state machine: `newGame(players:seed:)`, `legalActions(for:)`, `apply(_:)
 
 **Done when:** random games always finish with a winner and no illegal state.
 
-**How it ended up:** `Engine` in `ios/BeeKingdomCore/Sources/BeeKingdomCore/`: `newGame(hives:seed:)`, `legalActions(in:for:)`, `apply(_:by:to:)`. The state (`GameState`) is a plain value that can be saved as JSON and sent to another phone; the dice come from a seeded generator kept inside it. `swift test` in `ios/BeeKingdomCore` runs 25 tests: one per rule, plus 2,000 random games (400 for each of 1–5 players) that check after every move that no meadow is lost or doubled, resources stay between 0 and 7, and every game ends with a winner. Random games last about 20–27 rounds with 2–5 players.
+**How it ended up:** `Engine` in `ios/BeeKingdomCore/Sources/BeeKingdomCore/`: `newGame(hives:seed:)`, `legalActions(in:for:)`, `apply(_:by:to:)`. The state (`GameState`) is a plain value that can be saved as JSON and sent to another phone; the dice come from a seeded generator kept inside it. `swift test` in `ios/BeeKingdomCore` runs a test per rule, a test per meadow power (40), plus 2,000 random games (400 for each of 1–5 players) that check after every move that no meadow is lost or doubled, resources stay between 0 and 7, and every game ends with a winner, and 200 more games that must use every one of the 40 powers. The random player plays aimlessly (it picks powers often and climbs tracks only a third of the time it can), so its games average 25–54 rounds and can run past 200; real games should be far shorter. Run the tests optimized, about 2 minutes: `swift test -c release -Xswiftc -enable-testing` (a plain `swift test` debug build takes about 12).
 
-Stand-ins until the card photos are in (Phase 3): a meadow with blank points is worth 2–4 and its track is 2–4 steps; a blank mission bonus is 3. Powers are short codes in the `power` field of `cards.json`: `nectar+2`, `pollen+1`, `dance`, `buzz`, `advance` (any track), `fly`. Other codes do nothing until written.
+**Real card data (2026-12-03):** the stand-ins are gone. Points and track lengths come from `cards.json` (points follow track length: 1, 2, 3, 5, 7 for 1–5 steps), and `Engine` refuses a card file with blanks. The `power` text in `cards.json` is what players read; what each power does is in `MeadowPowers.table` in `Powers.swift`, keyed by meadow number. Powers that hold another action (Orange Grove, Linden Lane, Bee Balm Border, Pumpkin Patch, Poppy Meadow) can't reach another such power, so a chain always ends. Missions: the 12 in `cards.json`, each with its bonus; with 3 or more players, a tie for most (or fewest) gets the card's tie bonus. "First Light" goes to the first hive to reach 21, remembered by the engine.
 
 Rule choices to check against the rulebook (each is one number or line in `Rules` or `Engine`):
 - A reroll costs 1 Nectar and rerolls any of your unused dice. Following costs 1 Pollen.
@@ -59,8 +59,26 @@ Rule choices to check against the rulebook (each is one number or line in `Rules
 - Growing the hive is paid all in Nectar or all in Pollen, adds bees at once and dice from your next turn.
 - Followers decide one at a time in seat order after the active player.
 - Ties: most meadows claimed, then most Nectar and Pollen left; still tied means a shared win.
-- "Most" missions need at least one, and a tie for the most counts for everyone tied.
+- "Most" missions need at least one. A tie for most or fewest counts for everyone tied: the tie bonus with 3+ players, and the full bonus with 2 players (the card doesn't say).
+- Perfect Balance needs at least one meadow of each kind (0 and 0 doesn't count).
 - Hives don't have their own actions yet, so Tend the Garden only uses claimed meadows' powers.
+- Landing on a flower may use that meadow's power right away (always-on powers do nothing when landed on).
+
+Power choices where the original card is unclear:
+- Conversions (Rosemary Hedge, Aster Ridge) are 1 for 1, any amount from 1 up.
+- Thistle Hill pushes bees of two different other hives back 1 step each, so it does nothing in a 2-player game.
+- Lilac Bush moves two of your own bees: one down a step, another up a step.
+- "1 step up any track" (Apple Orchard) is your own bee.
+- Yarrow Bank: the bee's steps come back as one resource of your choice.
+- Lily of the Valley and Crocus Hollow count the hives that followed one of your dice this turn (each hive once).
+- Linden Lane reuses one of your dice used this turn, not one spent in the Honey Press or set aside. Others can't follow the reused die, only the Garden die that used it.
+- Cosmos Garden's reroll costs nothing.
+- Borage Bed's discount applies only when no hive is smaller than yours (a tie for smallest counts).
+- Push-backs only pick bees above the bottom step, and never go below it.
+- Foxglove Glen only moves a bee to a track longer than its steps, so it doesn't claim on arrival.
+- Rhododendron Walk: the other hives' bees are picked for them, the one closest to claiming its meadow (lowest-numbered on a tie). Phase 2 could let each hive choose.
+- Calendula Bed puts the swapped meadow on the bottom of the deck. Taking it out of the game let random games run the deck dry and stall.
+- Orange Grove: the others follow the action you chose, for free, instead of the Garden die. Powers that work on dice (Linden Lane, Goldenrod Ditch, Cosmos Garden, Mustard Field) only work on your own turn.
 
 ## Phase 2 — Playable on one phone (pass-and-play, for testing)
 
@@ -75,8 +93,8 @@ Rule choices to check against the rulebook (each is one number or line in `Rules
 
 ## Phase 3 — Card numbers and the solo Paper Nest
 
-- Fill points, powers, track lengths and mission rewards in `cards.json` from the photos.
-- Write each card's power and a test for it.
+- ✓ Points, powers, track lengths, mission bonuses and hive levels filled in `cards.json` from the original cards (2026-12-03).
+- ✓ Each card's power written (`MeadowPowers` in `Powers.swift`) with a test for it (`PowerTests.swift`).
 - The Paper Nest (solo wasps), played automatically with a short animation.
 
 **Done when:** no blanks left, and a solo game against the Paper Nest plays through.
@@ -106,7 +124,7 @@ The other choice is our own Cloudflare server, like the family leaderboard. It w
 - Animations: dice rolling, bees flying to meadows, track steps, the claim, confetti for the winner.
 - Sounds, a first-game walkthrough and a rules screen.
 - Accessibility: VoiceOver labels, Dynamic Type for the text outside the cards, color-blind-safe Nectar/Pollen (shape and color), Reduce Motion.
-- Odd card powers left over from Phase 3; balance tweaks from real games.
+- Balance tweaks from real games.
 
 ## Phase 7 — TestFlight and the App Store
 

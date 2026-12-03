@@ -15,13 +15,57 @@ func started(_ engine: Engine, players: Int = 2, seed: UInt64 = 1) throws -> Gam
 /// Sets the active player's dice.
 func withDice(_ s: GameState, _ faces: [Face]) -> GameState {
     var s = s
-    s.dice = faces.map { Die(face: $0, used: false) }
+    s.dice = faces.map { Die(face: $0) }
     return s
 }
 
 /// A meadow on the table whose track is this kind.
 func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
     s.table.first { engine.meadow($0).track == track }
+}
+
+func missionIndex(_ name: String) -> Int { cardSet.missions.firstIndex { $0.name == name }! }
+
+// MARK: - Card data
+
+@Test func everyMeadowHasNumbersAndAPower() {
+    for m in cardSet.meadows {
+        #expect(m.points != nil && m.trackLen != nil && m.power != nil && m.originalCard != nil, "\(m.name)")
+        #expect(MeadowPowers.table[m.num] != nil, "\(m.name) has no power in MeadowPowers")
+    }
+    #expect(Set(MeadowPowers.table.keys) == Set(1...40))
+    #expect(Set(MeadowPowers.table.filter { $0.value.isAlwaysOn }.keys) == [10, 21])
+}
+
+@Test func pointsFollowTrackLength() {
+    let byLength = [1: 1, 2: 2, 3: 3, 4: 5, 5: 7]
+    for m in cardSet.meadows { #expect(byLength[m.trackLen!] == m.points, "\(m.name)") }
+}
+
+/// The resource or track a power names matches its wording on the card.
+@Test func powersMatchTheirWording() {
+    func name(_ r: Resource) -> String { r == .nectar ? "Nectar" : "Pollen" }
+    for m in cardSet.meadows {
+        let text = m.power!
+        switch MeadowPowers.table[m.num]! {
+        case .gain(let r, let n): #expect(text == "Gain \(n) \(name(r)).", "\(m.name)")
+        case .gainAndShare(let r), .steal(let r), .perFollower(let r), .perBeeHome(let r), .borrow(let r):
+            #expect(text.contains(name(r)), "\(m.name)")
+        case .advance(let t, let steps, _), .pushBack(let t, let steps, _):
+            #expect(text.contains(steps == 1 ? "1 step" : "\(steps) steps"), "\(m.name)")
+            if let t { #expect(text.contains(t.name), "\(m.name)") } else { #expect(text.contains("any track"), "\(m.name)") }
+        case .convert(let from, let to): #expect(text.contains("your \(name(from)) into \(name(to))"), "\(m.name)")
+        default: break
+        }
+    }
+}
+
+@Test func missionsAreTheTwelveTheEngineKnows() {
+    #expect(cardSet.missions.map(\.name) == ["Big Bouquet", "Royal Jelly", "Nectar Hoarder", "Pollen Packer",
+        "First Light", "Home by Dusk", "Loudest Buzz", "Dance Captain", "Quiet Corner", "Busy Bees",
+        "Perfect Balance", "Full Combs"])
+    #expect(Set(cardSet.missions.map(\.name)) == Engine.missionNames)
+    for m in cardSet.missions { #expect(m.bonus != nil, "\(m.name)") }
 }
 
 // MARK: - Setup
@@ -71,7 +115,7 @@ func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
     let engine = Engine(cards: cardSet)
     var s = try started(engine, players: 1)
     let m = try #require(tableMeadow(engine, s, track: .waggleDance))
-    let len = engine.meadow(m).length
+    let len = engine.length(m)
     s = withDice(s, [.fly] + Array(repeating: .dance, count: len))
     s = try engine.apply(.useDie(0, .fly(bee: 0, to: .track(m), power: nil)), by: 0, to: s)
     #expect(s.players[0].bees[0] == .track(m, step: 0))
@@ -81,14 +125,14 @@ func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
     #expect(s.players[0].claimed == [m])
     #expect(s.players[0].bees[0] == .home)
     #expect(!s.table.contains(m) && s.table.count == 3 && s.deck.count == 36)
-    #expect(engine.score(s.players[0]) == engine.meadow(m).value)
+    #expect(engine.score(s.players[0]) == engine.value(m))
 }
 
 @Test func claimingSendsEveryBeeAtThatMeadowHome() throws {
     let engine = Engine(cards: cardSet)
     var s = try started(engine)
     let m = try #require(tableMeadow(engine, s, track: .buzz))
-    s.players[0].bees[0] = .track(m, step: engine.meadow(m).length - 1)
+    s.players[0].bees[0] = .track(m, step: engine.length(m) - 1)
     s.players[1].bees = [.flower(m), .track(m, step: 0)]
     s.players[1].pollen = 0  // so seat 1 can't follow
     s = withDice(s, [.buzz])
@@ -135,6 +179,7 @@ func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
     var s = withDice(try started(engine, players: 1), [.fly, .fly, .fly, .nectar, .pollen])
     s = try engine.apply(.press(spend: [0, 1], die: 2, face: .garden), by: 0, to: s)
     #expect(s.dice.map(\.used) == [true, true, false, false, false])
+    #expect(s.dice.map(\.spent) == [true, true, false, false, false])
     #expect(s.dice[2].face == .garden)
     #expect(throws: EngineError.self) { try engine.apply(.press(spend: [2, 3], die: 4, face: .fly), by: 0, to: s) }
     // A used die can't go in again.
@@ -143,21 +188,50 @@ func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
     #expect(!engine.isLegal(.press(spend: [0, 1], die: 2, face: .buzz), in: t, for: 0))
 }
 
-@Test func growingCostsOneResourceAndAddsBeesDiceAndPoints() throws {
+// MARK: - Hive levels
+
+@Test func hiveLevelsAddADieOrABeeInTurn() {
+    let levels = cardSet.levels
+    #expect(levels.map(\.dice) == [4, 5, 5, 6, 6, 7])
+    #expect(levels.map(\.bees) == [2, 2, 3, 3, 4, 4])
+    #expect(levels.map(\.points) == [0, 1, 2, 3, 5, 8])
+    #expect(levels.map(\.cost) == [nil, 2, 3, 4, 5, 6])
+    for i in 1..<levels.count {
+        let more = (levels[i].dice - levels[i - 1].dice) + (levels[i].bees - levels[i - 1].bees)
+        #expect(more == 1, "\(levels[i].name)")
+    }
+}
+
+@Test func growingAddsBeesAtOnceAndDiceFromTheNextTurn() throws {
     let engine = Engine(cards: cardSet)
     var s = try started(engine)
     #expect(engine.legalActions(in: s, for: 0).contains(.grow(pay: .nectar)))   // 2 Nectar, cost 2
     #expect(!engine.legalActions(in: s, for: 0).contains(.grow(pay: .pollen)))  // 1 Pollen
+    // Cell: one more die, no more bees.
     s = try engine.apply(.grow(pay: .nectar), by: 0, to: s)
     #expect(s.players[0].level == 1 && s.players[0].nectar == 0)
-    #expect(s.players[0].bees.count == cardSet.levels[1].bees)
-    #expect(engine.score(s.players[0]) == cardSet.levels[1].points)
-    // More dice from the next turn.
-    s.players[0].level = 2
+    #expect(s.players[0].bees.count == 2)
+    #expect(s.dice.count == 4)                                   // not this turn
+    #expect(engine.score(s.players[0]) == 1)
+    // Comb: one more bee, straight away.
+    s.players[0].pollen = 3
+    s = try engine.apply(.grow(pay: .pollen), by: 0, to: s)
+    #expect(s.players[0].level == 2 && s.players[0].pollen == 0)
+    #expect(s.players[0].bees == [.home, .home, .home])
+    // Next turn's roll uses the new level.
     s = try engine.apply(.endTurn, by: 0, to: s)
     s.players[1].pollen = 0
     s = try engine.apply(.endTurn, by: 1, to: s)
-    #expect(s.dice.count == cardSet.levels[2].dice)
+    #expect(s.dice.count == 5)
+}
+
+@Test func theTopLevelCantGrowFurther() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try started(engine)
+    s.players[0].level = 5
+    s.players[0].nectar = 7
+    #expect(engine.growCost(0, s) == nil)
+    #expect(!engine.legalActions(in: s, for: 0).contains(.grow(pay: .nectar)))
 }
 
 // MARK: - Following
@@ -168,13 +242,14 @@ func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
     s.players[1].pollen = 1
     s.players[2].pollen = 0   // can't pay, so skipped
     s = try engine.apply(.useDie(0, .gather), by: 0, to: s)
-    #expect(s.phase == .following(face: .nectar, queue: [1]))
+    #expect(s.phase == .following(face: .nectar, queue: [1], cost: 1))
     #expect(s.decider == 1)
     #expect(throws: EngineError.notYourTurn) { try engine.apply(.endTurn, by: 0, to: s) }
     #expect(engine.legalActions(in: s, for: 1) == [.pass, .follow(.gather)])
     s = try engine.apply(.follow(.gather), by: 1, to: s)
     #expect(s.players[1].pollen == 0 && s.players[1].nectar == 4)   // 2 bees at home
     #expect(s.players[1].stats.follows == 1)
+    #expect(s.followedBy == [1])
     #expect(s.phase == .playing && s.decider == 0)
 }
 
@@ -187,84 +262,85 @@ func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
     #expect(s.phase == .playing)   // seat 1 has no bee on a Waggle Dance track
 }
 
-// MARK: - Powers
-
-@Test func powerCodesParse() {
-    #expect(Power(code: "nectar+2") == .gain(.nectar, 2))
-    #expect(Power(code: "Pollen+1") == .gain(.pollen, 1))
-    #expect(Power(code: "dance") == .advance(.waggleDance))
-    #expect(Power(code: "advance") == .advance(nil))
-    #expect(Power(code: "fly") == .fly)
-    #expect(Power(code: nil) == nil)
-    #expect(Power(code: "something odd") == nil)
-}
-
-@Test func tendTheGardenUsesAClaimedMeadowsPower() throws {
-    let engine = Engine(cards: cardSet, powers: [5: .gain(.pollen, 2)])
-    var s = withDice(try started(engine, players: 1), [.garden])
-    #expect(engine.effects(for: .garden, seat: 0, in: s).isEmpty)
-    s.players[0].claimed = [5]
-    s = try engine.apply(.useDie(0, .usePower(meadow: 5, .nothing)), by: 0, to: s)
-    #expect(s.players[0].pollen == 3)
-}
-
 @Test func landingOnAFlowerMayUseItsPower() throws {
-    let engine = Engine(cards: cardSet, powers: [1: .gain(.nectar, 3)])
+    let engine = Engine(cards: cardSet)
     var s = withDice(try started(engine, players: 1), [.fly, .fly])
-    s.table = [1, 2, 3]
+    s.table = [2, 21, 6]   // Gain 2 Nectar; always on; uses dice
     let options = engine.effects(for: .fly, seat: 0, in: s)
-    #expect(options.contains(.fly(bee: 0, to: .flower(1), power: .nothing)))
-    #expect(!options.contains(.fly(bee: 0, to: .flower(2), power: .nothing)))
-    s = try engine.apply(.useDie(0, .fly(bee: 0, to: .flower(1), power: .nothing)), by: 0, to: s)
-    #expect(s.players[0].nectar == 5)
+    #expect(options.contains(.fly(bee: 0, to: .flower(2), power: .nothing)))
+    #expect(!options.contains { if case .fly(_, .flower(21), .some) = $0 { true } else { false } })
+    s = try engine.apply(.useDie(0, .fly(bee: 0, to: .flower(2), power: .nothing)), by: 0, to: s)
+    #expect(s.players[0].nectar == 4)
+    #expect(s.players[0].bees[0] == .flower(2))
 }
 
 // MARK: - Missions and the end
 
-@Test func everyMissionCanBeChecked() throws {
-    let names = Set(cardSet.meadows.map(\.name))
-    for m in cardSet.missions where m.goal.hasPrefix("Claim ") && m.name != "Big Bouquet" {
-        let (need, list) = try #require(Engine.claimList(m.goal), "\(m.name)")
-        #expect(need == 2)
-        #expect(list.isSubset(of: names), "\(m.name): \(list.subtracting(names))")
-    }
-}
-
 @Test func missionChecks() throws {
     let engine = Engine(cards: cardSet)
-    var s = try started(engine)
-    func met(_ name: String, _ seat: Int) -> Bool {
-        engine.missionMet(cardSet.missions.firstIndex { $0.name == name }!, by: seat, in: s)
+    var s = try started(engine, players: 3)
+    func pts(_ name: String, _ seat: Int) -> Int {
+        s.players[seat].mission = missionIndex(name)
+        return engine.missionPoints(for: seat, in: s)
     }
-    #expect(!met("Big Bouquet", 0))           // nobody has any
-    s.players[0].claimed = [25, 35]           // Crocus Hollow, Snowdrop Glade
-    s.players[1].claimed = [1]
-    #expect(met("Spring Fling", 0) && !met("Spring Fling", 1))
-    #expect(met("Big Bouquet", 0) && !met("Big Bouquet", 1))
-    #expect(met("Pollen Packer", 0) && met("Nectar Hoarder", 1))
-    #expect(!met("Royal Jelly", 0) && !met("Royal Jelly", 1))  // everyone on the first level: no one
-    s.players[1].level = 2
-    #expect(met("Royal Jelly", 1) && !met("Royal Jelly", 0))
-    #expect(!met("Busy Bees", 0))
+    for p in s.players.indices { s.players[p].nectar = 0; s.players[p].pollen = 0 }
+
+    #expect(pts("Big Bouquet", 0) == 0)                 // nobody has any
+    s.players[0].claimed = [5, 4]                        // Waggle Dance, Buzz
+    s.players[1].claimed = [2, 31]                       // Waggle Dance, Waggle Dance
+    #expect(pts("Big Bouquet", 0) == 2)                  // tied with seat 1, 3 players: tie bonus
+    #expect(pts("Quiet Corner", 2) == 3)                 // nobody has fewer than 0
+    #expect(pts("Quiet Corner", 0) == 0)
+    #expect(pts("Perfect Balance", 0) == 3 && pts("Perfect Balance", 1) == 0 && pts("Perfect Balance", 2) == 0)
+    #expect(pts("Dance Captain", 1) == 3 && pts("Dance Captain", 0) == 0)
+    #expect(pts("Loudest Buzz", 0) == 3)
+
+    s.players[1].nectar = 4; s.players[2].nectar = 4
+    #expect(pts("Nectar Hoarder", 1) == 2 && pts("Nectar Hoarder", 0) == 0)
+    s.players[2].pollen = 1
+    #expect(pts("Pollen Packer", 2) == 3)
+
+    #expect(pts("Royal Jelly", 0) == 0)
+    s.players[0].level = 5
+    #expect(pts("Royal Jelly", 0) == 2)
+
+    #expect(pts("First Light", 1) == 0)
+    s.firstToTarget = 1
+    #expect(pts("First Light", 1) == 2)
+
+    #expect(pts("Home by Dusk", 0) == 2 && pts("Busy Bees", 0) == 0)
     s.players[0].bees = [.flower(1), .track(2, step: 0)]
-    #expect(met("Busy Bees", 0))
-    s.players[0].nectar = 5; s.players[0].pollen = 5
-    #expect(met("Full Combs", 0))
+    #expect(pts("Home by Dusk", 0) == 0 && pts("Busy Bees", 0) == 2)
+
+    s.players[0].nectar = 3; s.players[0].pollen = 2
+    #expect(pts("Full Combs", 0) == 0)
+    s.players[0].pollen = 3
+    #expect(pts("Full Combs", 0) == 2)
+}
+
+@Test func aTieWithTwoPlayersGetsTheFullBonus() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try started(engine, players: 2)
+    s.players[0].claimed = [1]
+    s.players[1].claimed = [2]
+    s.players[0].mission = missionIndex("Big Bouquet")
+    #expect(engine.missionPoints(for: 0, in: s) == 3)
 }
 
 @Test func reachingTheTargetFinishesTheRound() throws {
     let engine = Engine(cards: cardSet)
     var s = try started(engine, players: 3)
-    for p in s.players.indices { s.players[p].pollen = 0 }
+    for p in s.players.indices { s.players[p].pollen = 0; s.players[p].mission = nil }
     // Seat 1 is one step from a meadow that takes it past the target.
     let m = try #require(tableMeadow(engine, s, track: .buzz))
-    s.players[1].claimed = cardSet.meadows.filter { !s.table.contains($0.num) && !s.deck.isEmpty }.prefix(8).map(\.num)
-    s.players[1].bees[0] = .track(m, step: engine.meadow(m).length - 1)
+    s.players[1].claimed = cardSet.meadows.filter { !s.table.contains($0.num) && $0.points == 7 }.prefix(3).map(\.num)
+    s.players[1].bees[0] = .track(m, step: engine.length(m) - 1)
     s = try engine.apply(.endTurn, by: 0, to: s)
+    #expect(s.firstToTarget == nil)
     s = withDice(s, [.buzz])
     s = try engine.apply(.useDie(0, .advance(bee: 0)), by: 1, to: s)
     #expect(engine.score(s.players[1]) >= cardSet.target)
-    #expect(s.finalRound && !s.isOver)
+    #expect(s.finalRound && !s.isOver && s.firstToTarget == 1)
     s = try engine.apply(.endTurn, by: 1, to: s)
     #expect(s.active == 2 && !s.isOver)       // seat 2 still gets their turn
     s = try engine.apply(.endTurn, by: 2, to: s)
@@ -274,21 +350,36 @@ func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
     #expect(engine.legalActions(in: s, for: 0).isEmpty)
 }
 
+@Test func missionPointsAreAddedAtTheEnd() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try started(engine)
+    s.finalRound = true
+    s.players[0].mission = missionIndex("Home by Dusk")
+    s.players[1].mission = missionIndex("Busy Bees")
+    s = try engine.apply(.endTurn, by: 0, to: s)
+    s.players[1].pollen = 0
+    s = try engine.apply(.endTurn, by: 1, to: s)
+    let result = try #require(s.result)
+    #expect(result.missionPoints == [2, 0] && result.missionsMet == [true, false])
+    #expect(result.scores == [2, 0] && result.winners == [0])
+}
+
 @Test func tiesGoToMostMeadowsThenMostLeftOver() throws {
     let engine = Engine(cards: cardSet)
     var s = try started(engine)
     s.finalRound = true
     s.players[0].mission = nil
     s.players[1].mission = nil
-    let a = cardSet.meadows.first { $0.value == 4 }!.num
-    let b = cardSet.meadows.filter { $0.value == 2 }.prefix(2).map(\.num)
-    s.players[0].claimed = [a]
-    s.players[1].claimed = b
+    let five = cardSet.meadows.first { $0.points == 5 }!.num
+    let two = cardSet.meadows.first { $0.points == 2 }!.num
+    let three = cardSet.meadows.first { $0.points == 3 }!.num
+    s.players[0].claimed = [five]
+    s.players[1].claimed = [two, three]
     s = try engine.apply(.endTurn, by: 0, to: s)
     s.players[1].pollen = 0
     s = try engine.apply(.endTurn, by: 1, to: s)
     let result = try #require(s.result)
-    #expect(result.scores == [4, 4])
+    #expect(result.scores == [5, 5])
     #expect(result.winners == [1] && result.wonOnTiebreak)
 }
 
@@ -296,23 +387,57 @@ func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
     let engine = Engine(cards: cardSet)
     var s = try started(engine, players: 3)
     s = try engine.apply(.reroll([0]), by: 0, to: s)
+    s.players[0].claimed = [12]
+    s = withDice(s, [.garden, .nectar])
+    s = try engine.apply(.useDie(0, .usePower(meadow: 12, .action(.nectar, .gather))), by: 0, to: s)
     let data = try JSONEncoder().encode(s)
     #expect(try JSONDecoder().decode(GameState.self, from: data) == s)
 }
 
 // MARK: - Random games
 
+/// Meadows whose power an action uses (including powers inside powers).
+func powersUsed(by action: Action) -> [Int] {
+    func inTarget(_ t: PowerTarget) -> [Int] {
+        switch t {
+        case .reuse(_, let e), .action(_, let e): inEffect(e)
+        case .borrow(_, let m, let t), .table(let m, let t): [m] + inTarget(t)
+        default: []
+        }
+    }
+    func inEffect(_ e: Effect) -> [Int] {
+        switch e {
+        case .fly(_, .flower(let m), .some(let t)): [m] + inTarget(t)
+        case .usePower(let m, let t): [m] + inTarget(t)
+        default: []
+        }
+    }
+    switch action {
+    case .useDie(_, let e), .follow(let e): return inEffect(e)
+    default: return []
+    }
+}
+
 /// Plays a whole game choosing legal actions at random (from a separate seeded generator),
-/// checking the state after every move. Returns the final state.
+/// checking the state after every move. Returns the final state; `used` collects the powers used,
+/// always-on ones included.
 @discardableResult
-func playRandomGame(_ engine: Engine, players: Int, seed: UInt64, check: Bool = false) -> GameState {
+func playRandomGame(_ engine: Engine, players: Int, seed: UInt64, check: Bool = false,
+                     used: UnsafeMutablePointer<Set<Int>>? = nil) -> GameState {
     var s = engine.newGame(hives: Array(hiveIDs.prefix(players)), seed: seed)
     var chooser = SeededRandom(seed: seed &* 31 &+ 5)
     var moves = 0
     while let seat = s.decider {
         moves += 1
-        precondition(moves < 20_000, "game \(seed) with \(players) players is stuck")
+        precondition(moves < 100_000, "game \(seed) with \(players) players is stuck")
         let action = randomAction(engine, s, seat, &chooser)
+        if let used {
+            used.pointee.formUnion(powersUsed(by: action))
+            if case .following(_, _, 2) = s.phase, case .follow = action { used.pointee.insert(21) }
+            if case .grow = action, let cost = engine.growCost(seat, s), cost < engine.cards.levels[s.players[seat].level + 1].cost! {
+                used.pointee.insert(10)
+            }
+        }
         do {
             s = try engine.apply(action, by: seat, to: s)
         } catch {
@@ -324,24 +449,35 @@ func playRandomGame(_ engine: Engine, players: Int, seed: UInt64, check: Bool = 
     return s
 }
 
-/// Picks a kind of action first, so the hundreds of reroll and press variations don't crowd out the rest.
-/// Ends the turn rarely while dice are left, so games move along.
+/// Picks a kind of action first, so the hundreds of reroll and press variations don't crowd out the rest,
+/// and prefers climbing tracks and using meadow powers when it can. Ends the turn rarely while dice are left.
 func randomAction(_ engine: Engine, _ s: GameState, _ seat: Int, _ rng: inout SeededRandom) -> Action {
     let all = engine.legalActions(in: s, for: seat)
     precondition(!all.isEmpty, "no legal action for the deciding player")
     func kind(_ a: Action) -> Int {
+        if !powersUsed(by: a).isEmpty { return 8 }
         switch a {
-        case .keepMission: 0
-        case .useDie: 1
-        case .reroll: 2
-        case .press: 3
-        case .grow: 4
-        case .endTurn: 5
-        case .follow: 6
-        case .pass: 7
+        case .keepMission: return 0
+        case .useDie: return 1
+        case .reroll: return 2
+        case .press: return 3
+        case .grow: return 4
+        case .endTurn: return 5
+        case .follow: return 6
+        case .pass: return 7
         }
     }
+    // Climb a track a third of the time when possible, or aimless play takes thousands of turns.
+    let climbs = all.filter { if case .useDie(_, .advance) = $0 { true } else if case .follow(.advance) = $0 { true } else { false } }
+    if !climbs.isEmpty, rng.int(below: 3) == 0 { return climbs[rng.int(below: climbs.count)] }
     var groups = Dictionary(grouping: all, by: kind)
+    if let powers = groups[8], rng.int(below: 2) == 0 {
+        // Pick a meadow first, so powers with many choices don't crowd out the rest.
+        let byMeadow = Dictionary(grouping: powers) { powersUsed(by: $0).last! }
+        let keys = byMeadow.keys.sorted()
+        let pick = byMeadow[keys[rng.int(below: keys.count)]]!
+        return pick[rng.int(below: pick.count)]
+    }
     if groups.count > 1, rng.int(below: 10) > 0 { groups[5] = nil }       // end turn less often
     if groups.keys.contains(where: { $0 != 2 && $0 != 3 }), rng.int(below: 4) > 0 { groups[2] = nil; groups[3] = nil }
     let keys = groups.keys.sorted()
@@ -359,7 +495,7 @@ func checkInvariants(_ engine: Engine, _ s: GameState, seed: UInt64) {
         #expect(p.bees.count == cards.levels[p.level].bees, "seed \(seed)")
         for spot in p.bees {
             if let m = spot.meadow { #expect(s.table.contains(m), "seed \(seed): bee at a meadow not on the table") }
-            if case .track(let m, let step) = spot { #expect(step < engine.meadow(m).length, "seed \(seed)") }
+            if case .track(let m, let step) = spot { #expect(step >= 0 && step < engine.length(m), "seed \(seed)") }
         }
     }
     // Growing mid-turn adds dice only from the next turn, so this turn can have fewer.
@@ -369,7 +505,7 @@ func checkInvariants(_ engine: Engine, _ s: GameState, seed: UInt64) {
 
 @Test(arguments: 1...5)
 func randomGamesAlwaysFinishWithAWinner(players: Int) {
-    let engine = Engine(cards: cardSet, powers: samplePowers)
+    let engine = Engine(cards: cardSet)
     for seed in UInt64(1)...400 {
         let s = playRandomGame(engine, players: players, seed: seed &+ UInt64(players) * 10_000, check: seed <= 60)
         guard let result = s.result else { Issue.record("seed \(seed) never ended"); return }
@@ -380,17 +516,18 @@ func randomGamesAlwaysFinishWithAWinner(players: Int) {
     }
 }
 
-/// Stand-in powers so random games exercise Tend the Garden and landing powers.
-let samplePowers: [Int: Power] = {
-    var out: [Int: Power] = [:]
-    let kinds: [Power] = [.gain(.nectar, 2), .gain(.pollen, 1), .advance(.waggleDance), .advance(.buzz), .advance(nil), .fly]
-    for n in 1...40 { out[n] = kinds[n % kinds.count] }
-    return out
-}()
+@Test func randomGamesUseEveryPower() {
+    let engine = Engine(cards: cardSet)
+    var used = Set<Int>()
+    for seed in UInt64(1)...200 {
+        playRandomGame(engine, players: 2 + Int(seed % 4), seed: seed &+ 50_000, used: &used)
+    }
+    #expect(used == Set(1...40), "never used: \(Set(1...40).subtracting(used).sorted())")
+}
 
 /// Prints how long random games run, for a feel of the pacing (not a rule check).
 @Test func randomGameLengths() {
-    let engine = Engine(cards: cardSet, powers: samplePowers)
+    let engine = Engine(cards: cardSet)
     for players in 1...5 {
         let games = (UInt64(1)...40).map { playRandomGame(engine, players: players, seed: $0 &+ 99_000) }
         let rounds = games.map { Double($0.turn) / Double(players) }

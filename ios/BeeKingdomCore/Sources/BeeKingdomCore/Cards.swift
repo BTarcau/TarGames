@@ -1,8 +1,8 @@
 import Foundation
 
 /// Bee Kingdom's card data, decoded from `bees/cards.json` (the one source shared with the web pages).
-/// Numbers that come from photos of the original cards (a meadow's points, track length and power,
-/// a mission's bonus) are optional until they're filled in.
+/// Numbers that come from the original cards (a meadow's points, track length and power, a mission's
+/// bonus) decode as optional so a half-filled file still loads; `Engine` refuses a card set with blanks.
 public struct CardSet: Decodable, Sendable {
     public let target: Int
     public let maxResource: Int
@@ -40,8 +40,11 @@ public struct Meadow: Decodable, Identifiable, Hashable, Sendable {
     public let track: ClaimTrack
     public let points: Int?
     public let trackLen: Int?
+    /// The power as display text. What it does is in `MeadowPowers`, keyed by `num`.
     public let power: String?
     public let flavor: String
+    /// The card's place in the original print-and-play sheets, for checking against them.
+    public let originalCard: Int?
     public var id: Int { num }
 }
 
@@ -49,6 +52,8 @@ public struct Mission: Decodable, Hashable, Sendable {
     public let name: String
     public let goal: String
     public let bonus: Int?
+    /// What a tied winner gets with 3 or more players; nil = the card has no tie rule.
+    public let tieBonus: Int?
     public let flavor: String
 }
 
