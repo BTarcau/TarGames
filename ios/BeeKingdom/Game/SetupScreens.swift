@@ -176,10 +176,10 @@ struct MissionPickView: View {
                         HStack(alignment: .firstTextBaseline) {
                             Text(mission.name).font(.fellCaps(24, .title2)).foregroundStyle(Theme.ink)
                             Spacer()
-                            Text("+\(session.engine.missionWorth(index))")
+                            Text(mission.bonusText(players: session.state.players.count))
                                 .font(.fellCaps(24, .title2))
                                 .foregroundStyle(Theme.Card.honeyLine)
-                                .accessibilityLabel("\(session.engine.missionWorth(index)) points")
+                                .accessibilityLabel("\(mission.bonus ?? 0) points" + (mission.tieBonus != nil && session.state.players.count >= 3 ? ", \(mission.tieBonus!) if tied" : ""))
                         }
                         Text(mission.goal).font(.fell(19)).foregroundStyle(Theme.ink)
                         Text(mission.flavor).font(.fellItalic(16, .footnote)).foregroundStyle(Theme.muted)

@@ -103,7 +103,7 @@ struct HiveMat: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Image(systemName: missionShown ? "eye.slash" : "eye")
-                        Text(missionShown ? "Your mission: \(mission.name) (+\(session.engine.missionWorth(index)))" : "Show my secret mission")
+                        Text(missionShown ? "Your mission: \(mission.name) (\(mission.bonusText(players: session.state.players.count)))" : "Show my secret mission")
                             .font(.fellCaps(17))
                     }
                     if missionShown {
@@ -279,7 +279,7 @@ struct MeadowDetail: View {
                 MeadowCardView(meadow: meadow, width: 300)
                     .padding(.top, 20)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Claim track: \(session.engine.trackLength(meadow.num)) steps, moved up by \(meadow.track.name).")
+                    Text("Claim track: \(session.engine.length(meadow.num)) steps, moved up by \(meadow.track.name).")
                     ForEach(s.players.indices, id: \.self) { seat in
                         ForEach(Array(s.players[seat].bees.enumerated()), id: \.offset) { _, spot in
                             if spot.meadow == meadow.num {

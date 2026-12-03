@@ -42,9 +42,10 @@ struct GameFlowView: View {
     private func handoffReason(_ seat: Int) -> String {
         let s = session.state
         if s.isChoosingMission { return "Time to pick a secret mission. Keep the screen to yourself." }
-        if s.isFollowing, let face = s.followingFace {
-            let cost = s.followCost(session.engine.rules)
-            return "\(session.names[s.active]) used \(session.describer.faceName(face)). You can follow it for \(cost) Pollen, or pass."
+        if let face = s.followingFace {
+            let cost = s.followCost ?? 0
+            let price = cost == 0 ? "for free" : "for \(cost) Pollen"
+            return "\(session.names[s.active]) used \(session.describer.faceName(face)). You can follow it \(price), or pass."
         }
         if s.dice.contains(where: \.used) { return "Back to your turn: carry on with your dice." }
         return s.turn <= 1 ? "You go first. Roll up!" : "It's your turn."
@@ -325,7 +326,7 @@ struct GameScreen: View {
 
     @ViewBuilder private var followSheet: some View {
         if let seat = session.decider, let face = state.followingFace {
-            let cost = state.followCost(session.engine.rules)
+            let cost = state.followCost ?? 0
             let follows = session.legal(for: seat).filter { if case .follow = $0 { true } else { false } }
             let choices = session.choices(follows, seat: seat) { a in
                 if case .follow(let e) = a { return d.steps(e, face: face, seat: seat) }
@@ -344,14 +345,18 @@ struct GameScreen: View {
                         .font(.fellCaps(26, .title2))
                         .foregroundStyle(session.color(seat))
                     HStack(spacing: 4) {
-                        Text("Copy it for \(cost)")
-                        ResourceIcon(resource: .pollen, size: 14)
-                        Text("· you have \(state.players[seat].pollen) Pollen")
+                        if cost == 0 {
+                            Text("Copy it for free")
+                        } else {
+                            Text("Copy it for \(cost)")
+                            ResourceIcon(resource: .pollen, size: 14)
+                            Text("· you have \(state.players[seat].pollen) Pollen")
+                        }
                     }
                     .font(.fell(16, .subheadline))
                     .foregroundStyle(Theme.muted)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Copy it for \(cost) Pollen. You have \(state.players[seat].pollen) Pollen.")
+                    .accessibilityLabel(cost == 0 ? "Copy it for free." : "Copy it for \(cost) Pollen. You have \(state.players[seat].pollen) Pollen.")
                 }
             }
         }
@@ -453,7 +458,7 @@ struct MeadowSlot: View {
         let onFlower = s.players.indices.flatMap { seat in
             s.players[seat].bees.filter { $0 == .flower(meadow) }.map { _ in seat }
         }
-        let length = session.engine.trackLength(meadow)
+        let length = session.engine.length(meadow)
         VStack(spacing: 4) {
             MeadowCardView(meadow: m, width: width, compact: true)
                 .overlay(alignment: .center) {
@@ -515,7 +520,7 @@ struct Comb: View {
                     Hexagon().stroke(Theme.Card.honeyLine.opacity(0.7), lineWidth: 1.2)
                     if k < used.count {
                         FaceIcon(face: used[k].face, size: 18)
-                            .opacity(used[k].wasSpent ? 0.35 : 1)
+                            .opacity(used[k].spent ? 0.35 : 1)
                     }
                 }
                 .frame(width: 30, height: 34)
@@ -523,6 +528,6 @@ struct Comb: View {
             Spacer()
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(used.isEmpty ? "The comb is empty" : "Used this turn: " + used.map { session.describer.faceName($0.face) + ($0.wasSpent ? " (pressed)" : "") }.joined(separator: ", "))
+        .accessibilityLabel(used.isEmpty ? "The comb is empty" : "Used this turn: " + used.map { session.describer.faceName($0.face) + ($0.spent ? " (pressed)" : "") }.joined(separator: ", "))
     }
 }

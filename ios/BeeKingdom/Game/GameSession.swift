@@ -37,10 +37,11 @@ final class GameSession: Identifiable {
         self.log = log
     }
 
-    static func new(cards: CardSet, players: [(name: String, hive: String)], seed: UInt64 = .random(in: 1...UInt64.max)) -> GameSession {
+    static func new(cards: CardSet, players: [(name: String, hive: String)], seed: UInt64 = .random(in: 1...UInt64.max), saving: Bool = true) -> GameSession {
         let engine = Engine(cards: cards)
         let state = engine.newGame(hives: players.map(\.hive), seed: seed)
         let session = GameSession(engine: engine, names: players.map(\.name), state: state)
+        session.savesToDisk = saving
         session.save()
         return session
     }
@@ -130,7 +131,11 @@ final class GameSession: Identifiable {
         return dir.appendingPathComponent("bee-kingdom-game.json")
     }
 
+    /// Off for throwaway games (the power-wording check), so they don't replace the saved game.
+    var savesToDisk = true
+
     func save() {
+        guard savesToDisk else { return }
         let saved = Saved(names: names, state: state, viewer: viewer, undoState: undoState, log: log)
         do {
             try FileManager.default.createDirectory(at: Self.saveURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -159,8 +164,24 @@ final class GameSession: Identifiable {
         var rng = SystemRandomNumberGenerator()
         let stopTurn = turns == .max ? Int.max : state.turn + turns
         var guardMoves = 0
-        while let seat = state.decider, state.turn < stopTurn, guardMoves < 20_000 {
+        while state.decider != nil, state.turn < stopTurn, guardMoves < 20_000 {
             guardMoves += 1
+            if !autoplayStep(using: &rng) { break }
+        }
+        viewer = nil
+        save()
+    }
+
+    /// One random legal move by whoever is deciding. Returns false if there was none.
+    @discardableResult
+    func autoplayStep() -> Bool {
+        var rng = SystemRandomNumberGenerator()
+        return autoplayStep(using: &rng)
+    }
+
+    private func autoplayStep(using rng: inout SystemRandomNumberGenerator) -> Bool {
+        guard let seat = state.decider else { return false }
+        do {
             let moves = legal(for: seat).filter {
                 switch $0 {
                 case .reroll, .press: false
@@ -171,13 +192,46 @@ final class GameSession: Identifiable {
             let useful = moves.filter { !isEnder($0) }
             let ender = moves.first(where: isEnder)
             guard let pick = (ender != nil && (useful.isEmpty || Int.random(in: 0..<6, using: &rng) == 0))
-                    ? ender : useful.randomElement(using: &rng) else { break }
-            apply(pick, by: seat)
+                    ? ender : useful.randomElement(using: &rng) else { return false }
+            return apply(pick, by: seat)
         }
-        viewer = nil
-        save()
     }
 }
+
+#if DEBUG
+extension GameSession {
+    /// `-describe-powers`: plays random games and prints how the picker words each meadow
+    /// power's choices, to check the wording without playing until every power turns up.
+    static func printPowerWording(cards: CardSet) {
+        var samples: [Int: [String]] = [:]
+        for game in 0..<40 where samples.count < cards.meadows.count {
+            let s = GameSession.new(cards: cards, players: [("Ann", "amber"), ("Mia", "clover"), ("Sam", "heather")], seed: UInt64(game + 1), saving: false)
+            var moves = 0
+            while let seat = s.state.decider, moves < 4000 {
+                moves += 1
+                let d = s.describer
+                for a in s.legal(for: seat) {
+                    var face: Face?, effect: Effect?
+                    if case .useDie(let i, let e) = a { face = s.state.dice[i].face; effect = e }
+                    if case .follow(let e) = a { face = s.state.followingFace; effect = e }
+                    guard let face, let effect else { continue }
+                    var meadow: Int?
+                    if case .usePower(let m, _) = effect { meadow = m }
+                    if case .fly(_, .flower(let m), let t) = effect, t != nil { meadow = m }
+                    guard let meadow, (samples[meadow]?.count ?? 0) < 2 else { continue }
+                    let line = d.steps(effect, face: face, seat: seat).joined(separator: " › ")
+                    if samples[meadow]?.contains(line) != true { samples[meadow, default: []].append(line) }
+                }
+                s.autoplayStep()
+            }
+        }
+        for m in cards.meadows {
+            print("\(m.num) \(m.name): \(m.power ?? "")")
+            for line in samples[m.num] ?? ["(never offered)"] { print("    \(line)") }
+        }
+    }
+}
+#endif
 
 extension Color {
     /// "#c57a0a" from cards.json.

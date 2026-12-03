@@ -62,7 +62,7 @@ struct EndScreen: View {
     private func row(_ seat: Int, result: GameResult) -> some View {
         let s = session.state
         let p = s.players[seat]
-        let missionPts = session.engine.missionPointsWon(seat: seat, result: result, state: s)
+        let missionPts = result.missionPoints[seat]
         let levelPts = session.cards.levels[p.level].points
         let tablePts = session.engine.score(p)
         let isWinner = result.winners.contains(seat)
@@ -90,7 +90,8 @@ struct EndScreen: View {
                         .foregroundStyle(met ? Theme.Card.buzz : Theme.muted)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(mission.name) — \(met ? "met" : "not met")").font(.fellCaps(18))
+                        let tied = met && session.engine.missionResult(m, by: seat, in: s) == .tied
+                Text("\(mission.name) — \(tied ? "tied for it" : met ? "met" : "not met")").font(.fellCaps(18))
                         Text(mission.goal).font(.fell(15, .subheadline)).foregroundStyle(Theme.muted)
                     }
                 }

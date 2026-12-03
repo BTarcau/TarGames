@@ -78,6 +78,12 @@ struct PlayScreen: View {
         launchArgsRead = true
         // Launch arguments for testing: -demo end | game | follow
         let args = ProcessInfo.processInfo.arguments
+        #if DEBUG
+        if args.contains("-describe-powers") {
+            GameSession.printPowerWording(cards: data.cards)
+            exit(0)
+        }
+        #endif
         if let i = args.firstIndex(of: "-demo"), i + 1 < args.count {
             let demo = args[i + 1]
             let names = ["Ann", "Mia", "Sam", "Lou"]

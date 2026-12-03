@@ -31,7 +31,7 @@ struct Describer {
         switch s {
         case .home: "at home"
         case .flower(let m): "on the \(meadowName(m)) flower"
-        case .track(let m, let step): "on the \(meadowName(m)) track, step \(step + 1) of \(engine.trackLength(m))"
+        case .track(let m, let step): "on the \(meadowName(m)) track, step \(step + 1) of \(engine.length(m))"
         }
     }
 
@@ -59,7 +59,10 @@ struct Describer {
         case .fly(let b, let to, let power):
             var out = [bee(b, of: seat, chooser: seat), destination(to)]
             if let power {
-                out.append("Use its power: \(target(power, seat: seat))")
+                let flower: Int? = if case .flower(let m) = to { m } else { nil }
+                // The power is used after the bee lands, so describe it from there.
+                let what = afterFlying(b, to: to, seat: seat).target(power, seat: seat, meadow: flower)
+                out.append(what == "Use it" ? "Use its power" : "Use its power: \(lowerFirst(what))")
             } else {
                 out.append("Don't use its power")
             }
@@ -69,24 +72,111 @@ struct Describer {
         case .advance(let b):
             return [bee(b, of: seat, chooser: seat)]
         case .usePower(let m, let t):
-            return ["\(meadowName(m))" + (engine.meadow(m).power.map { ": \($0)" } ?? ""), target(t, seat: seat)]
+            return ["\(meadowName(m))" + (engine.meadow(m).power.map { ": \($0)" } ?? ""), target(t, seat: seat, meadow: m)]
         }
     }
 
-    /// A power's target in words, read from the engine's value itself, so new kinds of target
-    /// still get a sensible label.
-    func target(_ t: PowerTarget, seat: Int) -> String {
+    /// The same describer once bee `b` has flown to `to` (where a landing power's choices are made).
+    private func afterFlying(_ b: Int, to: Destination, seat: Int) -> Describer {
+        var s = state
+        guard s.players.indices.contains(seat), s.players[seat].bees.indices.contains(b) else { return self }
+        switch to {
+        case .home: s.players[seat].bees[b] = .home
+        case .flower(let m): s.players[seat].bees[b] = .flower(m)
+        case .track(let m): s.players[seat].bees[b] = .track(m, step: 0)
+        }
+        return Describer(engine: engine, state: s, names: names)
+    }
+
+    /// A power's choice in words. `meadow` is the meadow whose power it is, when known.
+    func target(_ t: PowerTarget, seat: Int, meadow: Int? = nil) -> String {
+        wording(t, seat: seat, meadow: meadow) ?? generic(t, seat: seat)
+    }
+
+    /// Words for each kind of choice the engine has today. Anything else (a kind added later)
+    /// is read from the value itself by `generic`, so it still shows up, just plainer.
+    private func wording(_ t: PowerTarget, seat: Int, meadow: Int?) -> String? {
+        let power = meadow.flatMap { engine.power(of: $0) }
+        let my = { (b: Int) in self.bee(b, of: seat, chooser: seat) }
+        let theirs = { (s: Int, b: Int) in self.bee(b, of: s, chooser: seat) }
+        if case .nothing = t { return "Use it" }
+        if case .bee(let b) = t { return my(b) }
+        if case .bees(let down, let up) = t { return "\(my(down)) down a step, \(lowerFirst(my(up))) up a step" }
+        if case .otherBee(let s, let b) = t { return theirs(s, b) }
+        if case .otherBees(let s, let b, let s2, let b2) = t { return "\(theirs(s, b)), and \(theirs(s2, b2))" }
+        if case .flyTwo(let b, let to, let b2, let to2) = t {
+            return "\(my(b)): \(lowerFirst(destination(to))); \(lowerFirst(my(b2))): \(lowerFirst(destination(to2)))"
+        }
+        if case .move(let b, let to) = t { return "\(my(b)), to the \(meadowName(to)) track" }
+        if case .callHome(let b, let r) = t { return "\(my(b)), for \(resourceName(r))" }
+        if case .amount(let n) = t {
+            if case .convert(let from, let to)? = power { return "Turn \(n) \(resourceName(from)) into \(resourceName(to))" }
+            return "\(n)"
+        }
+        if case .hive(let h) = t, names.indices.contains(h) { return "From \(names[h])" }
+        if case .grow(let nectar) = t {
+            let total = engine.growCost(seat, state) ?? nectar
+            if nectar == 0 { return "Pay all \(total) in Pollen" }
+            if nectar >= total { return "Pay all \(total) in Nectar" }
+            return "Pay \(nectar) Nectar and \(total - nectar) Pollen"
+        }
+        if case .dice(let list) = t {
+            let verb = power == .freeReroll ? "Reroll" : power == .setAside ? "Set aside" : "Dice:"
+            return "\(verb) the \(diceList(list))"
+        }
+        if case .setDie(let i, let f) = t { return "Turn the \(dieName(i)) to \(faceName(f))" }
+        if case .reuse(let i, let e) = t {
+            let face = state.dice.indices.contains(i) ? state.dice[i].face : .fly
+            return "Use the \(dieName(i)) again: \(nested(e, face: face, seat: seat))"
+        }
+        if case .action(let f, let e) = t { return "\(faceName(f)): \(nested(e, face: f, seat: seat))" }
+        if case .borrow(let s, let m, let inner) = t, names.indices.contains(s) {
+            return "Use \(names[s])'s \(meadowName(m))" + innerSuffix(inner, seat: seat, meadow: m)
+        }
+        if case .table(let m, let inner) = t { return "Use \(meadowName(m))" + innerSuffix(inner, seat: seat, meadow: m) }
+        if case .swap(let m) = t { return "Swap out \(meadowName(m))" }
+        return nil
+    }
+
+    private func innerSuffix(_ t: PowerTarget, seat: Int, meadow: Int) -> String {
+        let text = target(t, seat: seat, meadow: meadow)
+        return text == "Use it" ? "" : ": \(lowerFirst(text))"
+    }
+
+    /// A move inside a power (Linden Lane, Orange Grove), on one line.
+    private func nested(_ e: Effect, face: Face, seat: Int) -> String {
+        steps(e, face: face, seat: seat).filter { $0 != "Don't use its power" }.map(lowerFirst).joined(separator: " › ")
+    }
+
+    /// "Fly die"; dice showing the same face are alike, so no numbers.
+    private func dieName(_ i: Int) -> String {
+        state.dice.indices.contains(i) ? "\(faceName(state.dice[i].face)) die" : "die \(i + 1)"
+    }
+
+    /// "Sip Nectar and Buzz dice".
+    private func diceList(_ list: [Int]) -> String {
+        let faces = list.map { state.dice.indices.contains($0) ? faceName(state.dice[$0].face) : "die \($0 + 1)" }
+        return ListFormatter.localizedString(byJoining: faces) + (faces.count == 1 ? " die" : " dice")
+    }
+
+    /// "Bee at home" → "bee at home", but names stay capitalised ("Mia's bee", "Lavender Rows").
+    func lowerFirst(_ s: String) -> String {
+        let firstWord = s.prefix { $0 != " " && $0 != "'" && $0 != "’" && $0 != ":" }
+        let keep = names.contains(String(firstWord))
+            || engine.cards.meadows.contains { s.hasPrefix($0.name) }
+            || engine.cards.dice.contains { s.hasPrefix($0.name + ":") }
+        return keep ? s : s.prefix(1).lowercased() + s.dropFirst()
+    }
+
+    /// Reads a choice straight from the engine's value: case names and the values they carry.
+    private func generic(_ t: PowerTarget, seat: Int) -> String {
         let mirror = Mirror(reflecting: t)
         guard let child = mirror.children.first else {
             let name = String(describing: t)
             return name == "nothing" ? "Use it" : humanize(name)
         }
         let caseName = child.label ?? ""
-        let inner = value(child.value, label: caseName, seat: seat)
-        switch caseName {
-        case "bee", "hive", "fly": return inner
-        default: return "\(humanize(caseName)): \(inner)"
-        }
+        return "\(humanize(caseName)): \(value(child.value, label: caseName, seat: seat))"
     }
 
     private static let beeLabels: Set<String> = ["bee", "bee2", "down", "up"]
@@ -115,20 +205,43 @@ struct Describer {
         }
         let m = Mirror(reflecting: v)
         if m.displayStyle == .tuple {
+            // Read left to right, carrying what earlier values say about later ones: a seat
+            // owns the bee or meadow after it, and a face or die gives the move after it its face.
             var parts: [String] = []
-            var lastSeat: Int?
-            for c in m.children {
-                if let l = c.label, Self.seatLabels.contains(l), let n = c.value as? Int, l != "hive" {
-                    lastSeat = n
+            var pendingSeat: Int?
+            var face: Face?
+            for (i, c) in m.children.enumerated() {
+                let l = c.label ?? ""
+                if Self.seatLabels.contains(l), l != "hive", let n = c.value as? Int, names.indices.contains(n) {
+                    pendingSeat = n
                     continue
                 }
-                if let l = c.label, Self.beeLabels.contains(l), let n = c.value as? Int {
-                    parts.append(bee(n, of: lastSeat ?? seat, chooser: seat))
+                if Self.beeLabels.contains(l), let n = c.value as? Int {
+                    parts.append(bee(n, of: pendingSeat ?? seat, chooser: seat))
+                    pendingSeat = nil
                     continue
                 }
-                parts.append(value(c.value, label: c.label, seat: seat))
+                // Goldenrod Ditch's setDie(Int, Face): the unlabelled Int is a die.
+                let dieLabel = l == "die" || (label == "setDie" && i == 0)
+                if dieLabel, let n = c.value as? Int, state.dice.indices.contains(n) {
+                    face = state.dice[n].face
+                    parts.append("die \(n + 1) (\(faceName(state.dice[n].face)))")
+                    continue
+                }
+                if let f = c.value as? Face { face = f }
+                var text: String
+                if let e = c.value as? Effect {
+                    text = steps(e, face: face ?? .fly, seat: seat).filter { $0 != "Don't use its power" }.joined(separator: ", ")
+                } else {
+                    text = value(c.value, label: c.label, seat: seat)
+                }
+                if let owner = pendingSeat {
+                    text = "\(names[owner])'s \(text)"
+                    pendingSeat = nil
+                }
+                parts.append(text)
             }
-            if let lastSeat, parts.isEmpty { parts.append(names[lastSeat]) }
+            if let pendingSeat { parts.append(names[pendingSeat]) }
             return parts.joined(separator: ", ")
         }
         if m.displayStyle == .enum {
@@ -175,7 +288,7 @@ struct Describer {
     private func detail(_ effect: Effect, face: Face, seat: Int) -> String {
         let parts = steps(effect, face: face, seat: seat).filter { $0 != "Don't use its power" && $0 != faceName(face) }
         guard !parts.isEmpty else { return "" }
-        let lowered = parts.map { $0.prefix(1).lowercased() + $0.dropFirst() }
+        let lowered = parts.map(lowerFirst)
         return " (" + lowered.joined(separator: " → ") + ")"
     }
 
