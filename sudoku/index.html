@@ -161,7 +161,7 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
 <div class="wrap">
  <main class="view" id="view-play">
   <header>
-    <div class="titles"><a class="backlink" href="../">‹ All games</a><h1 id="playTitle">Sudoku</h1><div class="playsub" id="playSub" hidden></div></div>
+    <div class="titles"><a class="backlink" href="../">‹ Menu</a><h1 id="playTitle">Sudoku</h1><div class="playsub" id="playSub" hidden></div></div>
     <div class="stats"><span>Time <b id="timer">0:00</b></span><span>Mistakes <b id="mist">0</b></span><span>Best <b id="best">–</b></span></div>
   </header>
 
@@ -884,6 +884,7 @@ document.querySelectorAll('.tabbar button').forEach(b=>b.addEventListener('click
   else showView(v);
 }));
 TG.lockZoom();
+TG.enterGame('sudoku');
 
 // ---------- updates ----------
 // Reload home-screen copies when the live page, engine or shared files change (see shared/core.js).

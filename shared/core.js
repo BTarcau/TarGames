@@ -146,6 +146,14 @@
     return check;
   }
 
+  // ---------- staying in a game ----------
+  // A game page calls TG.enterGame('<id>') when it opens. Until someone presses its back link
+  // (class "backlink"), opening the TarGames menu goes straight back into that game.
+  function enterGame(id) {
+    store.set('tg-game', id);
+    document.querySelectorAll('.backlink').forEach(a => a.addEventListener('click', () => store.remove('tg-game')));
+  }
+
   // ---------- block pinch and double-tap zoom on iPhone ----------
   function lockZoom() {
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
@@ -158,6 +166,6 @@
     LB_API, lbUrl, api,
     MEDAL, achievementToast, notice, withBusy,
     reduceMotion, cssVar, confetti, sound,
-    watchUpdates, lockZoom
+    watchUpdates, lockZoom, enterGame
   };
 })(window);

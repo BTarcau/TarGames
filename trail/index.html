@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
-<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Trail">
 <meta name="theme-color" content="#2f5bd3">
 <title>Trail</title>
@@ -62,7 +62,7 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 <div class="wrap">
  <main class="view" id="view-play">
   <header>
-    <div class="titles"><a class="backlink" href="../">‹ All games</a><h1>Trail</h1><div class="playsub" id="playSub" hidden></div></div>
+    <div class="titles"><a class="backlink" href="../">‹ Menu</a><h1>Trail</h1><div class="playsub" id="playSub" hidden></div></div>
     <div class="stats"><span>Time <b id="timer">0:00</b></span><span>Best <b id="best">–</b></span></div>
   </header>
 
@@ -410,6 +410,7 @@ function showView(v){
 }
 document.querySelectorAll('.tabbar button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 TG.lockZoom();
+TG.enterGame('trail');
 TG.watchUpdates({files:['./','engine.js','../shared/core.js','../shared/base.css'],key:'trail-build',beforeReload:save,idle:()=>!S||S.done||!S.started});
 
 // ---------- start ----------
