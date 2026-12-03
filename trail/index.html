@@ -95,6 +95,7 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 
  <section class="view" id="view-lb" aria-labelledby="lbTitle" hidden>
   <div class="viewhead"><div class="titles"><a class="backlink" href="../">‹ Menu</a><h1 id="lbTitle">Leaderboard</h1></div><button type="button" class="linkbtn" id="lbRename"></button></div>
+  <div class="adminbar" id="adminBar" hidden><b>Admin</b><span>Tap Remove twice to delete. Changes are permanent.</span><button type="button" id="adminExit">Exit admin</button></div>
   <div class="panel">
     <form class="nameform" id="nameForm" hidden>
       <input id="nameInput" maxlength="20" placeholder="Your name, like Dad or Corrie" autocomplete="nickname">
@@ -104,8 +105,13 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
       <button id="lb-daily" aria-pressed="true">Today's daily</button>
       <button id="lb-best" aria-pressed="false">Best times</button>
     </div>
+    <div class="daynav" id="dayNav" hidden><button type="button" id="dayPrev">‹ Earlier</button><b id="dayLabel"></b><button type="button" id="dayNext">Later ›</button></div>
     <div class="board-lb" id="lbList"></div>
     <div class="lbnote" id="lbNote"></div>
+  </div>
+  <div class="panel" id="adminPlayers" hidden>
+    <div class="panelhead"><h2>Players</h2><span class="meta">Renames and removals apply to every game</span></div>
+    <div id="playerList"></div>
   </div>
  </section>
 
@@ -240,7 +246,13 @@ function render(){
 }
 
 // ---------- dragging the trail ----------
-let dragging=false;
+// One drag is one stroke, and one Undo step. While two or more fingers are down (the admin
+// gesture), drawing stops and the stroke in progress is put back as it was.
+let dragging=false,multi=false,stroke=null;
+function cancelStroke(){
+  if(stroke){S.path=stroke.path;S.hist.length=stroke.histLen;stroke=null;save();}
+  dragging=false;render();
+}
 function cellAt(e){
   const r=svg.getBoundingClientRect(),N=S.N;
   const col=Math.floor((e.clientX-r.left)/r.width*N),row=Math.floor((e.clientY-r.top)/r.height*N);
@@ -264,21 +276,24 @@ function stepToward(c){
   return moved;
 }
 svg.addEventListener('pointerdown',e=>{
-  if(!S||S.done)return;
+  if(!S||S.done||multi)return;
+  if(dragging){multi=true;cancelStroke();return;} // a second finger
   const c=cellAt(e);if(c<0)return;
   e.preventDefault();svg.setPointerCapture(e.pointerId);
   const idx=S.path.indexOf(c);
-  if(idx>=0){if(idx!==S.path.length-1){snapshot();S.path.length=idx+1;}}
-  else if(!S.path.length){if(S.nums[c]!==1)return;snapshot();S.path.push(c);}
-  else{snapshot();if(!stepToward(c)){S.hist.pop();}}
+  if(idx<0&&!S.path.length&&S.nums[c]!==1)return; // a trail starts at 1
+  stroke={path:S.path.slice(),histLen:S.hist.length};snapshot();
+  if(idx>=0)S.path.length=idx+1;
+  else if(!S.path.length)S.path.push(c);
+  else stepToward(c);
   startClock();dragging=true;render();save();checkWin();
 });
 svg.addEventListener('pointermove',e=>{
-  if(!dragging||!S||S.done)return;
+  if(!dragging||multi||!S||S.done)return;
   const c=cellAt(e);if(c<0)return;
   if(stepToward(c)){render();checkWin();}
 });
-const endDrag=()=>{if(dragging){dragging=false;
+const endDrag=()=>{if(dragging){dragging=false;stroke=null;
   // drop an undo step that changed nothing
   const h=S.hist[S.hist.length-1];if(h&&h.length===S.path.length&&h.every((x,k)=>x===S.path[k]))S.hist.pop();
   save();render();}};
@@ -370,33 +385,114 @@ function renderStats(){
   $('stBestStreak').textContent='longest '+st.bestStreak;
 }
 
-// ---------- family leaderboard (managed from Sudoku's admin mode) ----------
-let lbTab='daily';
+// ---------- family leaderboard ----------
+// Admin mode (hold the four corner squares of the board) works like Sudoku's: remove a daily
+// score or best time for Trail, and rename or remove players (that applies to every game).
+let lbTab='daily',ADMIN=false,lbDate=null;
+const api=(path,body)=>TG.api(GAME,path,body);
 function reportScore(){
   const p=TG.player();if(!TG.LB_API||!p)return;
-  TG.api(GAME,'/score',{name:p.name,id:p.id,mode:S.mode,level:S.mode,date:S.daily||today(),time:Math.max(1,S.time),mistakes:0,hints:S.hints,helps:0,reveals:S.hints}).then(()=>{if(view==='lb')loadBoard();}).catch(()=>{});
+  api('/score',{name:p.name,id:p.id,mode:S.mode,level:S.mode,date:S.daily||today(),time:Math.max(1,S.time),mistakes:0,hints:S.hints,helps:0,reveals:S.hints}).then(()=>{if(view==='lb')loadBoard();}).catch(()=>{});
 }
-function loadBoard(){
+// two-tap confirm for destructive buttons
+function armOrRun(btn,label,run){
+  if(!btn.classList.contains('armed')){btn.classList.add('armed');btn.textContent='Tap again';clearTimeout(btn._t);btn._t=setTimeout(()=>{btn.classList.remove('armed');btn.textContent=label;},3000);return;}
+  clearTimeout(btn._t);btn.disabled=true;btn.textContent='…';
+  run().then(()=>{loadBoard();if(ADMIN)loadPlayers();}).catch(e=>{btn.disabled=false;btn.classList.remove('armed');btn.textContent=label;$('lbNote').textContent=e.message;});
+}
+function renderLbShell(){
   const p=TG.player();
   $('nameForm').hidden=!!p;$('lbRename').textContent=p?'Playing as '+p.name+' · change':'';
   $('lb-daily').setAttribute('aria-pressed',lbTab==='daily');$('lb-best').setAttribute('aria-pressed',lbTab==='best');
-  const url=lbTab==='daily'?TG.lbUrl(GAME,'/daily',{date:today()}):TG.lbUrl(GAME,'/best');
+  $('adminBar').hidden=!ADMIN;$('adminPlayers').hidden=!ADMIN;
+  const d=lbDate||today();
+  $('dayNav').hidden=!(ADMIN&&lbTab==='daily');$('dayLabel').textContent=TG.niceDay(d);$('dayNext').disabled=d>=today();
+  $('lb-daily').textContent=ADMIN&&d!==today()?'Daily':'Today\'s daily';
+}
+function loadBoard(){
+  renderLbShell();
+  const p=TG.player(),day=(ADMIN&&lbDate)||today();
+  const url=lbTab==='daily'?TG.lbUrl(GAME,'/daily',{date:day}):TG.lbUrl(GAME,'/best',ADMIN?{all:1}:{});
   $('lbNote').textContent='Loading…';
   fetch(url).then(r=>r.json()).then(data=>{
     const rows=data.rows||[];let h='';
-    if(!rows.length)h='<div class="lbempty">'+(lbTab==='daily'?'No one has solved today\'s daily yet. Be the first.':'No times yet.')+'</div>';
-    rows.forEach((r,k)=>{h+='<div class="lbrow'+(p&&r.id===p.id?' me':'')+'"><span class="rk">'+(lbTab==='best'?(MODES[r.level]||''):(k+1))+'</span><span class="nm"></span><span class="tm">'+fmt(r.time)+'</span></div>';});
+    if(!rows.length)h='<div class="lbempty">'+(lbTab==='daily'?(day===today()?'No one has solved today\'s daily yet. Be the first.':'No scores for this day.'):'No times yet.')+'</div>';
+    rows.forEach((r,k)=>{h+='<div class="lbrow'+(p&&r.id===p.id?' me':'')+(ADMIN?' adm':'')+'"><span class="rk">'+(lbTab==='best'?(MODES[r.level]||''):(k+1))+'</span><span class="nm"></span><span class="tm">'+fmt(r.time)+'</span>'+(ADMIN?'<button type="button" class="rmbtn" data-k="'+k+'">Remove</button>':'')+'</div>';});
     $('lbList').innerHTML=h;$('lbList').dataset.tab=lbTab;
     $('lbList').querySelectorAll('.nm').forEach((el,k)=>{const r=rows[k];el.textContent=r.name;
-      if(lbTab==='daily'&&r.hints){const b=document.createElement('span');b.className='lbbadge h';b.textContent='H';b.title='Used hints';el.appendChild(b);}});
-    $('lbNote').textContent=lbTab==='daily'?'Everyone gets the same puzzle today.':'Fastest solve on each level.';
+      if(lbTab==='daily'&&r.hints){const b=document.createElement('span');b.className='lbbadge h';b.textContent='H';b.title='Used hints';b.setAttribute('aria-label','Used hints');el.appendChild(b);}});
+    $('lbList').querySelectorAll('.rmbtn').forEach(b=>b.addEventListener('click',()=>{const r=rows[+b.dataset.k];
+      armOrRun(b,'Remove',()=>lbTab==='daily'?api('/admin/delete-daily',{date:day,id:r.id}):api('/admin/delete-best',{level:r.level,id:r.id}));}));
+    $('lbNote').textContent=ADMIN?(lbTab==='daily'?'Removing a daily score takes it off that day only.':'Every player\'s best time on each level. Removing one doesn\'t touch the dailies.'):(lbTab==='daily'?'Everyone gets the same puzzle today.':'Fastest solve on each level.');
   }).catch(()=>{$('lbNote').textContent='Couldn\'t reach the leaderboard. Check your connection.';});
 }
 $('nameForm').addEventListener('submit',e=>{e.preventDefault();const n=$('nameInput').value.trim().slice(0,20);if(!n)return;TG.setPlayer(n);loadBoard();});
 $('lbRename').addEventListener('click',()=>{const p=TG.player();$('nameForm').hidden=false;$('nameInput').value=p?p.name:'';$('nameInput').focus();});
+function loadPlayers(){
+  api('/players').then(data=>{
+    const ps=data.players||[];syncMyName(ps);
+    const list=$('playerList');
+    if(!ps.length){list.innerHTML='<div class="lbempty">No players yet.</div>';return;}
+    list.innerHTML='';
+    ps.forEach(pl=>{
+      const row=document.createElement('div');row.className='prow';
+      const show=()=>{
+        row.innerHTML='<span class="pn"></span><button type="button" class="pbtn">Rename</button><button type="button" class="rmbtn">Remove</button>';
+        const nm=row.querySelector('.pn');nm.textContent=pl.name;const sm=document.createElement('small');
+        sm.textContent=pl.dailies+' dail'+(pl.dailies===1?'y':'ies')+' · '+pl.levels+' level'+(pl.levels===1?'':'s')+', all games';nm.appendChild(sm);
+        row.querySelector('.pbtn').onclick=edit;
+        row.querySelector('.rmbtn').onclick=e=>armOrRun(e.currentTarget,'Remove',()=>api('/admin/remove-player',{id:pl.id}));
+      };
+      const edit=()=>{
+        row.innerHTML='<input maxlength="20" aria-label="New name"><button type="button" class="pbtn">Save</button><button type="button" class="pbtn">Cancel</button>';
+        const inp=row.querySelector('input');inp.value=pl.name;inp.focus();
+        const [saveBtn,cancel]=row.querySelectorAll('.pbtn');
+        saveBtn.onclick=()=>{const n=inp.value.trim().slice(0,20);if(!n||n===pl.name){show();return;}saveBtn.disabled=true;
+          api('/admin/rename',{id:pl.id,name:n}).then(()=>{loadPlayers();loadBoard();}).catch(e=>{saveBtn.disabled=false;$('lbNote').textContent=e.message;});};
+        cancel.onclick=show;
+      };
+      show();list.appendChild(row);
+    });
+  }).catch(()=>{$('playerList').innerHTML='<div class="lbempty">Couldn\'t load players.</div>';});
+}
+// a rename done in admin mode reaches the renamed person's device here
+function syncMyName(ps){
+  const me=TG.player();if(!me)return;
+  const found=ps.find(x=>x.id===me.id);
+  if(found&&found.name!==me.name){TG.renamePlayer(found.name);renderLbShell();}
+}
+function enterAdmin(){
+  ADMIN=true;lbDate=today();lbTab='daily';
+  TG.notice('Admin mode','Leaderboard management is on');
+  showView('lb');loadPlayers();
+}
+$('adminExit').addEventListener('click',()=>{ADMIN=false;lbDate=null;loadBoard();});
+$('dayPrev').addEventListener('click',()=>{lbDate=dayBefore(lbDate||today());loadBoard();});
+$('dayNext').addEventListener('click',()=>{const d=lbDate||today();if(d<today()){lbDate=TG.dayAfter(d);loadBoard();}});
 $('lb-daily').addEventListener('click',()=>{lbTab='daily';loadBoard();});
 $('lb-best').addEventListener('click',()=>{lbTab='best';loadBoard();});
 if(!TG.LB_API)$('tab-lb').hidden=true;
+else if(TG.player())api('/players').then(d=>syncMyName(d.players||[])).catch(()=>{});
+
+// ---------- admin gesture: hold the four corner squares of the board ----------
+// While two or more fingers are down, drawing is paused and that stroke is undone, so the
+// gesture never leaves a stray trail.
+let cornerTimer=null;
+function cornerCheck(e){
+  if(e.touches.length>=2){e.preventDefault();if(!multi){multi=true;cancelStroke();}}
+  const ok=S&&e.touches.length>=4&&(()=>{
+    const N=S.N,hit=new Set();
+    for(const t of e.touches)hit.add(cellAt(t));
+    return [0,N-1,N*(N-1),N*N-1].every(i=>hit.has(i));
+  })();
+  if(ok&&!cornerTimer)cornerTimer=setTimeout(()=>{cornerTimer=null;if(TG.LB_API)enterAdmin();},900);
+  else if(!ok&&cornerTimer){clearTimeout(cornerTimer);cornerTimer=null;}
+}
+['touchstart','touchmove'].forEach(t=>svg.addEventListener(t,cornerCheck,{passive:false}));
+['touchend','touchcancel'].forEach(t=>svg.addEventListener(t,e=>{
+  if(e.touches.length<4&&cornerTimer){clearTimeout(cornerTimer);cornerTimer=null;}
+  if(!e.touches.length)multi=false;
+}));
 
 // ---------- views ----------
 function showView(v){

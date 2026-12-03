@@ -18,4 +18,4 @@ A small suite of family puzzle games for the browser, served with GitHub Pages. 
 3. Add it to `GAMES` in `worker/leaderboard.js` with its levels, and send `game` with every leaderboard request (`TG.api` and `TG.lbUrl` do this).
 4. Add a tile for it to `GAMES` in the top-level `index.html`.
 
-Leaderboard admin (rename or remove players, delete scores) lives in Sudoku: hold the four corners of the 9×9 board.
+Leaderboard admin (remove scores, rename or remove players): hold the four corner squares of the board, in Sudoku (9×9 only) or Trail. Renaming or removing a player applies to every game.
