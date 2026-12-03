@@ -6,7 +6,7 @@ A small suite of family puzzle games for the browser, served with GitHub Pages. 
 | --- | --- |
 | `index.html` | The game picker |
 | `sudoku/` | Sudoku: Easy to Expert, Kids 4×4 and 6×6, a Daily, Help that explains the next move |
-| `trail/` | Trail: draw one path through every square, passing the numbers in order. Easy (5×5), Hard (7×7) and a 6×6 Daily |
+| `trail/` | Trail: draw one path through every square, passing the numbers in order, without crossing walls. Easy (7×7), Hard (10×10) and a 6×6 Daily |
 | `shared/` | `core.js` (storage, player, leaderboard client, toasts, confetti, sounds, update check) and `base.css` (colors, panels, tab bar, leaderboard) used by every game |
 | `worker/` | The family leaderboard, a Cloudflare Worker shared by every game (built by Cloudflare from `wrangler.jsonc`) |
 | `redirect-stub/` | The page for the old `Sudoku` repo, so btarcau.github.io/Sudoku/ forwards here |
