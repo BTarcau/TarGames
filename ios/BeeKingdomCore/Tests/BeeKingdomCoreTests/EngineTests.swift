@@ -246,20 +246,29 @@ func missionIndex(_ name: String) -> Int { cardSet.missions.firstIndex { $0.name
     }
 }
 
+@Test func growingTakesATendTheGardenDie() throws {
+    let engine = Engine(cards: cardSet)
+    var s = withDice(try started(engine), [.garden, .fly])
+    // No free Grow any more: only the Garden die offers it.
+    #expect(!engine.legalActions(in: s, for: 0).contains(.grow(pay: .nectar)))
+    #expect(engine.legalActions(in: s, for: 0).contains(.useDie(0, .grow(pay: .nectar))))   // 2 Nectar, cost 2
+    #expect(!engine.legalActions(in: s, for: 0).contains(.useDie(0, .grow(pay: .pollen))))  // 1 Pollen
+    #expect(!engine.legalActions(in: s, for: 0).contains(.useDie(1, .grow(pay: .nectar))))  // not the Fly die
+}
+
 @Test func growingAddsBeesAtOnceAndDiceFromTheNextTurn() throws {
     let engine = Engine(cards: cardSet)
-    var s = try started(engine)
-    #expect(engine.legalActions(in: s, for: 0).contains(.grow(pay: .nectar)))   // 2 Nectar, cost 2
-    #expect(!engine.legalActions(in: s, for: 0).contains(.grow(pay: .pollen)))  // 1 Pollen
+    var s = withDice(try started(engine), [.garden, .garden, .fly, .fly])
+    for o in 1..<s.players.count { s.players[o].pollen = 0 }   // nobody follows
     // Cell: one more die, no more bees.
-    s = try engine.apply(.grow(pay: .nectar), by: 0, to: s)
+    s = try engine.apply(.useDie(0, .grow(pay: .nectar)), by: 0, to: s)
     #expect(s.players[0].level == 1 && s.players[0].nectar == 0)
     #expect(s.players[0].bees.count == 2)
     #expect(s.dice.count == 4)                                   // not this turn
     #expect(engine.score(s.players[0]) == 1)
     // Comb: one more bee, straight away.
     s.players[0].pollen = 3
-    s = try engine.apply(.grow(pay: .pollen), by: 0, to: s)
+    s = try engine.apply(.useDie(1, .grow(pay: .pollen)), by: 0, to: s)
     #expect(s.players[0].level == 2 && s.players[0].pollen == 0)
     #expect(s.players[0].bees == [.home, .home, .home])
     // Next turn's roll uses the new level.
@@ -269,13 +278,24 @@ func missionIndex(_ name: String) -> Int { cardSet.missions.firstIndex { $0.name
     #expect(s.dice.count == 5)
 }
 
+@Test func followingAGardenDieCanGrowYourHive() throws {
+    let engine = Engine(cards: cardSet)
+    var s = withDice(try started(engine, players: 2), [.garden])
+    s.players[1].nectar = 2
+    s.players[1].pollen = 1
+    s = try engine.apply(.useDie(0, .grow(pay: .nectar)), by: 0, to: s)
+    #expect(s.phase == .following(face: .garden, queue: [1], cost: 1))
+    s = try engine.apply(.follow(.grow(pay: .nectar)), by: 1, to: s)
+    #expect(s.players[1].level == 1 && s.players[1].nectar == 0 && s.players[1].pollen == 0)
+}
+
 @Test func theTopLevelCantGrowFurther() throws {
     let engine = Engine(cards: cardSet)
-    var s = try started(engine)
+    var s = withDice(try started(engine), [.garden])
     s.players[0].level = 5
     s.players[0].nectar = 7
     #expect(engine.growCost(0, s) == nil)
-    #expect(!engine.legalActions(in: s, for: 0).contains(.grow(pay: .nectar)))
+    #expect(!engine.legalActions(in: s, for: 0).contains { if case .useDie(_, .grow) = $0 { true } else { false } })
 }
 
 // MARK: - Following
@@ -489,7 +509,11 @@ func playRandomGame(_ engine: Engine, players: Int, seed: UInt64, check: Bool = 
         if let used {
             used.pointee.formUnion(powersUsed(by: action))
             if case .following(_, _, 2) = s.phase, case .follow = action { used.pointee.insert(21) }
-            if case .grow = action, let cost = engine.growCost(seat, s), cost < engine.cards.levels[s.players[seat].level + 1].cost! {
+            let grows: Bool = switch action {
+            case .useDie(_, .grow), .follow(.grow): true
+            default: false
+            }
+            if grows, let cost = engine.growCost(seat, s), cost < engine.cards.levels[s.players[seat].level + 1].cost! {
                 used.pointee.insert(10)
             }
         }

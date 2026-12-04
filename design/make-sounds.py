@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Makes Bee Kingdom's sounds (ios/BeeKingdom/Sounds/*.wav), synthesized here so they're our own.
+
+    python3 design/make-sounds.py
+
+die    one die knocking on a wooden table (played once per hit, louder for harder hits)
+buzz   a bee flying to a meadow
+step   a bee stepping up a claim track
+claim  a seal pressed down, then a little bell
+win    a rising run of bells
+turn   a two-note chime: it's your turn (online)
+"""
+import os
+import wave
+
+import numpy as np
+
+RATE = 22050
+OUT = os.path.join(os.path.dirname(__file__), "..", "ios", "BeeKingdom", "Sounds")
+rng = np.random.default_rng(7)
+
+
+def t(seconds):
+    return np.arange(int(RATE * seconds)) / RATE
+
+
+def env(x, attack, decay):
+    """Quick attack, exponential decay (decay = seconds to fall to about a third)."""
+    a = np.minimum(1, x / max(attack, 1e-4))
+    return a * np.exp(-x / decay)
+
+
+def lowpass(signal, cutoff):
+    alpha = 1 / (1 + RATE / (2 * np.pi * cutoff))
+    out = np.zeros_like(signal)
+    acc = 0.0
+    for i, s in enumerate(signal):
+        acc += alpha * (s - acc)
+        out[i] = acc
+    return out
+
+
+def bell(freq, seconds, decay=0.5):
+    x = t(seconds)
+    partials = [(1, 1.0), (2.0, 0.45), (3.01, 0.22), (4.17, 0.12)]
+    s = sum(a * np.sin(2 * np.pi * freq * k * x) * np.exp(-x * k / decay) for k, a in partials)
+    return s * env(x, 0.004, 10)
+
+
+def wood(freqs=(1650, 2600, 820), seconds=0.09, decay=0.018):
+    x = t(seconds)
+    s = sum(np.sin(2 * np.pi * f * x + rng.uniform(0, 6)) * w for f, w in zip(freqs, (1, 0.5, 0.7)))
+    noise = lowpass(rng.normal(0, 1, len(x)), 3500) * 1.4
+    return (s + noise) * env(x, 0.0008, decay)
+
+
+def place(track, sound, at):
+    i = int(at * RATE)
+    track[i:i + len(sound)] += sound[: max(0, len(track) - i)]
+
+
+def save(name, s, peak=0.85):
+    s = s / (np.max(np.abs(s)) or 1) * peak
+    fade = min(len(s), int(0.01 * RATE))
+    s[-fade:] *= np.linspace(1, 0, fade)
+    data = (s * 32767).astype(np.int16)
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(data.tobytes())
+
+
+def buzz():
+    x = t(0.8)
+    wobble = 1 + 0.035 * np.sin(2 * np.pi * 7 * x) + 0.02 * np.sin(2 * np.pi * 2.3 * x)
+    freq = 205 * wobble * (1 + 0.12 * np.sin(np.pi * x / 0.8))   # rises as it flies over, then settles
+    phase = 2 * np.pi * np.cumsum(freq) / RATE
+    saw = sum(np.sin(k * phase) / k for k in range(1, 14))
+    wings = 1 + 0.3 * np.sin(2 * np.pi * 47 * x)
+    shape = np.sin(np.pi * np.minimum(1, x / 0.8)) ** 0.6
+    return lowpass(saw * wings * shape, 2600)
+
+
+def step():
+    return wood(freqs=(980, 1500, 520), seconds=0.12, decay=0.03)
+
+
+def claim():
+    track = np.zeros(int(RATE * 1.3))
+    x = t(0.25)
+    thud = (np.sin(2 * np.pi * 95 * x) + 0.5 * np.sin(2 * np.pi * 150 * x)) * env(x, 0.002, 0.06)
+    thud += lowpass(rng.normal(0, 1, len(x)), 900) * env(x, 0.001, 0.03) * 1.5
+    place(track, thud * 1.3, 0)
+    place(track, bell(1318.5, 1.0, 0.45) * 0.5, 0.12)
+    place(track, bell(1975.5, 0.9, 0.4) * 0.35, 0.2)
+    return track
+
+
+def win():
+    track = np.zeros(int(RATE * 2.2))
+    for k, f in enumerate([783.99, 987.77, 1174.66, 1567.98]):   # G B D G
+        place(track, bell(f, 1.6, 0.6) * (0.7 if k < 3 else 1), k * 0.13)
+    place(track, bell(1975.53, 1.4, 0.5) * 0.4, 0.52)
+    return track
+
+
+def turn():
+    track = np.zeros(int(RATE * 1.2))
+    place(track, bell(1046.5, 1.0, 0.45), 0)
+    place(track, bell(1568.0, 1.0, 0.5), 0.16)
+    return track
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    save("die", wood())
+    save("buzz", buzz(), peak=0.5)
+    save("step", step(), peak=0.6)
+    save("claim", claim())
+    save("win", win())
+    save("turn", turn(), peak=0.7)
+    print("wrote", sorted(os.listdir(OUT)))

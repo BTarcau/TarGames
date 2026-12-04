@@ -38,6 +38,13 @@ struct EndScreen: View {
                 .readingWidth(1100)
             }
             .background(Theme.background.ignoresSafeArea())
+            .overlay {
+                // Confetti for a hive's win (not for the wasps').
+                if !reduceMotion, !result.nestWon {
+                    Confetti(colors: result.winners.filter { !session.isNest($0) }.map { session.color($0) } + [Theme.Card.honey, Theme.Card.dance])
+                        .ignoresSafeArea()
+                }
+            }
             .onAppear {
                 if reduceMotion { appeared = true } else { withAnimation(.spring(duration: 0.6)) { appeared = true } }
             }

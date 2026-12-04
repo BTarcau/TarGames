@@ -227,7 +227,7 @@ final class OnlineGame: Identifiable {
 
     /// It just became this phone's turn: the "your turn" sound, and VoiceOver says so.
     func announceYourTurn() {
-        AudioServicesPlaySystemSound(1057)
+        Sound.turn.play()
         if UIAccessibility.isVoiceOverRunning {
             AccessibilityNotification.Announcement(session.state.phase.isFollowing ? "Your follows" : "Your turn").post()
         }

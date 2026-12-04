@@ -84,6 +84,9 @@ struct Describer {
             return [bee(b, of: seat, chooser: seat)]
         case .usePower(let m, let t):
             return ["\(meadowName(m))" + (engine.meadow(m).power.map { ": \($0)" } ?? ""), target(t, seat: seat, meadow: m)]
+        case .grow(let r):
+            let cost = engine.growCost(seat, state) ?? 0
+            return ["Grow your hive", "Pay \(cost) \(resourceName(r))"]
         }
     }
 

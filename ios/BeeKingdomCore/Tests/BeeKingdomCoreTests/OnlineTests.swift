@@ -136,6 +136,8 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int, now:
     s.table.removeAll { $0 == perFollower.key }
     s.deck.removeAll { $0 == perFollower.key }
     for seat in s.players.indices { s.players[seat].pollen = 3; s.players[seat].nectar = 3 }
+    // The others can't afford to grow, so the Garden die is nothing to them.
+    for seat in 1..<s.players.count { s.players[seat].nectar = 1; s.players[seat].pollen = 2 }
     let before = s.players[0].resource(r)
     s = try engine.apply(.useDie(0, .usePower(meadow: perFollower.key, .nothing)), by: 0, to: s)
     #expect(s.players[0].resource(r) == before, "nothing until the follows are in")

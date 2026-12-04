@@ -59,12 +59,12 @@ Rule choices to check against the rulebook (each is one number or line in `Rules
 - Meadows on the table: number of players + 2.
 - Sip Nectar counts bees landed on Nectar flowers plus bees at home. Bees on claim tracks don't gather.
 - A bee joining a claim track starts on step 0 and claims the meadow when it moves past the last step. Claiming sends every bee at that meadow home, everyone's.
-- Growing the hive is paid all in Nectar or all in Pollen, adds bees at once and dice from your next turn.
+- Growing the hive takes a Tend the Garden die (settled 2026-12-03, as in the rulebook; it was a free action before): the die either grows the hive or uses a claimed meadow's power. Others may follow it to grow their own hive. It's paid all in Nectar or all in Pollen, adds bees at once and dice from your next turn.
 - Followers decide one at a time in seat order after the active player.
 - Ties: most meadows claimed, then most Nectar and Pollen left; still tied means a shared win.
 - "Most" missions need at least one. A tie for most or fewest counts for everyone tied: the tie bonus with 3+ players, and the full bonus with 2 players (the card doesn't say).
 - Perfect Balance needs at least one meadow of each kind (0 and 0 doesn't count).
-- Hives don't have their own actions yet, so Tend the Garden only uses claimed meadows' powers.
+- A hive's only action is growing, through a Tend the Garden die; hives have no other powers.
 - Landing on a flower may use that meadow's power right away (always-on powers do nothing when landed on).
 
 Power choices where the original card is unclear:

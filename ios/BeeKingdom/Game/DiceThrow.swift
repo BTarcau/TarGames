@@ -141,6 +141,7 @@ final class DiceThrowPlayer: NSObject, SCNSceneRendererDelegate, @unchecked Send
         view.scene = scene
         view.isPlaying = true
         Haptics.schedule(sim.impacts)
+        Sound.dice(sim.impacts)
     }
 
     /// Testing: `-slowDice` plays the throw at a twelfth of the speed.

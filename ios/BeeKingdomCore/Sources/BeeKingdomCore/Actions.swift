@@ -10,7 +10,8 @@ public enum Action: Codable, Hashable, Sendable {
     case reroll([Int])
     /// Honey Press: put two unused dice in to set a third to any face. Once a turn.
     case press(spend: [Int], die: Int, face: Face)
-    /// Grow the hive one level, paying the whole cost in one resource.
+    /// No longer offered: growing is a Tend the Garden die's choice (`Effect.grow`). Kept so
+    /// online games that recorded it still load.
     case grow(pay: Resource)
     case endTurn
     /// Pay Pollen to copy the die just used.
@@ -33,6 +34,8 @@ public indirect enum Effect: Codable, Hashable, Sendable {
     case advance(bee: Int)
     /// Tend the Garden: use the power of a meadow you've claimed.
     case usePower(meadow: Int, PowerTarget)
+    /// Tend the Garden: grow the hive one level, paying the whole cost in one resource.
+    case grow(pay: Resource)
 }
 
 /// The choices inside a meadow power. Which ones a power takes is in `Power`.

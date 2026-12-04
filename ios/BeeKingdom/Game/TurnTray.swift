@@ -141,14 +141,12 @@ struct TurnTray: View {
     /// One line saying what to do next.
     private var prompt: some View {
         let canUse = legal.contains { if case .useDie = $0 { true } else { false } }
-        let canGrow = legal.contains { if case .grow = $0 { true } else { false } }
         let diceLeft = state.dice.contains { !$0.used }
         let text = if needsThrow { side ? "Tap the dice to roll" : "Tap the dice, or shake the phone, to roll" }
             else if aiming != nil { side ? "Choose what it does under a meadow or below, or tap the die again to put it back"
                                          : "Choose what it does on a card above, or tap the die again to put it back" }
             else if canUse { "Tap a die to see what it can do" }
             else if diceLeft { "These dice can't do anything now: reroll, press, or end your turn" }
-            else if canGrow { "You can grow your hive (on your hive card), or end your turn" }
             else { "All done: end your turn" }
         return Text(text)
             .font(.fellItalic(15, .subheadline))

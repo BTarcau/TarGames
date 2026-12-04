@@ -18,18 +18,18 @@
   {"id": "pollen", "icon": "pollen", "name": "Dust Pollen", "text": "Get 1 Pollen for each bee at a Pollen meadow."},
   {"id": "dance", "icon": "dance", "name": "Waggle Dance", "text": "Move one bee up a Waggle Dance claim track."},
   {"id": "buzz", "icon": "buzz", "name": "Buzz", "text": "Move one bee up a Buzz claim track."},
-  {"id": "garden", "icon": "garden", "name": "Tend the Garden", "text": "Use the power of a meadow you've claimed."}
+  {"id": "garden", "icon": "garden", "name": "Tend the Garden", "text": "Grow your hive, or use the power of a meadow you've claimed."}
  ],
  "terms": [
   {"icon": "bee", "name": "Worker bee", "text": "Your playing pieces. They fly out to meadows."},
   {"icon": "flower", "name": "Meadow", "text": "A flower card in the middle of the table, ready to claim."},
-  {"icon": "nectar", "name": "Nectar", "text": "Pays to reroll dice. Some meadows make it."},
+  {"icon": "nectar", "name": "Nectar", "text": "Pays for rerolls after your free one each turn. Some meadows make it."},
   {"icon": "pollen", "name": "Pollen", "text": "Pays to follow another hive's die. Some meadows make it."},
   {"icon": "dance", "name": "Waggle Dance", "text": "One of the two ways to move up a claim track."},
   {"icon": "buzz", "name": "Buzz", "text": "The other way to move up a claim track."},
-  {"icon": "garden", "name": "Tend the Garden", "text": "Use the power of a meadow you've claimed."},
+  {"icon": "garden", "name": "Tend the Garden", "text": "Grow your hive, or use the power of a meadow you've claimed."},
   {"icon": "press", "name": "Honey Press", "text": "Put two dice in to set a third die to any face. Once a turn."},
-  {"icon": "crown", "name": "Hive level", "text": "Grow your hive for more dice, more bees and more points."}
+  {"icon": "crown", "name": "Hive level", "text": "Grow your hive with a Tend the Garden die, for more dice, more bees and more points."}
  ],
  "hives": [
   {"id": "amber", "name": "Amber Hive", "color": "#c57a0a", "text": "An old oak hollow, dripping with honey."},

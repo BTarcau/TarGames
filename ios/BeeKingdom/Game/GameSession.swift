@@ -22,6 +22,35 @@ final class GameSession: Identifiable {
     private(set) var rollTick = 0
     private(set) var claimTick = 0
     private(set) var winTick = 0
+    /// A bee stepped along a claim track (for the step sound).
+    private(set) var stepTick = 0
+    /// The latest claim, for the seal stamped on the table; set with `claimTick`.
+    private(set) var lastClaim: Claim?
+
+    struct Claim: Equatable {
+        var seat: Int
+        var meadow: Int
+    }
+
+    /// Bumps `claimTick` (and notes the claim) if a meadow was claimed between the two states,
+    /// and `stepTick` if a bee moved up a claim track.
+    private func noteClaims(_ before: GameState, _ after: GameState) {
+        var claimed: Claim?
+        var stepped = false
+        for seat in after.players.indices where before.players.indices.contains(seat) {
+            if let m = after.players[seat].claimed.first(where: { !before.players[seat].claimed.contains($0) }) {
+                claimed = Claim(seat: seat, meadow: m)
+            }
+            let steps = { (p: PlayerState) in p.bees.reduce(0) { n, b in if case .track(_, let k) = b { n + k + 1 } else { n } } }
+            if steps(after.players[seat]) > steps(before.players[seat]) { stepped = true }
+        }
+        if let claimed {
+            lastClaim = claimed
+            claimTick += 1
+        } else if stepped {
+            stepTick += 1
+        }
+    }
 
     /// The turn whose dice this phone has thrown on screen. The engine rolls when a turn starts;
     /// the player then throws them in 3D to see what they got (not saved: reopening shows the throw again).
@@ -165,8 +194,7 @@ final class GameSession: Identifiable {
             && after.table == before.table && after.deck == before.deck && after.turn == before.turn ? before : nil
 
         if (after.turn != before.turn || isReroll(action)) && nestEvents.isEmpty { rollTick += 1 }
-        let claims = { (s: GameState) in s.players.reduce(0) { $0 + $1.claimed.count } }
-        if claims(after) > claims(before) { claimTick += 1 }
+        noteClaims(before, after)
         if after.result != nil && before.result == nil {
             winTick += 1
             if savesToDisk && showsNest { recordFinish(after, seat: ownerSeat, gameID: UUID().uuidString) }
@@ -217,8 +245,7 @@ final class GameSession: Identifiable {
         }
         if after.turn != before.turn || after.dice.map(\.face) != before.dice.map(\.face) && after.turn == before.turn && !after.dice.isEmpty
             && new.contains(where: { isReroll($0.action) }) { rollTick += 1 }
-        let claims = { (s: GameState) in s.players.reduce(0) { $0 + $1.claimed.count } }
-        if claims(after) > claims(before) { claimTick += 1 }
+        noteClaims(before, after)
         if after.result != nil && before.result == nil { winTick += 1 }
         // Counted once per match, however often the finished game is opened again.
         if after.result != nil, let online { recordFinish(after, seat: online.localSeat, gameID: "gc:" + online.id) }
@@ -276,6 +303,7 @@ final class GameSession: Identifiable {
                 guard let self else { return }
                 try? await Task.sleep(for: .milliseconds(self.pause(before: event)))
                 if Task.isCancelled { return }
+                let was = self.shownState
                 withAnimation(self.reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.45, bounce: 0.2)) {
                     if var shown = self.shownState {
                         self.engine.replay(event, on: &shown)
@@ -284,7 +312,8 @@ final class GameSession: Identifiable {
                 }
                 switch event {
                 case .rolled, .rerolled: self.rollTick += 1
-                case .claimed: self.claimTick += 1
+                case .claimed: if let was, let now = self.shownState { self.noteClaims(was, now) }
+                case .climbed, .pushed: self.stepTick += 1
                 default: break
                 }
             }

@@ -15,7 +15,6 @@ struct HiveMat: View {
         let home = p.bees.filter { $0 == .home }.count
         let out = p.bees.filter { $0 != .home }
         let beesSpoken = "\(p.bees.count) bees: \(home) at home" + out.map { ", one " + d.spot($0) }.joined()
-        let grows = session.legal(for: seat).filter { if case .grow = $0 { true } else { false } }
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
@@ -85,31 +84,8 @@ struct HiveMat: View {
 
             missionRow(p)
 
-            if !grows.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(grows.enumerated()), id: \.offset) { _, action in
-                        if case .grow(let r) = action {
-                            let after = session.preview(action, by: seat)
-                            let outcome = after.map { d.outcome(for: seat, from: s, to: $0) } ?? ""
-                            Button {
-                                session.apply(action, by: seat)
-                            } label: {
-                                VStack(spacing: 0) {
-                                    Text("Grow, paying \(d.resourceName(r))")
-                                    if !outcome.isEmpty {
-                                        Text(outcome).font(.fellItalic(14, .footnote))
-                                    }
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
-                            }
-                            .buttonStyle(PaperButtonStyle(kind: .primary))
-                            .disabled(seat != s.active || s.phase != .playing)
-                        }
-                    }
-                }
-            } else if p.level + 1 < levels.count, let cost = levels[p.level + 1].cost {
-                Text("Next: \(levels[p.level + 1].name) costs \(cost) Nectar or \(cost) Pollen.")
+            if p.level + 1 < levels.count, let cost = session.engine.growCost(seat, s) {
+                Text("Next: \(levels[p.level + 1].name), for \(cost) Nectar or \(cost) Pollen and a Tend the Garden die.")
                     .font(.fellItalic(15, .subheadline))
                     .foregroundStyle(Theme.muted)
             }

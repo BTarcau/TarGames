@@ -276,6 +276,7 @@ func meadowPower(_ m: Int) throws {
     s.players[1].claimed = [38]                      // Chive Patch: 2 Pollen
     s.players[1].bees = [.track(5, step: 0), .home]
     s.players[1].pollen = 2
+    s.players[1].nectar = 0                          // and can't grow with the Garden die instead
     s.players[2].pollen = 0
     s = try usePower(engine, s, 2, .nothing)
     #expect(s.phase == .playing)                     // 2 Pollen: 1 to follow leaves too little

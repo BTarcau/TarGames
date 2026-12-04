@@ -34,6 +34,13 @@ struct GameFlowView: View {
         .sensoryFeedback(.success, trigger: session.winTick)
         .sensoryFeedback(.warning, trigger: session.online?.yourTurnTick ?? 0)
         .onChange(of: session.online?.yourTurnTick ?? 0) { session.online?.announceYourTurn() }
+        .onChange(of: session.rollTick) {
+            // The wasps' dice aren't thrown on screen; give them a rattle.
+            if session.showingNest { Sound.dice([(0, 0.6), (0.07, 0.4), (0.16, 0.25)]) }
+        }
+        .onChange(of: session.stepTick) { Sound.step.play() }
+        .onChange(of: session.claimTick) { Sound.claim.play() }
+        .onChange(of: session.winTick) { Sound.win.play() }
     }
 
     private var leaveButton: some View {
@@ -105,6 +112,8 @@ struct GameScreen: View {
     @State private var followPage: String?
     @State private var followAsList = false
     @State private var flight: BeeFlight?
+    /// The seal stamped on the table after a claim, for a moment.
+    @State private var stamp: (id: Int, claim: GameSession.Claim)?
 
     /// What's drawn: partway through the wasps' turn while it plays out.
     private var state: GameState { session.shown }
@@ -147,6 +156,16 @@ struct GameScreen: View {
             .ignoresSafeArea()
             .allowsHitTesting(false)
         }
+        .overlay {
+            if let stamp {
+                ClaimStamp(name: session.names[stamp.claim.seat], meadow: session.engine.meadow(stamp.claim.meadow).name,
+                           points: session.engine.value(stamp.claim.meadow), color: session.color(stamp.claim.seat),
+                           reduceMotion: reduceMotion)
+                    .id(stamp.id)
+                    .transition(.opacity)
+            }
+        }
+        .onChange(of: session.claimTick) { stampClaim() }
         .onReceive(NotificationCenter.default.publisher(for: .deviceShaken)) { _ in throwDice() }
         .onChange(of: session.rerollTick) { throwRerolled() }
         .onChange(of: state.turn) { aiming = nil; browsing = nil }
@@ -459,6 +478,19 @@ struct GameScreen: View {
         }
     }
 
+    private func stampClaim() {
+        guard let claim = session.lastClaim else { return }
+        let id = session.claimTick
+        withAnimation(.easeOut(duration: 0.15)) { stamp = (id, claim) }
+        if UIAccessibility.isVoiceOverRunning {
+            AccessibilityNotification.Announcement("\(session.names[claim.seat]) claimed \(session.engine.meadow(claim.meadow).name)").post()
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(reduceMotion ? 1.4 : 1.8))
+            if stamp?.id == id { withAnimation(.easeIn(duration: 0.35)) { stamp = nil } }
+        }
+    }
+
     // MARK: header and scores
 
     private var header: some View {
@@ -466,6 +498,7 @@ struct GameScreen: View {
             Menu {
                 Button(session.isOnline ? "Back to the Play screen" : "Leave (the game is saved)", systemImage: "door.left.hand.open", action: onLeave)
                 Button("What happened", systemImage: "list.bullet") { showLog = true }
+                SoundToggle()
                 if let online = session.online {
                     if online.canProposeEnd {
                         Button("Ask everyone to end the game", systemImage: "flag.slash") { confirmEndEarly = true }
@@ -897,6 +930,7 @@ struct GameScreen: View {
                 if case .flower = bees[bee] { start = spot(onFlower: true, of: from) } else { start = spot(onFlower: false, of: from) }
             }
             flight = BeeFlight(from: start, to: end, color: session.color(viewer))
+            Sound.buzz.play()
             try? await Task.sleep(for: .seconds(BeeFlight.duration))
             commit(action, settle, hold: 2.8)
             flight = nil
@@ -1236,16 +1270,18 @@ struct MeadowSlot: View {
     var body: some View {
         let m = session.engine.meadow(meadow)
         let s = session.shown
+        // Each piece is seat × 100 + bee, so a bee keeps its identity as it climbs and steps.
         let onFlower = s.players.indices.flatMap { seat in
-            s.players[seat].bees.filter { $0 == .flower(meadow) }.map { _ in seat }
+            s.players[seat].bees.indices.filter { s.players[seat].bees[$0] == .flower(meadow) }.map { seat * 100 + $0 }
         }
         let length = session.engine.length(meadow)
         VStack(spacing: 4) {
             MeadowCardView(meadow: m, width: width, compact: compact)
                 .overlay(alignment: .center) {
                     HStack(spacing: -6) {
-                        ForEach(Array(onFlower.enumerated()), id: \.offset) { _, seat in
-                            BeeToken(color: session.color(seat), size: compact ? 26 : 44)
+                        ForEach(onFlower, id: \.self) { piece in
+                            BeeToken(color: session.color(piece / 100), size: compact ? 26 : 44)
+                                .stepping(piece, in: compact ? waspSpace : nil)
                         }
                     }
                     .offset(y: -width * 0.1)
@@ -1265,6 +1301,7 @@ struct MeadowSlot: View {
                                     WaspToken(size: 18).matchedGeometryEffect(id: piece % 100, in: waspSpace)
                                 } else {
                                     HiveToken(session: session, seat: piece / 100, size: compact ? 16 : 24)
+                                        .stepping(piece, in: compact ? waspSpace : nil)
                                 }
                             }
                         }
@@ -1282,13 +1319,22 @@ struct MeadowSlot: View {
     private func label(_ m: Meadow, onFlower: [Int], length: Int) -> String {
         let s = session.shown
         var parts = ["\(m.name), \(m.res == .nectar ? "Nectar" : "Pollen") meadow, \(m.track.name) track of \(length) steps"]
-        if !onFlower.isEmpty { parts.append("on the flower: " + onFlower.map { session.names[$0] }.joined(separator: ", ")) }
+        if !onFlower.isEmpty { parts.append("on the flower: " + onFlower.map { session.names[$0 / 100] }.joined(separator: ", ")) }
         for seat in s.players.indices {
             for case .track(let mm, let step) in s.players[seat].bees where mm == meadow {
                 parts.append("\(session.names[seat]) on step \(step + 1)")
             }
         }
         return parts.joined(separator: "; ")
+    }
+}
+
+private extension View {
+    /// A bee on the table keeps its identity from the flower up the claim track, so it moves
+    /// from step to step instead of vanishing and appearing.
+    @ViewBuilder
+    func stepping(_ piece: Int, in space: Namespace.ID?) -> some View {
+        if let space { matchedGeometryEffect(id: "bee-\(piece)", in: space) } else { self }
     }
 }
 

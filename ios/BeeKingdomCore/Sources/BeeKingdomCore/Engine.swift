@@ -108,7 +108,6 @@ public struct Engine: Sendable {
                     }
                 }
             }
-            for r in Resource.allCases where canGrow(seat, paying: r, s) { out.append(.grow(pay: r)) }
             out.append(.endTurn)
             return out
         }
@@ -185,7 +184,9 @@ public struct Engine: Sendable {
             let kind: ClaimTrack = face == .dance ? .waggleDance : .buzz
             return beesOnTracks(of: kind, player: p).map { .advance(bee: $0) }
         case .garden:
-            return p.claimed.flatMap { m in targets(m, ctx, s).map { .usePower(meadow: m, $0) } }
+            // Grow the hive, or use the power of a meadow you've claimed.
+            let grows = Resource.allCases.filter { canGrow(ctx.seat, paying: $0, s) }.map { Effect.grow(pay: $0) }
+            return grows + p.claimed.flatMap { m in targets(m, ctx, s).map { .usePower(meadow: m, $0) } }
         }
     }
 
@@ -444,6 +445,9 @@ public struct Engine: Sendable {
             advance(bee, steps: 1, seat: seat, in: &s)
         case .usePower(let m, let target):
             return use(m, target, ctx, &s)
+        case .grow(let r):
+            pay(growCost(seat, s)!, r, seat: seat, in: &s)
+            grow(seat, in: &s)
         }
         return nil
     }

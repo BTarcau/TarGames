@@ -139,7 +139,7 @@ final class OnlineHub {
     }
 
     func playTurnSound() {
-        AudioServicesPlaySystemSound(1057)
+        Sound.turn.play()
     }
 
     // MARK: - Starting and joining
