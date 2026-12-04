@@ -2,7 +2,7 @@
 
 **Decided 2026-12-03:** Bee Kingdom will be a native iPhone app written in Swift (SwiftUI), for the App Store. The web pages in `bees/` and `design/` stay as the design prototype and card reference; the app is built in a new `ios/` folder.
 
-Where things stand: Phases 0–3 are done; Phase 5 (awards, stats, Game Center achievements and leaderboards) is done. Phase 4 (online play) is built and tested on simulators; a first game on real devices (an iPhone and an iPad, through Game Center) worked; a fuller test with three players is still to come (see Phase 4). The app runs with all 40 painted cards, in light and dark mode; pass-and-play, solo against the Paper Nest and online play each on their own iPhone.
+Where things stand: Phases 0–3 are done; Phase 5 (awards, stats, Game Center achievements and leaderboards) is done; Phase 6 (polish) is under way: animations, confetti and sounds are in. Phase 4 (online play) is built and tested on simulators; a first game on real devices (an iPhone and an iPad, through Game Center) worked; a fuller test with three players is still to come (see Phase 4). The app runs with all 40 painted cards, in light and dark mode; pass-and-play, solo against the Paper Nest and online play each on their own iPhone.
 
 **Decided 2026-12-03:** the iPhone app ships as **TarGames**, with Bee Kingdom as one game inside it (Sudoku and Trail may join later). Bundle ID `com.targames.app` on the Ben Tarcau developer team (T5C5GL2LW4), App Store Connect record "TarGames" (SKU `targames`) with Game Center on.
 
@@ -220,6 +220,17 @@ The other choice is our own Cloudflare server, like the family leaderboard. It w
 - Sounds, a first-game walkthrough and a rules screen.
 - Accessibility: VoiceOver labels, Dynamic Type for the text outside the cards, color-blind-safe Nectar/Pollen (shape and color), Reduce Motion.
 - Balance tweaks from real games.
+
+**Started 2026-12-03.** Already there from earlier phases: the 3D dice throw (with a haptic for each knock), a bee flying from its die to the meadow, the wasps' turn stepping through, haptics for a roll, a claim and a win, VoiceOver labels on the table, and Reduce Motion turning the movement off.
+
+**Done so far:**
+
+- **Bees step along the tracks.** Each bee on the table keeps its identity (seat × 100 + bee), so climbing from the flower onto a claim track and each step up it slides the bee across instead of it vanishing and reappearing (`stepping` in `MeadowSlot`, a matched geometry effect).
+- **The claim.** A seal in the claiming hive's color stamps down on the table ("Claimed +5", the meadow and who claimed it), honey cells burst out, and it fades after about 2 seconds; with Reduce Motion it only fades in and out. VoiceOver says who claimed what. `ClaimStamp` in `TableEffects.swift`; `GameSession.lastClaim` says which, for moves on this phone, online moves and the wasps' turn alike. Debug builds have **Show the claim seal** in the game menu's Testing section.
+- **Confetti** on the end screen for a hive's win (honey cells, petals and paper strips in the winners' colors), not for a wasps' win and not with Reduce Motion (`Confetti`).
+- **Sounds**, made by `design/make-sounds.py` (synthesized, so they're our own) into `ios/BeeKingdom/Sounds/`: a knock for each time a die hits the table (louder for harder hits, in time with the haptics), a buzz for a bee flying, a wooden tap for a step up a track, a seal and bell for a claim, a run of bells for a win, and a two-note chime for "your turn" online (it replaces the system sound). They play as ambient audio: silent with the ring switch on silent, and mixed with music. **Sound** in the game menu turns them off (`Sound.swift`).
+
+**Still to do:** a rules screen, a first-game walkthrough, an accessibility pass (Dynamic Type outside the cards, Nectar and Pollen told apart by more than color everywhere), and balance from real games.
 
 ## Phase 7 — TestFlight and the App Store
 

@@ -86,6 +86,8 @@ struct GameScreen: View {
     @State private var confirmEnd = false
     @State private var confirmQuit = false
     @State private var confirmEndEarly = false
+    /// A die move that would bring nothing, waiting for "use it anyway".
+    @State private var wasted: WastedDie?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var hSize
@@ -211,6 +213,11 @@ struct GameScreen: View {
                           return "You still have \(left) \(left == 1 ? "die" : "dice") to use."
                       }(),
                       confirm: "End turn") { session.apply(.endTurn, by: viewer) }
+        .paperConfirm("This die won't do anything", isPresented: Binding(get: { wasted != nil }, set: { if !$0 { wasted = nil } }),
+                      message: (wasted?.why ?? "") + " Use it anyway?",
+                      confirm: "Use it anyway", cancel: "Choose again") {
+            if let w = wasted { wasted = nil; perform(w.action, die: w.die) }
+        }
         .paperConfirm("Ask to end the game?", isPresented: $confirmEndEarly,
                       message: "If everyone agrees, the game closes on every phone and comes off your lists, ready to start a new one. One \"keep playing\" and it carries on.",
                       confirm: "Ask everyone", cancel: "Keep playing") {
@@ -479,8 +486,11 @@ struct GameScreen: View {
     }
 
     private func stampClaim() {
-        guard let claim = session.lastClaim else { return }
-        let id = session.claimTick
+        if let claim = session.lastClaim { stampClaim(claim) }
+    }
+
+    private func stampClaim(_ claim: GameSession.Claim) {
+        let id = (stamp?.id ?? 0) + 1
         withAnimation(.easeOut(duration: 0.15)) { stamp = (id, claim) }
         if UIAccessibility.isVoiceOverRunning {
             AccessibilityNotification.Announcement("\(session.names[claim.seat]) claimed \(session.engine.meadow(claim.meadow).name)").post()
@@ -509,6 +519,9 @@ struct GameScreen: View {
                 if !session.isOnline { Section("Testing") {
                     Button("Play 5 turns at random") { session.autoplay(turns: 5) }
                     Button("Play to the end at random") { session.autoplay() }
+                    if let m = state.table.first {
+                        Button("Show the claim seal") { stampClaim(.init(seat: viewer, meadow: m)) }
+                    }
                 } }
                 #endif
             } label: {
@@ -897,9 +910,18 @@ struct GameScreen: View {
         browsing = m
     }
 
+    /// Uses a die, first asking if the move would bring nothing (no bees to gather, say).
+    private func use(_ action: Action, die i: Int) {
+        if let why = session.wastedWarning(action, by: viewer) {
+            wasted = WastedDie(action: action, die: i, why: why)
+            return
+        }
+        perform(action, die: i)
+    }
+
     /// Makes a die's move: a bee flies there first if it's a Fly; everything else moves into place.
     /// The table shows where it happened: the meadows for a bee flying, your hive for the rest.
-    private func use(_ action: Action, die i: Int) {
+    private func perform(_ action: Action, die i: Int) {
         pickingDie = nil
         closeDeck()
         let settle: Animation? = reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.2)
@@ -1292,8 +1314,10 @@ struct MeadowSlot: View {
                         s.players[seat].bees.indices.filter { s.players[seat].bees[$0] == .track(meadow, step: step) }.map { seat * 100 + $0 }
                     }
                     ZStack {
-                        RoundedRectangle(cornerRadius: 4).fill(Theme.panel)
-                        RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.line)
+                        // The first box is the start, where a bee joining the track stands; the
+                        // meadow is claimed on the climb onto the dance or buzz mark at the end.
+                        RoundedRectangle(cornerRadius: 4).fill(step == 0 ? Theme.honey.opacity(0.45) : Theme.panel)
+                        RoundedRectangle(cornerRadius: 4).strokeBorder(step == 0 ? Theme.Card.honeyLine : Theme.line)
                         HStack(spacing: -5) {
                             // Each piece is seat × 100 + bee, so wasps keep their identity as they fly.
                             ForEach(here, id: \.self) { piece in
@@ -1318,11 +1342,11 @@ struct MeadowSlot: View {
 
     private func label(_ m: Meadow, onFlower: [Int], length: Int) -> String {
         let s = session.shown
-        var parts = ["\(m.name), \(m.res == .nectar ? "Nectar" : "Pollen") meadow, \(m.track.name) track of \(length) steps"]
+        var parts = ["\(m.name), \(m.res == .nectar ? "Nectar" : "Pollen") meadow, \(m.track.name) track: \(length) \(length == 1 ? "climb" : "climbs") from the start to claim"]
         if !onFlower.isEmpty { parts.append("on the flower: " + onFlower.map { session.names[$0 / 100] }.joined(separator: ", ")) }
         for seat in s.players.indices {
             for case .track(let mm, let step) in s.players[seat].bees where mm == meadow {
-                parts.append("\(session.names[seat]) on step \(step + 1)")
+                parts.append("\(session.names[seat]) \(session.describer.climbs(step, of: meadow))")
             }
         }
         return parts.joined(separator: "; ")
@@ -1362,4 +1386,12 @@ struct Comb: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(used.isEmpty ? "The comb is empty" : "Used this turn: " + used.map { session.describer.faceName($0.face) + ($0.spent ? " (pressed)" : "") }.joined(separator: ", "))
     }
+}
+
+
+/// A die move that would bring nothing, held while the player is asked about it.
+struct WastedDie {
+    let action: Action
+    let die: Int
+    let why: String
 }

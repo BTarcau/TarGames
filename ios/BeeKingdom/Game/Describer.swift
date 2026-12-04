@@ -37,12 +37,19 @@ struct Describer {
         return names.indices.contains(level) ? names[level] : engine.cards.paperNest.topName
     }
 
-    /// Where a bee is, e.g. "at home", "on Lavender Rows' flower", "Lavender Rows track, step 2 of 3".
+    /// How far up a claim track a bee is: "at the start, 2 climbs to claim" or "1 of 2 climbs".
+    /// A bee that joins a track stands at its start; it claims the meadow on its last climb.
+    func climbs(_ step: Int, of m: Int) -> String {
+        let n = engine.length(m)
+        return step == 0 ? "at the start, \(n) \(n == 1 ? "climb" : "climbs") to claim" : "\(step) of \(n) climbs"
+    }
+
+    /// Where a bee is, e.g. "at home", "on Lavender Rows' flower", "on the Lavender Rows track, 1 of 3 climbs".
     func spot(_ s: Spot) -> String {
         switch s {
         case .home: "at home"
         case .flower(let m): "on the \(meadowName(m)) flower"
-        case .track(let m, let step): "on the \(meadowName(m)) track, step \(step + 1) of \(engine.length(m))"
+        case .track(let m, let step): "on the \(meadowName(m)) track, \(climbs(step, of: m))"
         }
     }
 
@@ -383,7 +390,7 @@ struct Describer {
         }
         let pushed = zip(state.players[solo.player].bees, after.players[solo.player].bees).filter { $0 != $1 }
         if let (_, to) = pushed.first, case .track(let m, let step) = to {
-            parts.append("your bee on \(meadowName(m)) slips to step \(step + 1)")
+            parts.append("your bee on \(meadowName(m)) slips back (\(climbs(step, of: m)))")
         }
         return parts.joined(separator: " · ")
     }
@@ -426,11 +433,11 @@ struct Describer {
                 lines.append(top ? "The nest's Nectar is full at the top: the wasps swarm out and win!"
                                  : "The nest's Nectar is full: it grows to \(nestLevelName(level)).")
             case .flew(_, let m): parts.append("a wasp flies to \(meadowName(m))")
-            case .climbed(_, let m, let step): parts.append("a wasp climbs \(meadowName(m)) (step \(step + 1) of \(engine.length(m)))")
+            case .climbed(_, let m, let step): parts.append("a wasp climbs \(meadowName(m)) (\(climbs(step, of: m)))")
             case .claimed(let m): parts.append("the wasps claim \(meadowName(m))")
             case .gained(let r, let n): parts.append("the nest +\(n) \(resourceName(r))")
             case .youLost(let r, let n, let stolen): parts.append(stolen ? "they take \(n) \(resourceName(r)) from \(names[0])" : "\(names[0]) loses \(n) \(resourceName(r))")
-            case .pushed(_, let m, let step): parts.append("\(names[0])'s bee slips to step \(step + 1) on \(meadowName(m))")
+            case .pushed(_, let m, let step): parts.append("\(names[0])'s bee on \(meadowName(m)) slips back (\(climbs(step, of: m)))")
             }
         }
         flush()

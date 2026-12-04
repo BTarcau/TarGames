@@ -90,7 +90,12 @@ struct ClaimStamp: View {
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(Theme.panel.opacity(0.92), in: Capsule())
+                    .background {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Theme.panel)
+                            .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                    }
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(color.opacity(0.6), lineWidth: 1.5))
                     .opacity(landed ? 1 : 0)
             }
         }
@@ -108,14 +113,23 @@ struct ClaimStamp: View {
     }
 }
 
-/// Confetti for the winner: honey cells, petals and little bees in the winners' colors, falling
+/// Confetti for the winner: honey cells, petals and paper strips in the winners' colors, falling
 /// and fluttering for a few seconds. Not shown with Reduce Motion.
 struct Confetti: View {
     let colors: [Color]
-    var count = 90
     var duration = 4.5
     @State private var start = Date.now
-    @State private var pieces: [Piece] = []
+    @State private var pieces: [Piece]
+
+    init(colors: [Color], count: Int = 90) {
+        self.colors = colors
+        let n = max(1, colors.count)
+        _pieces = State(initialValue: (0..<count).map { _ in
+            Piece(x: .random(in: 0...1), delay: .random(in: 0...1.4), speed: .random(in: 0.8...1.3),
+                  drift: .random(in: 0.3...1), spin: .random(in: 2...6) * (Bool.random() ? 1 : -1),
+                  size: .random(in: 8...14), kind: .random(in: 0...2), color: .random(in: 0...n))
+        })
+    }
 
     struct Piece {
         var x: Double, delay: Double, speed: Double, drift: Double, spin: Double, size: Double, kind: Int, color: Int
@@ -147,15 +161,6 @@ struct Confetti: View {
                     default: c.fill(Path(roundedRect: r.insetBy(dx: 0, dy: r.height * 0.2), cornerRadius: 1.5), with: .color(color))
                     }
                 }
-            }
-        }
-        .onAppear {
-            start = .now
-            let n = max(1, colors.count)
-            pieces = (0..<count).map { _ in
-                Piece(x: .random(in: 0...1), delay: .random(in: 0...1.4), speed: .random(in: 0.8...1.3),
-                      drift: .random(in: 0.3...1), spin: .random(in: 2...6) * (Bool.random() ? 1 : -1),
-                      size: .random(in: 8...14), kind: .random(in: 0...2), color: .random(in: 0...n))
             }
         }
         .allowsHitTesting(false)

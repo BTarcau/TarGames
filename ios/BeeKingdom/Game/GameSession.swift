@@ -151,6 +151,32 @@ final class GameSession: Identifiable {
 
     func legal(for seat: Int) -> [Action] { engine.legalActions(in: state, for: seat) }
 
+    /// Why using a die this way would bring nothing, to warn before it's spent; nil when it does
+    /// something. Sip Nectar / Dust Pollen with no bees to gather (or a full store), or any other
+    /// move that changes nothing in any hive or on the table.
+    func wastedWarning(_ action: Action, by seat: Int) -> String? {
+        guard case .useDie(let i, let effect) = action, state.dice.indices.contains(i),
+              let after = preview(action, by: seat) else { return nil }
+        let face = state.dice[i].face
+        let d = describer
+        let p = state.players[seat]
+        if case .gather = effect {
+            let r: Resource = face == .nectar ? .nectar : .pollen
+            guard after.players[seat].resource(r) == p.resource(r) else { return nil }
+            if p.resource(r) >= engine.maxResource(of: p) {
+                return "Your \(d.resourceName(r)) is already full, so \(d.faceName(face)) won't get you any more."
+            }
+            return r == .nectar
+                ? "None of your bees are at home or on a Nectar flower, so Sip Nectar won't get you any Nectar."
+                : "None of your bees are on a Pollen flower, so Dust Pollen won't get you any Pollen."
+        }
+        // Anything else: nothing changes in any hive or on the table (the die and the counts aside).
+        var before = state
+        for k in before.players.indices where after.players.indices.contains(k) { before.players[k].stats = after.players[k].stats }
+        guard before.players == after.players, before.table == state.table, after.table == state.table else { return nil }
+        return "Using \(d.faceName(face)) this way won't change anything."
+    }
+
     /// The state `action` would lead to, without making the move (for previews).
     /// A follow in the middle of the wasps' turn is shown without the rest of their turn, which
     /// would give away dice not yet rolled.

@@ -165,7 +165,7 @@ struct MeadowDeck: View {
             s.players[who].bees.compactMap { spot -> String? in
                 switch spot {
                 case .flower(m): "\(session.names[who]) on the flower"
-                case .track(m, let step): "\(session.names[who]) step \(step + 1) of \(session.engine.length(m))"
+                case .track(m, let step): "\(session.names[who]) \(session.describer.climbs(step, of: m))"
                 default: nil
                 }
             }
