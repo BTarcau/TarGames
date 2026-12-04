@@ -12,6 +12,7 @@ struct PlayScreen: View {
     @State private var settingUpSolo = false
     @State private var launchArgsRead = false
     @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.tgHome) private var home
 
     var body: some View {
         // On the iPad the painting and the buttons sit side by side, so nothing scrolls.
@@ -68,6 +69,13 @@ struct PlayScreen: View {
             }
             .background(Theme.background)
             .navigationTitle("Bee Kingdom")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: home) { Label("TarGames", systemImage: "chevron.left").labelStyle(.titleAndIcon) }
+                        .tint(Theme.ink)
+                        .accessibilityLabel("Back to TarGames")
+                }
+            }
         }
         .onAppear(perform: load)
         .sheet(isPresented: $showingOnline) {

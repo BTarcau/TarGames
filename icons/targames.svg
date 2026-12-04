@@ -15,7 +15,18 @@
   </g>
   <path d="M142.7 142.7H369.3M256 142.7V369.3" fill="none" stroke="#2f5bd3" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="256" cy="142.7" r="34" fill="#f0b94a" stroke="#1d2733" stroke-width="7"/>
-  <!-- the corner squares hint at the other games: a number and a star -->
+  <!-- a bee for Bee Kingdom, in the square to the right of the T -->
+  <g transform="translate(369.3 258) rotate(-14)" stroke="#1d2733" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M30 0l15 2-14 7z" fill="#1d2733" stroke-width="3"/>
+    <ellipse cx="-9" cy="-25" rx="13" ry="19" transform="rotate(-24 -9 -25)" fill="#dbe4fb" stroke-width="5"/>
+    <ellipse cx="12" cy="-25" rx="13" ry="19" transform="rotate(22 12 -25)" fill="#dbe4fb" stroke-width="5"/>
+    <clipPath id="bee"><ellipse rx="33" ry="24"/></clipPath>
+    <ellipse rx="33" ry="24" fill="#f0b94a" stroke="none"/>
+    <path d="M-3 -26v52M17 -26v52" clip-path="url(#bee)" stroke-width="10" fill="none" stroke-linecap="butt"/>
+    <ellipse rx="33" ry="24" fill="none" stroke-width="6"/>
+    <circle cx="-21" cy="-4" r="3.6" fill="#1d2733" stroke="none"/>
+  </g>
+  <!-- the corner squares hint at Sudoku and Trail: a number and a star -->
   <text x="142.7" y="390" font-family="Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="76" text-anchor="middle" fill="#1d2733">5</text>
   <path transform="translate(369.3 369.3) scale(1.9)" d="M0-20l5.9 12.6 13.7 1.5-10.3 9.3 2.9 13.6L0 10.1l-12.2 6.9 2.9-13.6-10.3-9.3 13.7-1.5z" fill="#f0b94a" stroke="#1d2733" stroke-width="3.2" stroke-linejoin="round"/>
 </svg>

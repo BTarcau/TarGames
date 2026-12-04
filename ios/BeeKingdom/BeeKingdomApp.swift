@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 @main
-struct BeeKingdomApp: App {
+/// TarGames: the home screen with Sudoku, Trail and Bee Kingdom inside.
+struct TarGamesApp: App {
     @State private var data: GameData
     @State private var online: OnlineHub
 
@@ -11,7 +12,8 @@ struct BeeKingdomApp: App {
         _data = State(initialValue: data)
         _online = State(initialValue: OnlineHub(cards: data.cards))
         Fell.register()
-        // screen titles in IM Fell small caps, in the ink color
+        // Bee Kingdom's screen titles in IM Fell small caps, in the ink color. Sudoku and Trail draw
+        // their own headers (TGHeader) and don't show a navigation bar.
         let ink = UIColor(Theme.ink)
         let bar = UINavigationBar.appearance()
         if let large = UIFont(name: Fell.smallCaps, size: 36) {
@@ -24,7 +26,7 @@ struct BeeKingdomApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            TarGamesRoot()
                 .environment(data)
                 .environment(online)
                 .task { await online.start() }
@@ -32,7 +34,7 @@ struct BeeKingdomApp: App {
     }
 }
 
-/// The three tabs, as in the web version: Play, Cards and Awards.
+/// Bee Kingdom's three tabs, as in the web version: Play, Cards and Awards.
 struct RootView: View {
     var body: some View {
         TabView {
