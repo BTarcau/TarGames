@@ -14,6 +14,9 @@ struct HiveMat: View {
         let levels = session.cards.levels
         let home = p.bees.filter { $0 == .home }.count
         let out = p.bees.filter { $0 != .home }
+        let points = session.engine.score(p)
+        let levelPoints = levels[p.level].points
+        let meadowPoints = points - levelPoints
         let beesSpoken = "\(p.bees.count) bees: \(home) at home" + out.map { ", one " + d.spot($0) }.joined()
 
         VStack(alignment: .leading, spacing: 12) {
@@ -27,8 +30,27 @@ struct HiveMat: View {
                         .font(.fellItalic(15, .subheadline))
                         .foregroundStyle(Theme.muted)
                 }
+                Spacer(minLength: 4)
+                // Your points, as big as the nest's on its panel.
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("\(points)").font(.fellCaps(30, .title)).monospacedDigit().foregroundStyle(Theme.ink)
+                        .contentTransition(.numericText(value: Double(points)))
+                    Text("of \(session.cards.target)").font(.fellItalic(13, .caption)).foregroundStyle(Theme.muted)
+                }
+                .shadow(color: Theme.panel, radius: 3)
+                .shadow(color: Theme.panel, radius: 5)
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(session.names[seat])'s \(session.hive(seat).name): \(points) of \(session.cards.target) points. \(d.levelName(p.level)), level \(p.level + 1) of \(levels.count), \(levels[p.level].dice) dice")
+
+            // Where the points come from: the hive's stage and the meadows claimed.
+            HStack(spacing: 8) {
+                pointsPart("\(levelPoints)", "\(d.levelName(p.level)) hive", symbol: "crown")
+                pointsPart("\(meadowPoints)", p.claimed.count == 1 ? "1 meadow" : "\(p.claimed.count) meadows", symbol: "seal")
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(levelPoints) points from the \(d.levelName(p.level)) hive, \(meadowPoints) from \(p.claimed.count) meadows claimed. The mission is added at the end.")
 
             if let line = lastMove {
                 // The last thing this hive did, so a move's result is in front of you.
@@ -85,7 +107,7 @@ struct HiveMat: View {
             missionRow(p)
 
             if p.level + 1 < levels.count, let cost = session.engine.growCost(seat, s) {
-                Text("Next: \(levels[p.level + 1].name), for \(cost) Nectar or \(cost) Pollen and a Tend the Garden die.")
+                Text("Next: \(levels[p.level + 1].name), worth \(levels[p.level + 1].points) \(levels[p.level + 1].points == 1 ? "point" : "points") with \(levels[p.level + 1].dice) dice, for \(cost) Nectar or \(cost) Pollen and a Tend the Garden die.")
                     .font(.fellItalic(15, .subheadline))
                     .foregroundStyle(Theme.muted)
             }
@@ -97,6 +119,19 @@ struct HiveMat: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(session.color(seat).opacity(0.55), lineWidth: 1.5))
         .animation(.spring(duration: 0.45, bounce: 0.2), value: p.bees)
         .animation(.spring(duration: 0.45, bounce: 0.2), value: lastMove?.id)
+    }
+
+    /// One source of points: "Cell hive +1".
+    private func pointsPart(_ points: String, _ what: String, symbol: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.footnote).foregroundStyle(Theme.Card.honeyLine).accessibilityHidden(true)
+            Text(what).font(.fell(15, .subheadline)).foregroundStyle(Theme.muted)
+            Text("+" + points).font(.fellCaps(20, .headline)).monospacedDigit().foregroundStyle(Theme.ink)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Theme.background.opacity(0.85), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.line))
     }
 
     /// The last thing this hive did (not the line that only says its turn began).

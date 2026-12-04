@@ -5,6 +5,7 @@ import BeeKingdomCore
 /// it's for. It fades away as soon as the throw starts.
 struct DiceLegend: View {
     let describer: Describer
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -12,16 +13,20 @@ struct DiceLegend: View {
                 .font(.fellCaps(20, .headline))
                 .foregroundStyle(Theme.ink)
             ForEach(Face.allCases, id: \.self) { face in
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: typeSize.isAccessibilitySize ? .center : .top, spacing: 10) {
                     DieView(face: face, size: 34)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(describer.faceName(face))
                             .font(.fellCaps(16, .subheadline))
                             .foregroundStyle(Theme.ink)
-                        Text(describer.faceText(face))
-                            .font(.fell(14, .footnote))
-                            .foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
+                        // With very large text the six explanations would run off the top of
+                        // the screen: the names stay, and each die says what it does when picked.
+                        if !typeSize.isAccessibilitySize {
+                            Text(describer.faceText(face))
+                                .font(.fell(14, .footnote))
+                                .foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     Spacer(minLength: 0)
                 }

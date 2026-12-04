@@ -6,10 +6,18 @@ struct GameFlowView: View {
     @Bindable var session: GameSession
     let onLeave: () -> Void
     let onFinished: () -> Void
+    /// The pictures shown before a first game on this phone, whichever way the game was started
+    /// (a new game here, an invitation, a join code).
+    @AppStorage(Walkthrough.seenKey) private var walkthroughSeen = false
 
     var body: some View {
         Group {
-            if session.online?.isEndedEarly == true {
+            if !walkthroughSeen, session.state.result == nil, session.online?.isEndedEarly != true, !Walkthrough.skippedForTesting {
+                Walkthrough(cards: session.cards, rules: session.engine.rules) {
+                    withAnimation(.easeInOut(duration: 0.3)) { walkthroughSeen = true }
+                }
+                .transition(.opacity)
+            } else if session.online?.isEndedEarly == true {
                 // Everyone agreed to end it: the hub closes it and takes it off the list.
                 Color.clear.onAppear(perform: onFinished)
             } else if session.state.result != nil {
@@ -85,6 +93,7 @@ struct GameScreen: View {
     @State private var showReroll = false
     @State private var showPress = false
     @State private var showLog = false
+    @State private var showRules = false
     @State private var missionShown = false
     @State private var confirmEnd = false
     @State private var confirmQuit = false
@@ -209,6 +218,10 @@ struct GameScreen: View {
         .sheet(isPresented: $showLog) {
             LogSheet(session: session)
                 .presentationDetents([.medium, .large])
+                .presentationBackground(Theme.background)
+        }
+        .sheet(isPresented: $showRules) {
+            RulesScreen(cards: session.cards, rules: session.engine.rules)
                 .presentationBackground(Theme.background)
         }
         .paperConfirm("End your turn?", isPresented: $confirmEnd,
@@ -518,6 +531,7 @@ struct GameScreen: View {
             Menu {
                 Button(session.isOnline ? "Back to the Play screen" : "Leave (the game is saved)", systemImage: "door.left.hand.open", action: onLeave)
                 Button("What happened", systemImage: "list.bullet") { showLog = true }
+                Button("How to play", systemImage: "book") { showRules = true }
                 SoundToggle()
                 if let online = session.online {
                     if online.canProposeEnd {
@@ -1234,6 +1248,8 @@ struct GameScreen: View {
 struct ScoreChip: View {
     let session: GameSession
     let seat: Int
+    /// The Nectar and Pollen signs grow with the numbers beside them.
+    @ScaledMetric(relativeTo: .caption) private var sign: CGFloat = 11
 
     var body: some View {
         let s = session.shown
@@ -1257,8 +1273,8 @@ struct ScoreChip: View {
             }
             HStack(spacing: 8) {
                 Label("\(session.describer.levelName(seat: seat))", systemImage: "crown")
-                HStack(spacing: 2) { ResourceIcon(resource: .nectar, size: 11); Text("\(p.nectar)").contentTransition(.numericText(value: Double(p.nectar))) }
-                HStack(spacing: 2) { ResourceIcon(resource: .pollen, size: 11); Text("\(p.pollen)").contentTransition(.numericText(value: Double(p.pollen))) }
+                HStack(spacing: 2) { ResourceIcon(resource: .nectar, size: sign); Text("\(p.nectar)").contentTransition(.numericText(value: Double(p.nectar))) }
+                HStack(spacing: 2) { ResourceIcon(resource: .pollen, size: sign); Text("\(p.pollen)").contentTransition(.numericText(value: Double(p.pollen))) }
                 HStack(spacing: 2) { Image(systemName: "seal"); Text("\(p.claimed.count)") }
             }
             .labelStyle(TightLabel())

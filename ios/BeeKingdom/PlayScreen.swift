@@ -11,6 +11,8 @@ struct PlayScreen: View {
     @State private var settingUp = false
     @State private var settingUpSolo = false
     @State private var launchArgsRead = false
+    @State private var showingRules = false
+    @State private var showingWalkthrough = false
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.tgHome) private var home
 
@@ -59,6 +61,14 @@ struct PlayScreen: View {
                     .padding(16)
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .shadow(color: .black.opacity(0.08), radius: 10, y: 6)
+
+                    Button { showingRules = true } label: {
+                        Label("How to play", systemImage: "book")
+                            .font(.custom(Fell.smallCaps, size: 19, relativeTo: .headline))
+                            .foregroundStyle(Theme.accent)
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityHint("The rules, and a short walkthrough in pictures")
                   }
                   .frame(maxWidth: hSize == .regular ? 460 : nil)
                 }
@@ -78,6 +88,13 @@ struct PlayScreen: View {
             }
         }
         .onAppear(perform: load)
+        .sheet(isPresented: $showingRules) {
+            RulesScreen(cards: data.cards)
+                .presentationBackground(Theme.background)
+        }
+        .fullScreenCover(isPresented: $showingWalkthrough) {
+            Walkthrough(cards: data.cards, doneLabel: "Done") { showingWalkthrough = false }
+        }
         .sheet(isPresented: $showingOnline) {
             OnlineLobbyView(cards: data.cards, onClose: { showingOnline = false })
                 .onlineGameCover(online)
@@ -118,6 +135,11 @@ struct PlayScreen: View {
         if args.contains("-describe-powers") {
             GameSession.printPowerWording(cards: data.cards)
             exit(0)
+        }
+        // -show rules | walkthrough opens that screen straight away, to look at it.
+        if let i = args.firstIndex(of: "-show"), i + 1 < args.count {
+            if args[i + 1] == "rules" { showingRules = true } else if args[i + 1] == "walkthrough" { showingWalkthrough = true }
+            return
         }
         #endif
         if let i = args.firstIndex(of: "-demo"), i + 1 < args.count {

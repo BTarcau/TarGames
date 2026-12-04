@@ -38,6 +38,7 @@ struct TurnTray: View {
     private var size: CGFloat { Self.dieSize(count: state.dice.count, across: sideWidth) }
     private var side: Bool { sideWidth != nil }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The turn a die was first picked in: the dice legend is put away from then on.
     @State private var pickedTurn: Int?
 
@@ -203,7 +204,9 @@ struct TurnTray: View {
         // Nothing left to do with the dice: End turn is the next step.
         let done = !legal.contains { if case .useDie = $0 { true } else { false } }
         // The iPad's column is narrow: End turn gets a row to itself.
-        let row = side ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        // So does very large text, or the buttons' words would be cut short.
+        let stacked = side || typeSize.isAccessibilitySize
+        let row = stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return row {
           HStack(spacing: 8) {
             if diceLeft {
@@ -230,7 +233,7 @@ struct TurnTray: View {
             }
             Spacer(minLength: 0)
           }
-            Button(action: onEnd) { Text("End turn").frame(maxWidth: side ? .infinity : nil) }
+            Button(action: onEnd) { Text("End turn").frame(maxWidth: stacked ? .infinity : nil) }
                 .buttonStyle(PaperButtonStyle(kind: done ? .primary : .outline))
                 .opacity(done ? 1 : 0.7)
                 .modifier(Pulse(on: done && !reduceMotion))

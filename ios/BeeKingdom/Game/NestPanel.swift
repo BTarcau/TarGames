@@ -177,12 +177,8 @@ private struct StorePips: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            ResourceIcon(resource: resource, size: 16)
             ForEach(0..<max, id: \.self) { i in
-                Circle()
-                    .fill(i < amount ? (resource == .nectar ? Theme.Card.nectarBottom : Theme.Card.pollenBottom) : Theme.background)
-                    .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
-                    .frame(width: 11, height: 11)
+                ResourcePip(resource: resource, filled: i < amount, size: 14, empty: Theme.background)
             }
             Text("\(amount)/\(max)")
                 .font(.fellCaps(16, .body))

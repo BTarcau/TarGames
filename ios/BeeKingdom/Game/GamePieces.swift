@@ -88,15 +88,13 @@ struct ResourceTrack: View {
     let resource: Resource
     let amount: Int
     let max: Int
+    /// The drops and grains grow with the reader's text size, as far as seven still fit in a row.
+    @ScaledMetric(relativeTo: .body) private var pip: CGFloat = 17
 
     var body: some View {
         HStack(spacing: 4) {
-            ResourceIcon(resource: resource, size: 18)
             ForEach(0..<max, id: \.self) { i in
-                Circle()
-                    .fill(i < amount ? (resource == .nectar ? Theme.Card.nectarBottom : Theme.Card.pollenBottom) : Theme.panel)
-                    .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
-                    .frame(width: 14, height: 14)
+                ResourcePip(resource: resource, filled: i < amount, size: min(pip, 28))
                     .scaleEffect(i < amount ? 1 : 0.85)
             }
             Text("\(amount)")
@@ -108,6 +106,25 @@ struct ResourceTrack: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(amount) \(resource == .nectar ? "Nectar" : "Pollen") of \(max)")
+    }
+}
+
+/// One place in a Nectar or Pollen store: a drop or a grain, filled when it's held. The shape
+/// says which store it is, so the two aren't told apart by color alone.
+struct ResourcePip: View {
+    let resource: Resource
+    let filled: Bool
+    var size: CGFloat = 15
+    var empty = Theme.panel
+
+    var body: some View {
+        let shape = resource == .nectar ? AnyShape(NectarDrop()) : AnyShape(PollenGrain())
+        let color = resource == .nectar ? Theme.Card.nectarBottom : Theme.Card.pollenBottom
+        shape.fill(filled ? color : empty)
+            // An empty place keeps the store's color in its outline, so an empty store still
+            // reads as Nectar or Pollen.
+            .overlay(shape.stroke(color.opacity(filled ? 1 : 0.6), lineWidth: 1.2))
+            .frame(width: size, height: size)
     }
 }
 
