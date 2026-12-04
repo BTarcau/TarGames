@@ -1309,13 +1309,14 @@ struct MeadowSlot: View {
                     .offset(y: -width * 0.1)
                 }
             HStack(spacing: compact ? 2 : 4) {
-                ForEach(0..<length, id: \.self) { step in
+                // The start box, then one box per climb, like the hexagons on the card: the
+                // climb onto the last box claims the meadow, so no bee ever stands there.
+                ForEach(0...length, id: \.self) { step in
                     let here = s.players.indices.flatMap { seat in
                         s.players[seat].bees.indices.filter { s.players[seat].bees[$0] == .track(meadow, step: step) }.map { seat * 100 + $0 }
                     }
                     ZStack {
-                        // The first box is the start, where a bee joining the track stands; the
-                        // meadow is claimed on the climb onto the dance or buzz mark at the end.
+                        // The first box is the start, where a bee joining the track stands.
                         RoundedRectangle(cornerRadius: 4).fill(step == 0 ? Theme.honey.opacity(0.45) : Theme.panel)
                         RoundedRectangle(cornerRadius: 4).strokeBorder(step == 0 ? Theme.Card.honeyLine : Theme.line)
                         HStack(spacing: -5) {
