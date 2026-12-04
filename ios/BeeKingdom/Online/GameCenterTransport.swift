@@ -141,7 +141,7 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
     }
 
     func remove(_ id: String) async throws {
-        let m = try await match(id)
+        let m = try await GKTurnBasedMatch.load(withID: id)
         try await m.remove()
         matches[id] = nil
     }

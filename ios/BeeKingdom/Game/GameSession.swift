@@ -66,6 +66,9 @@ final class GameSession: Identifiable {
     /// (the real `state` is already past it). nil the rest of the time.
     private(set) var shownState: GameState?
     private var nestTask: Task<Void, Never>?
+    /// Ends the wasps' turn on screen if its playback overruns, so the table can't be left stuck on it.
+    private var nestWatchdog: Task<Void, Never>?
+    private var nestRun = 0
     /// Set from the screen: with Reduce Motion the wasps' turn steps through without movement.
     var reduceMotion = false
     /// Off while playing at random, so no wasps' turn is shown.
@@ -328,6 +331,16 @@ final class GameSession: Identifiable {
             start.phase = .playing
         }
         shownState = start
+        nestRun += 1
+        let run = nestRun
+        let expected = events.reduce(700) { $0 + pause(before: $1) }
+        nestWatchdog?.cancel()
+        nestWatchdog = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(expected + 3000))
+            guard !Task.isCancelled, let self, self.nestRun == run, self.shownState != nil else { return }
+            self.nestTask?.cancel()
+            self.finishNest()
+        }
         nestTask = Task { @MainActor [weak self] in
             for event in events {
                 guard let self else { return }
@@ -377,6 +390,8 @@ final class GameSession: Identifiable {
 
     private func finishNest() {
         nestTask = nil
+        nestWatchdog?.cancel()
+        nestWatchdog = nil
         flushNestLines()
         let wasShowing = shownState != nil
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { shownState = nil }
@@ -387,6 +402,8 @@ final class GameSession: Identifiable {
     func skipNest() {
         nestTask?.cancel()
         nestTask = nil
+        nestWatchdog?.cancel()
+        nestWatchdog = nil
         shownState = nil
         flushNestLines()
     }

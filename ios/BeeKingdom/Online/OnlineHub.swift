@@ -86,7 +86,8 @@ final class OnlineHub {
             let loaded = try await transport.loadMatches()
             // Games everyone agreed to end come off the list.
             for r in loaded where Self.endedEarly(r) { erase(r.id) }
-            matches = loaded.filter { !Self.endedEarly($0) }.sorted(by: Self.order)
+            let removed = Self.removed
+            matches = loaded.filter { !Self.endedEarly($0) && !removed.contains($0.id) }.sorted(by: Self.order)
             OnlineCache.save(matches)
             problem = nil
         } catch {
@@ -108,6 +109,7 @@ final class OnlineHub {
         }
         // Everyone agreed to end it: close it and take it off the list, ready for a new game.
         if Self.endedEarly(record) { erase(record.id); return }
+        if Self.removed.contains(record.id) { return }
         if let i = matches.firstIndex(where: { $0.id == record.id }) { matches[i] = record } else { matches.insert(record, at: 0) }
         matches.sort(by: Self.order)
         OnlineCache.save(matches)
@@ -178,10 +180,41 @@ final class OnlineHub {
         OnlineCache.save(matches)
     }
 
+    /// Takes a game off this player's list. An unfinished one is left first (the others carry
+    /// on and the game passes for this seat). If Game Center won't let go of it, it stays hidden.
     func remove(_ record: MatchRecord) async {
-        try? await transport.remove(record.id)
         matches.removeAll { $0.id == record.id }
+        Self.removed.insert(record.id)
         OnlineCache.save(matches)
+        if open?.id == record.id { open = nil }
+        if !record.isOver { await leave(record) }
+        try? await transport.remove(record.id)
+    }
+
+    /// Leaves an unfinished game: on this player's turn, passing what's left of it on.
+    private func leave(_ r: MatchRecord) async {
+        var data: Data?
+        var next: Int?
+        if r.isLocalTurn, let seat = r.localSeat {
+            if !r.data.isEmpty, var m = try? OnlineMatch.decoded(from: r.data) {
+                var host = OnlineHost(engine: Engine(cards: cards), match: m)
+                while host.match.state.decider == seat, host.passIfLate(now: .distantFuture) {}
+                m = host.match
+                data = try? m.encoded()
+                next = m.state.decider
+            } else {
+                // Not set up yet: hand it on as it is.
+                data = r.data
+                next = (seat + 1) % max(1, r.participants.count)
+            }
+        }
+        try? await transport.quit(r.id, data: data, nextSeat: next)
+    }
+
+    /// Games removed on this phone, kept off the list even if Game Center still sends them.
+    private static var removed: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "bee-online-removed") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: "bee-online-removed") }
     }
 
     /// One line about a game, for the list.

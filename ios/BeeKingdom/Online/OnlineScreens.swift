@@ -63,7 +63,9 @@ struct OnlineLobbyView: View {
                 .ignoresSafeArea()
             }
             .paperConfirm("Remove this game?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                          message: "It goes from your list of online games. This can't be undone.",
+                          message: removing?.isOver == false
+                              ? "You leave the game for good and it goes from your list. Anyone else in it carries on, and the game passes for you."
+                              : "It goes from your list of online games. This can't be undone.",
                           confirm: "Remove", cancel: "Keep it") {
                 if let r = removing { Task { await hub.remove(r) } }
             }
@@ -108,12 +110,10 @@ struct OnlineLobbyView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(line.title). \(line.detail)")
                     .accessibilityHint("Opens the game")
-                    if r.isOver {
-                        Button("Remove", systemImage: "trash") { removing = r }
-                            .labelStyle(.iconOnly)
-                            .foregroundStyle(Theme.muted)
-                            .frame(width: 44, height: 44)
-                    }
+                    Button("Remove", systemImage: "trash") { removing = r }
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: 44, height: 44)
                 }
                 .padding(.horizontal, 10)
                 .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))

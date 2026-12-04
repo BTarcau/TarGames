@@ -78,7 +78,7 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
     <button id="againBtn">New puzzle</button>
   </div>
 
-  <p class="rules" id="rules">Start at <b>1</b> and drag one trail through <b>every square</b>, passing the numbers in order. The trail can't cross a <b>wall</b>. Drag back to undo a step.</p>
+  <p class="rules" id="rules">Start at <b>1</b> and drag one trail through <b>every square</b>, passing the numbers in order.<span id="wallRule"> The trail can't cross a <b>wall</b>.</span> Drag back to undo a step.</p>
 
   <div class="tboard" id="board"><svg id="svg" role="img" aria-label="Trail board"></svg></div>
 
@@ -173,10 +173,10 @@ let S=null,tick=null,view='play';
 const key=m=>'trail-g-'+m;
 function save(){if(S)store.set(key(S.mode),S);}
 // Easy and Hard: the next puzzle is made in the background (maker.js) and kept as trail-next-<mode>,
-// so a 10x10 doesn't make anyone wait. Without one ready, it's made here and now.
+// so nobody waits for one. Without one ready, it's made here and now.
 function makeGame(mode){
   let p=null;
-  if(mode!=='daily'){const n=store.get('trail-next-'+mode,null);store.remove('trail-next-'+mode);if(n&&n.N===T.LEVELS[mode].N)p=n;}
+  if(mode!=='daily'){const n=store.get('trail-next-'+mode,null);store.remove('trail-next-'+mode);if(n&&n.N===T.LEVELS[mode].N&&!!(n.walls&&n.walls.length)===!!T.LEVELS[mode].walls)p=n;}
   if(!p)p=mode==='daily'?T.daily(today()):T.generate(mode);
   return {mode,N:p.N,nums:p.nums,sol:p.sol,K:p.K,walls:p.walls||[],daily:p.daily||null,path:[],hist:[],hints:0,time:0,started:false,done:false,counted:false};
 }
@@ -263,7 +263,7 @@ function render(){
   const d=store.get(key('daily'),null);$('dailyDot').hidden=!!(d&&d.daily===today()&&d.done);
   const isDaily=S.mode==='daily',sub=$('playSub');sub.hidden=!isDaily;
   if(isDaily){const [y,m,dd]=S.daily.split('-').map(Number);sub.innerHTML='<b></b> · '+S.N+'×'+S.N+(S.done?' · <span class="newbest">Solved</span>':'');sub.querySelector('b').textContent=new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}
-  $('newBtn').hidden=isDaily;$('rules').hidden=S.done;
+  $('newBtn').hidden=isDaily;$('rules').hidden=S.done;$('wallRule').hidden=!(S.walls&&S.walls.length);
   const st=getStats()[S.mode];$('best').textContent=st.best==null?'–':fmt(st.best);
   showBanner();
 }

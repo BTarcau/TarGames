@@ -132,9 +132,11 @@ private struct TrailPlayView: View {
     }
 
     private var rules: AttributedString {
-        trailText([("Start at ", false), ("1", true), (" and drag one trail through ", false), ("every square", true),
-                   (", passing the numbers in order. The trail can't cross a ", false), ("wall", true),
-                   (". Drag back to undo a step.", false)])
+        let walls = !(model.game?.walls.isEmpty ?? true)
+        return trailText([("Start at ", false), ("1", true), (" and drag one trail through ", false), ("every square", true)]
+                         + (walls ? [(", passing the numbers in order. The trail can't cross a ", false), ("wall", true), (".", false)]
+                                  : [(", passing the numbers in order.", false)])
+                         + [(" Drag back to undo a step.", false)])
     }
 
     private func stat(_ label: String, _ value: String) -> some View {

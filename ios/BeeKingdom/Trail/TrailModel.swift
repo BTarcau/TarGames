@@ -256,12 +256,13 @@ final class TrailModel {
     }
 
     /// Easy and Hard: the next puzzle is made in the background and kept as trail-next-<mode>, so
-    /// a 10x10 doesn't make anyone wait. Without one ready, it's made now, off the main thread.
+    /// nobody waits for one. Without one ready, it's made now, off the main thread.
     private func makeGame(_ mode: TrailMode) async -> TrailGame? {
         var p: TrailEngine.Puzzle?
         if mode != .daily {
             if let making = nextTasks[mode] { await making.value }
-            if let n: TrailEngine.Puzzle = TGStore.get(Self.nextKey(mode)), n.N == mode.N, n.nums.count == n.N * n.N { p = n }
+            if let n: TrailEngine.Puzzle = TGStore.get(Self.nextKey(mode)), n.N == mode.N, n.nums.count == n.N * n.N,
+               (n.walls?.isEmpty ?? true) == !(TrailEngine.levels[mode.rawValue]?.walls ?? false) { p = n }
             TGStore.remove(Self.nextKey(mode))
         }
         if p == nil {
@@ -290,7 +291,9 @@ final class TrailModel {
         TGStore.set("trail-mode", g.mode.rawValue)
         tab = .play
         save()
-        makeNext(g.mode)
+        // Both levels keep one ready, so switching between them never waits.
+        makeNext(.easy)
+        makeNext(.hard)
     }
 
     func pickLevel(_ mode: TrailMode) {

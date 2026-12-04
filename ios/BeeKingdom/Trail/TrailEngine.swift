@@ -226,8 +226,8 @@ enum TrailEngine {
 
     // MARK: Puzzles
 
-    // easy: 7x7; hard: 10x10. Both have walls: a wall between two squares means the trail can't
-    // go straight from one to the other. daily: 6x6, numbers only.
+    // easy: 7x7, numbers only. hard: 7x7 with walls: a wall between two squares means the trail
+    // can't go straight from one to the other. daily: 6x6, numbers only.
     struct Level: Sendable {
         var N: Int
         var start: Int
@@ -236,8 +236,8 @@ enum TrailEngine {
     }
 
     static let levels: [String: Level] = [
-        "easy": Level(N: 7, start: 5, walls: true, wallStart: 0.25),
-        "hard": Level(N: 10, start: 6, walls: true, wallStart: 0.3),
+        "easy": Level(N: 7, start: 6),
+        "hard": Level(N: 7, start: 5, walls: true, wallStart: 0.25),
         "daily": Level(N: 6, start: 6)
     ]
 

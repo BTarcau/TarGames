@@ -6,7 +6,7 @@ A small suite of family puzzle games for the browser, served with GitHub Pages. 
 | --- | --- |
 | `index.html` | The game picker |
 | `sudoku/` | Sudoku: Easy to Expert, Kids 4×4 and 6×6, a Daily, Help that explains the next move |
-| `trail/` | Trail: draw one path through every square, passing the numbers in order, without crossing walls. Easy (7×7), Hard (10×10) and a 6×6 Daily |
+| `trail/` | Trail: draw one path through every square, passing the numbers in order, without crossing walls. Easy (7×7, numbers only), Hard (7×7 with walls) and a 6×6 Daily |
 | `bees/` | Bee Kingdom, a dice-and-meadows board game for 1–5 players, each on their own phone (being built: see `bees/PLAN.md`). `card-gallery.html` shows the whole card set |
 | `ios/` | The native iPhone app, TarGames: a home screen with Sudoku, Trail and Bee Kingdom inside, all in Swift. `ios/check-sudoku.sh` and `ios/check-trail.sh` check that the Swift puzzle makers give the same puzzles as the web ones, so the Daily matches |
 | `shared/` | `core.js` (storage, player, leaderboard client, toasts, confetti, sounds, update check) and `base.css` (colors, panels, tab bar, leaderboard) used by every game |

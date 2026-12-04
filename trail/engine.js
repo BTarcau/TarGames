@@ -95,13 +95,13 @@
   }
 
   // ---------- puzzles ----------
-  // easy: 7x7; hard: 10x10. Both have walls: a wall between two squares means the trail can't
-  // go straight from one to the other. The puzzle starts with only a few numbers, and walls are
-  // added only where another solution would get through, so the board stays open and twisty.
+  // easy: 7x7, numbers only. hard: 7x7 with walls: a wall between two squares means the trail
+  // can't go straight from one to the other. A hard puzzle starts with only a few numbers, and walls
+  // are added only where another solution would get through, so the board stays open and twisty.
   // daily: 6x6, numbers only (unchanged, so every past and present Daily stays the same puzzle).
   const LEVELS = {
-    easy: { N: 7, start: 5, walls: true, wallStart: .25 },
-    hard: { N: 10, start: 6, walls: true, wallStart: .3 },
+    easy: { N: 7, start: 6 },
+    hard: { N: 7, start: 5, walls: true, wallStart: .25 },
     daily: { N: 6, start: 6 }
   };
   function makeFromRand(level, rand) {

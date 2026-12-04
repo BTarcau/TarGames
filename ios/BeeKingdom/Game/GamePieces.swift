@@ -323,8 +323,9 @@ struct PaperConfirm: ViewModifier {
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 10) {
                 Button {
-                    close()
+                    // Before closing: closing clears the binding, which can hold what the action needs.
                     onConfirm()
+                    close()
                 } label: { Text(confirmLabel).frame(maxWidth: .infinity) }
                 .buttonStyle(PaperButtonStyle(kind: .primary))
                 Button { close() } label: { Text(cancelLabel).frame(maxWidth: .infinity) }
