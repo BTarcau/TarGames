@@ -136,6 +136,9 @@ struct PlayScreen: View {
             case "end": s.autoplay(); s.recordDemoFinish()
             case "game": s.autoplay(turns: 1)
             case "mid": s.autoplay(turns: 3 * count)
+            #if DEBUG
+            case "crowd": s.autoplay(turns: 1); s.stageCrowd()
+            #endif
             default: break
             }
             saved = s

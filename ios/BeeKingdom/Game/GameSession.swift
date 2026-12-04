@@ -452,6 +452,21 @@ final class GameSession: Identifiable {
 
     /// Plays random legal moves (no rerolls or Honey Press) until the game ends or `turns` more
     /// turns have started. Used by the debug menu and the `-autoplay` launch argument.
+    #if DEBUG
+    /// Testing the table's crowding (`-demo crowd`): every hive's first bee at the start of the
+    /// longest track on the table; second bees: two at the start of another track, one a step up
+    /// it, the rest on its flower.
+    func stageCrowd() {
+        guard state.table.count >= 2 else { return }
+        let long = state.table.max { engine.length($0) < engine.length($1) }!
+        let other = state.table.first { $0 != long }!
+        for seat in state.players.indices where state.players[seat].bees.count >= 2 {
+            state.players[seat].bees[0] = .track(long, step: 0)
+            state.players[seat].bees[1] = seat < 2 ? .track(other, step: 0) : seat == 2 ? .track(other, step: 1) : .flower(other)
+        }
+    }
+    #endif
+
     func autoplay(turns: Int = .max) {
         var rng = SystemRandomNumberGenerator()
         let stopTurn = turns == .max ? Int.max : state.turn + turns

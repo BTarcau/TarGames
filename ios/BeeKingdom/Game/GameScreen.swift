@@ -1319,18 +1319,28 @@ struct MeadowSlot: View {
                         // The first box is the start, where a bee joining the track stands.
                         RoundedRectangle(cornerRadius: 4).fill(step == 0 ? Theme.honey.opacity(0.45) : Theme.panel)
                         RoundedRectangle(cornerRadius: 4).strokeBorder(step == 0 ? Theme.Card.honeyLine : Theme.line)
-                        HStack(spacing: -5) {
-                            // Each piece is seat × 100 + bee, so wasps keep their identity as they fly.
-                            ForEach(here, id: \.self) { piece in
-                                if session.isNest(piece / 100), let waspSpace {
-                                    WaspToken(size: 18).matchedGeometryEffect(id: piece % 100, in: waspSpace)
-                                } else {
-                                    HiveToken(session: session, seat: piece / 100, size: compact ? 16 : 24)
-                                        .stepping(piece, in: compact ? waspSpace : nil)
+                        // Up to two bees sit side by side; more stack in two rows of smaller
+                        // tokens, so a crowded box keeps its width and every bee shows.
+                        let rows = here.count > 2 ? [Array(here.prefix((here.count + 1) / 2)), Array(here.dropFirst((here.count + 1) / 2))] : [here]
+                        let size: CGFloat = here.count > 2 ? (compact ? 11 : 15) : here.count == 2 ? (compact ? 14 : 21) : (compact ? 16 : 24)
+                        VStack(spacing: -1) {
+                            ForEach(rows.indices, id: \.self) { r in
+                                HStack(spacing: -size * 0.25) {
+                                    // Each piece is seat × 100 + bee, so wasps keep their identity as they fly.
+                                    ForEach(rows[r], id: \.self) { piece in
+                                        if session.isNest(piece / 100), let waspSpace {
+                                            WaspToken(size: size + 2).matchedGeometryEffect(id: piece % 100, in: waspSpace)
+                                        } else {
+                                            HiveToken(session: session, seat: piece / 100, size: size)
+                                                .stepping(piece, in: compact ? waspSpace : nil)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                    // Every box the same width, however many bees are in it.
+                    .frame(minWidth: 0, maxWidth: .infinity)
                 }
                 TrackIcon(isDance: m.track == .waggleDance, size: compact ? 18 : 24)
             }
