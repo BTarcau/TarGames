@@ -58,6 +58,9 @@ final class GameSession: Identifiable {
     /// The dice the last reroll on this phone rolled again, bumped with `rerollTick`.
     private(set) var lastReroll: [Int] = []
     private(set) var rerollTick = 0
+    /// Dice just rerolled on this phone that haven't been thrown yet: the tray keeps them hidden
+    /// so the new faces don't show before the throw. The table clears it once it throws them.
+    var awaitingThrow: Set<Int> = []
 
     /// Solo: while the wasps' turn is being shown, the table as it stood partway through it
     /// (the real `state` is already past it). nil the rest of the time.
@@ -193,6 +196,7 @@ final class GameSession: Identifiable {
         let made = make(action, by: seat)
         if made, case .reroll(let dice) = action {
             lastReroll = dice
+            awaitingThrow = Set(dice)
             rerollTick += 1
         }
         return made

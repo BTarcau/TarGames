@@ -755,6 +755,8 @@ struct GameScreen: View {
 
     /// After a reroll, the dice rolled again are thrown the same way.
     private func throwRerolled() {
+        // Whether or not they're thrown, the tray stops hiding them (by then `inTheAir` does).
+        defer { session.awaitingThrow = [] }
         guard isMyTurn, !reduceMotion, toss == nil else { return }
         let dice = session.lastReroll.filter { state.dice.indices.contains($0) && !state.dice[$0].used }
         guard let toss = plannedThrow(of: dice) else { return }

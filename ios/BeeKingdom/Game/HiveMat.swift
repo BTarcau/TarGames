@@ -273,10 +273,14 @@ struct RerollSheet: View {
     let seat: Int
     let onDone: () -> Void
     @State private var picked: Set<Int> = []
+    /// The faces as they were when Roll was tapped: the sheet keeps showing them while it slides
+    /// away, so the new roll isn't seen until the dice are thrown.
+    @State private var before: [Face]?
 
     var body: some View {
         let s = session.state
         let unused = s.dice.indices.filter { !s.dice[$0].used }
+        let faces = before ?? s.dice.map(\.face)
         let action = Action.reroll(picked.sorted())
         let legal = !picked.isEmpty && session.engine.isLegal(action, in: s, for: seat)
         let cost = legal ? session.preview(action, by: seat).map { s.players[seat].nectar - $0.players[seat].nectar } : nil
@@ -288,10 +292,10 @@ struct RerollSheet: View {
                     Button {
                         if picked.contains(i) { picked.remove(i) } else { picked.insert(i) }
                     } label: {
-                        DieView(face: s.dice[i].face, size: 52, highlighted: picked.contains(i))
+                        DieView(face: faces[i], size: 52, highlighted: picked.contains(i))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Die: \(session.describer.faceName(s.dice[i].face))")
+                    .accessibilityLabel("Die: \(session.describer.faceName(faces[i]))")
                     .accessibilityAddTraits(picked.contains(i) ? .isSelected : [])
                 }
             }
@@ -300,6 +304,7 @@ struct RerollSheet: View {
                 Spacer()
                 Button("Cancel", action: onDone).buttonStyle(PaperButtonStyle(kind: .outline))
                 Button {
+                    before = s.dice.map(\.face)
                     session.apply(action, by: seat)
                     onDone()
                 } label: {

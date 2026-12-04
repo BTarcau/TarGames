@@ -117,7 +117,7 @@ struct TurnTray: View {
                                 .matchedGeometryEffect(id: i, in: diceSpace)
                         }
                     }
-                    .opacity(inTheAir.contains(i) ? 0 : 1)
+                    .opacity(inTheAir.contains(i) || session.awaitingThrow.contains(i) ? 0 : 1)
                     .frame(width: size, height: size)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slots[i] = $0 }
                 }
