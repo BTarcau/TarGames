@@ -55,6 +55,7 @@ A pure state machine: `newGame(players:seed:)`, `legalActions(for:)`, `apply(_:)
 
 Rule choices to check against the rulebook (each is one number or line in `Rules` or `Engine`):
 - A reroll rerolls any of your unused dice. The first each turn is free (as in the rulebook, settled 2026-12-03); after that each costs 1 Nectar. Following costs 1 Pollen.
+- A hive has at most one bee on each flower and one on each claim track (settled 2026-12-03, as in the rulebook); other hives' bees can share them, and one bee on a meadow's flower plus one on its track is fine.
 - Meadows on the table: number of players + 2.
 - Sip Nectar counts bees landed on Nectar flowers plus bees at home. Bees on claim tracks don't gather.
 - A bee joining a claim track starts on step 0 and claims the meadow when it moves past the last step. Claiming sends every bee at that meadow home, everyone's.

@@ -189,12 +189,16 @@ public struct Engine: Sendable {
         }
     }
 
-    /// Where bee `b` can fly. A hive has at most one bee on each claim track, so a track
-    /// another of its bees is already climbing isn't one of them.
+    /// Where bee `b` can fly. A hive has at most one bee on each claim track and one on each
+    /// flower (other hives' bees can share them), so a track or flower another of its bees is
+    /// already on isn't one of them.
     func destinations(for b: Int, of p: PlayerState, in s: GameState) -> [Destination] {
         destinations(from: p.bees[b], in: s).filter { dest in
-            guard case .track(let m) = dest else { return true }
-            return !p.bees.indices.contains { $0 != b && p.bees[$0].isOnTrack(of: m) }
+            switch dest {
+            case .track(let m): !p.bees.indices.contains { $0 != b && p.bees[$0].isOnTrack(of: m) }
+            case .flower(let m): !p.bees.indices.contains { $0 != b && p.bees[$0] == .flower(m) }
+            case .home: true
+            }
         }
     }
 

@@ -558,6 +558,8 @@ func checkInvariants(_ engine: Engine, _ s: GameState, seed: UInt64) {
             #expect(p.mission == nil, "seed \(seed)")
         } else {
             #expect(p.bees.count == cards.levels[p.level].bees, "seed \(seed)")
+            let flowers = p.bees.compactMap { if case .flower(let m) = $0 { m } else { nil } }
+            #expect(Set(flowers).count == flowers.count, "seed \(seed): two of a hive's bees on one flower")
         }
         for spot in p.bees {
             if let m = spot.meadow { #expect(s.table.contains(m), "seed \(seed): bee at a meadow not on the table") }
@@ -606,4 +608,26 @@ func randomGamesAlwaysFinishWithAWinner(players: Int) async {
         let avg = rounds.reduce(0, +) / Double(rounds.count)
         print("\(players) players: \(String(format: "%.1f", avg)) rounds on average, longest \(Int(rounds.max()!))")
     }
+}
+
+
+@Test func aHiveHasAtMostOneBeeOnEachFlower() throws {
+    let engine = Engine(cards: cardSet)
+    var s = withDice(try started(engine, players: 2), [.fly])
+    let m = s.table[0]
+    s.players[0].bees[0] = .flower(m)
+    let flights = engine.legalActions(in: s, for: 0).compactMap { a -> Destination? in
+        if case .useDie(_, .fly(let b, let to, _)) = a, b != 0 { return to } else { return nil }
+    }
+    // The hive's other bees can't land where one of its bees already is, but can go elsewhere.
+    #expect(!flights.contains(.flower(m)))
+    #expect(flights.contains(.flower(s.table[1])))
+    // Another hive's bee on that flower doesn't stop it.
+    var t = s
+    t.players[0].bees[0] = .home
+    t.players[1].bees[0] = .flower(m)
+    let open = engine.legalActions(in: t, for: 0).contains { a in
+        if case .useDie(_, .fly(_, .flower(m), _)) = a { true } else { false }
+    }
+    #expect(open)
 }

@@ -188,18 +188,29 @@ extension Engine {
             var out: [PowerTarget] = []
             for a in me.bees.indices {
                 for b in me.bees.indices where b > a {
-                    // One bee per track, judged on where the bees end up: the others (not these two)
-                    // hold their tracks, and the two can't both join the same one.
+                    // One bee per track and per flower, judged on where the bees end up: the others
+                    // (not these two) hold their places, and the two can't both go to the same one.
                     let held = Set(me.bees.indices.compactMap { i -> Int? in
                         guard i != a, i != b, case .track(let m, _) = me.bees[i] else { return nil }
                         return m
                     })
-                    func open(_ d: Destination) -> Bool { if case .track(let m) = d { !held.contains(m) } else { true } }
+                    let heldFlowers = Set(me.bees.indices.compactMap { i -> Int? in
+                        guard i != a, i != b, case .flower(let m) = me.bees[i] else { return nil }
+                        return m
+                    })
+                    func open(_ d: Destination) -> Bool {
+                        switch d {
+                        case .track(let m): !held.contains(m)
+                        case .flower(let m): !heldFlowers.contains(m)
+                        case .home: true
+                        }
+                    }
                     let d1s = destinations(from: me.bees[a], in: s).filter(open)
                     let d2s = destinations(from: me.bees[b], in: s).filter(open)
                     for d1 in d1s {
                         for d2 in d2s {
                             if case .track(let m1) = d1, case .track(let m2) = d2, m1 == m2 { continue }
+                            if case .flower(let m1) = d1, case .flower(let m2) = d2, m1 == m2 { continue }
                             out.append(.flyTwo(bee: a, to: d1, bee2: b, to2: d2))
                         }
                     }
