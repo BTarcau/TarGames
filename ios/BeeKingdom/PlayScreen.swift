@@ -103,7 +103,7 @@ struct PlayScreen: View {
         saved = GameSession.restore(cards: data.cards)
         guard session == nil, !launchArgsRead else { return }
         launchArgsRead = true
-        // Launch arguments for testing: -demo end | game | mid, or solo | solo-mid | solo-end
+        // Launch arguments for testing: -demo end | game | mid | crowd | callhome, or solo | solo-mid | solo-end
         // (with -strength 0…3 for the nest, -players 2…4, -firstHive 0…4).
         let args = ProcessInfo.processInfo.arguments
         #if DEBUG
@@ -138,6 +138,7 @@ struct PlayScreen: View {
             case "mid": s.autoplay(turns: 3 * count)
             #if DEBUG
             case "crowd": s.autoplay(turns: 1); s.stageCrowd()
+            case "callhome": s.autoplay(turns: 1); s.stageCallHome()
             #endif
             default: break
             }

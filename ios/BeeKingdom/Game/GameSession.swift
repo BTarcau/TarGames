@@ -465,6 +465,22 @@ final class GameSession: Identifiable {
             state.players[seat].bees[1] = seat < 2 ? .track(other, step: 0) : seat == 2 ? .track(other, step: 1) : .flower(other)
         }
     }
+
+    /// Testing a card with many long choices (`-demo callhome`): Yarrow Bank on the table, the
+    /// first hive's bees a step up another meadow's track and on its flower, and a Fly die to use.
+    func stageCallHome() {
+        let yarrow = 40
+        guard state.table.count >= 2, state.players[state.active].bees.count >= 2, !state.dice.isEmpty else { return }
+        if !state.table.contains(yarrow) {
+            state.deck.removeAll { $0 == yarrow }
+            state.deck.append(state.table[state.table.count - 1])
+            state.table[state.table.count - 1] = yarrow
+        }
+        let other = state.table.first { $0 != yarrow }!
+        state.players[state.active].bees[0] = .track(other, step: 1)
+        state.players[state.active].bees[1] = .flower(other)
+        state.dice[0].face = .fly
+    }
     #endif
 
     func autoplay(turns: Int = .max) {

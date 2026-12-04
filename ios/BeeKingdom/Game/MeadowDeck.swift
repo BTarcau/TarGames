@@ -46,8 +46,16 @@ struct MeadowDeck: View {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: face == nil ? 10 : 16) {
                         ForEach(pages) { p in
-                            pageView(p, width: width)
-                                .frame(width: width)
+                            // A card with more moves than fit scrolls, resting on its last button.
+                            ScrollView(.vertical) {
+                                pageView(p, width: width)
+                                    .frame(width: width)
+                                    .frame(minHeight: geo.size.height - 8, alignment: .top)
+                            }
+                            .defaultScrollAnchor(.bottom)
+                            .scrollBounceBehavior(.basedOnSize)
+                            .scrollClipDisabled()
+                            .frame(width: width, height: geo.size.height - 8)
                                 .scrollTransition(.interactive, axis: .horizontal) { content, phase in
                                     content
                                         .scaleEffect(phase.isIdentity ? 1 : 0.9)
@@ -242,8 +250,24 @@ struct PageMoves: View {
         }
     }
 
+    /// The words long options all start with ("Use its power: bee on the Clover Patch track, for"),
+    /// said once above the buttons so each button only has what tells it apart.
+    private var sharedStart: [Substring] {
+        let keys = options.map(\.key).filter { $0 != "Don't use its power" }
+        guard keys.count > 1, keys.contains(where: { $0.count > 30 }) else { return [] }
+        let words = keys.map { $0.split(separator: " ") }
+        let most = (words.map(\.count).min() ?? 1) - 1
+        var n = 0
+        while n < most, words.allSatisfy({ $0[n] == words[0][n] }) { n += 1 }
+        // Only when the shared start is a phrase of its own ("Use its power: …, for"), so two bees
+        // on the same meadow aren't cut in the middle of their names.
+        let start = Array(words[0].prefix(n))
+        return n >= 3 && start.contains(where: { $0.hasSuffix(":") || $0.hasSuffix(",") }) ? start : []
+    }
+
     var body: some View {
         let options = options
+        let shared = sharedStart
         VStack(spacing: 6) {
             if automatic.contains(false) {
                 Button {
@@ -260,6 +284,14 @@ struct PageMoves: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Changes the last choice")
+            }
+            if !shared.isEmpty, options.count <= (stacked ? 4 : 3) {
+                Text(shared.joined(separator: " ") + "…")
+                    .font(.fellItalic(stacked ? 13 : 15, .subheadline))
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
             }
             if options.count > (stacked ? 4 : 3) {
                 Button(action: onList) { Text("Choose how · \(options.count) ways").frame(maxWidth: .infinity) }
@@ -293,7 +325,7 @@ struct PageMoves: View {
             if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
         } label: {
             VStack(spacing: 1) {
-                Text(label(option)).lineLimit(stacked ? 2 : compact ? 3 : 2).minimumScaleFactor(0.75)
+                Text(label(option)).lineLimit(3).minimumScaleFactor(0.75)
                 if let leaf = option.leaf {
                     Text(leaf.outcome.isEmpty ? MoveWords.nothing(leaf.action) : leaf.outcome)
                         .font(.fellItalic(compact ? 12 : 14, .footnote))
@@ -306,6 +338,7 @@ struct PageMoves: View {
             .padding(.vertical, stacked ? 3 : compact ? 6 : 3)
         }
         .buttonStyle(PaperButtonStyle(kind: primary ? .primary : .outline, corner: 12, fontSize: compact ? 15 : 18))
+        .accessibilityLabel(option.key)
         .accessibilityHint(option.leaf == nil ? "More to choose" : "Does it now")
     }
 
@@ -313,6 +346,11 @@ struct PageMoves: View {
     private func label(_ option: Option) -> String {
         if choices.count == 1, let only = choices.first, option.leaf != nil {
             return MoveWords.labels(for: [only], face: face, describer: describer)[0]
+        }
+        let shared = sharedStart
+        if !shared.isEmpty, option.key != "Don't use its power" {
+            let own = option.key.split(separator: " ").dropFirst(shared.count).joined(separator: " ")
+            return own.prefix(1).uppercased() + own.dropFirst()
         }
         return option.key
     }
