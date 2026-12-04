@@ -655,3 +655,28 @@ func randomGamesAlwaysFinishWithAWinner(players: Int) async {
     }
     #expect(open)
 }
+
+@Test func aFlyingBeeMustChangeMeadows() throws {
+    let engine = Engine(cards: cardSet)
+    var s = withDice(try started(engine, players: 2), [.fly])
+    let (m, other) = (s.table[0], s.table[1])
+    // From a flower: not up onto that meadow's track, but any other meadow, or home.
+    s.players[0].bees = [.flower(m), .home]
+    let fromFlower = engine.destinations(for: 0, of: s.players[0], in: s)
+    #expect(!fromFlower.contains(.track(m)))
+    #expect(!fromFlower.contains(.flower(m)))
+    #expect(fromFlower.contains(.track(other)))
+    #expect(fromFlower.contains(.flower(other)))
+    #expect(fromFlower.contains(.home))
+    #expect(throws: EngineError.self) {
+        try engine.apply(.useDie(0, .fly(bee: 0, to: .track(m), power: nil)), by: 0, to: s)
+    }
+    // The bee at home may still join that track.
+    #expect(engine.destinations(for: 1, of: s.players[0], in: s).contains(.track(m)))
+    // From a track: not down onto that meadow's flower.
+    s.players[0].bees = [.track(m, step: 1), .home]
+    let fromTrack = engine.destinations(for: 0, of: s.players[0], in: s)
+    #expect(!fromTrack.contains(.flower(m)))
+    #expect(fromTrack.contains(.flower(other)))
+    #expect(fromTrack.contains(.track(other)))
+}

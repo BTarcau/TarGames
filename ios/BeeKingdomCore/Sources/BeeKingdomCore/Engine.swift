@@ -203,13 +203,15 @@ public struct Engine: Sendable {
         }
     }
 
-    /// Every place a bee at `spot` could fly, before the one-bee-per-track rule.
+    /// Every place a bee at `spot` could fly, before the one-bee-per-track rule. A flying bee
+    /// must change meadows (as in the rulebook): it can't go from a meadow's flower to that
+    /// meadow's claim track, or back down. Flying home is always allowed.
     func destinations(from spot: Spot, in s: GameState) -> [Destination] {
         var out: [Destination] = []
         if spot != .home { out.append(.home) }
-        for m in s.table {
-            if spot != .flower(m) { out.append(.flower(m)) }
-            if case .track(m, _) = spot {} else { out.append(.track(m)) }
+        for m in s.table where spot.meadow != m {
+            out.append(.flower(m))
+            out.append(.track(m))
         }
         return out
     }
