@@ -390,9 +390,11 @@ struct GameScreen: View {
     @ViewBuilder
     private func turnButtonList(canReroll: Bool, canPress: Bool) -> some View {
         if canReroll {
-            Button("Reroll") { showReroll = true }
+            let free = session.engine.rerollPrice(state) == 0
+            Button(free ? "Reroll · free" : "Reroll") { showReroll = true }
                 .buttonStyle(PaperButtonStyle(kind: .outline))
-                .accessibilityHint("Pay Nectar to roll some of your dice again")
+                .accessibilityHint(free ? "Roll some of your dice again. Your first reroll each turn is free"
+                                        : "Pay 1 Nectar to roll some of your dice again")
         }
         if canPress {
             Button("Honey Press") { showPress = true }

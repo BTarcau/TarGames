@@ -54,7 +54,7 @@ A pure state machine: `newGame(players:seed:)`, `legalActions(for:)`, `apply(_:)
 **Real card data (2026-12-03):** the stand-ins are gone. Points and track lengths come from `cards.json` (points follow track length: 1, 2, 3, 5, 7 for 1–5 steps), and `Engine` refuses a card file with blanks. The `power` text in `cards.json` is what players read; what each power does is in `MeadowPowers.table` in `Powers.swift`, keyed by meadow number. Powers that hold another action (Orange Grove, Linden Lane, Bee Balm Border, Pumpkin Patch, Poppy Meadow) can't reach another such power, so a chain always ends. Missions: the 12 in `cards.json`, each with its bonus; with 3 or more players, a tie for most (or fewest) gets the card's tie bonus. "First Light" goes to the first hive to reach 21, remembered by the engine.
 
 Rule choices to check against the rulebook (each is one number or line in `Rules` or `Engine`):
-- A reroll costs 1 Nectar and rerolls any of your unused dice. Following costs 1 Pollen.
+- A reroll rerolls any of your unused dice. The first each turn is free (as in the rulebook, settled 2026-12-03); after that each costs 1 Nectar. Following costs 1 Pollen.
 - Meadows on the table: number of players + 2.
 - Sip Nectar counts bees landed on Nectar flowers plus bees at home. Bees on claim tracks don't gather.
 - A bee joining a claim track starts on step 0 and claims the meadow when it moves past the last step. Claiming sends every bee at that meadow home, everyone's.
@@ -74,7 +74,7 @@ Power choices where the original card is unclear:
 - Yarrow Bank: the bee's steps come back as one resource of your choice.
 - Lily of the Valley and Crocus Hollow count the hives that followed one of your dice this turn (each hive once).
 - Linden Lane reuses one of your dice used this turn, not one spent in the Honey Press or set aside. Others can't follow the reused die, only the Garden die that used it.
-- Cosmos Garden's reroll costs nothing.
+- Cosmos Garden's reroll costs nothing and doesn't use up the turn's free reroll.
 - Borage Bed's discount applies only when no hive is smaller than yours (a tie for smallest counts).
 - Push-backs only pick bees above the bottom step, and never go below it.
 - Foxglove Glen only moves a bee to a track longer than its steps, so it doesn't claim on arrival.

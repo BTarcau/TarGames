@@ -77,7 +77,7 @@ public indirect enum PowerTarget: Codable, Hashable, Sendable {
 
 /// Numbers the rulebook sets that aren't printed on cards. Change them here.
 public struct Rules: Codable, Hashable, Sendable {
-    /// Nectar for one reroll of any number of unused dice.
+    /// Nectar for each reroll after the turn's free one.
     public var rerollCost = 1
     /// Pollen to follow another player's die.
     public var followCost = 1

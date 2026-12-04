@@ -13,6 +13,9 @@ public struct GameState: Codable, Hashable, Sendable {
     public var dice: [Die]
     /// The Honey Press works once a turn.
     public var pressUsed: Bool
+    /// The active player has had this turn's free reroll. (Optional so games saved before
+    /// rerolls had a free one still load.)
+    public var freeRerollUsed: Bool? = nil
     /// Turns taken so far (1 on the first player's first turn).
     public var turn: Int
     /// Someone has reached the target score: the game ends when the round is finished.

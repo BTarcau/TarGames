@@ -181,14 +181,41 @@ func missionIndex(_ name: String) -> Int { cardSet.missions.firstIndex { $0.name
     #expect(s.players[0].nectar == 7)
 }
 
-@Test func rerollCostsNectarAndOnlyRollsTheChosenDice() throws {
+@Test func theFirstRerollIsFreeThenItCostsNectar() throws {
     let engine = Engine(cards: cardSet)
     var s = withDice(try started(engine, players: 1), [.fly, .fly, .fly, .fly])
-    s = try engine.apply(.reroll([1, 3]), by: 0, to: s)
-    #expect(s.players[0].nectar == 1 && s.players[0].stats.rerolls == 1)
-    #expect(s.dice[0].face == .fly && s.dice[2].face == .fly)
+    let nectar = s.players[0].nectar
+    // The first reroll of the turn is free, even with no Nectar, and only rolls the chosen dice.
     s.players[0].nectar = 0
+    #expect(engine.rerollPrice(s) == 0)
+    #expect(engine.isLegal(.reroll([1, 3]), in: s, for: 0))
+    s = try engine.apply(.reroll([1, 3]), by: 0, to: s)
+    #expect(s.players[0].nectar == 0 && s.players[0].stats.rerolls == 1)
+    #expect(s.dice[0].face == .fly && s.dice[2].face == .fly)
+    // After that, each reroll costs 1 Nectar.
+    #expect(engine.rerollPrice(s) == 1)
     #expect(!engine.isLegal(.reroll([0]), in: s, for: 0))
+    s.players[0].nectar = nectar
+    s = try engine.apply(.reroll([0]), by: 0, to: s)
+    #expect(s.players[0].nectar == nectar - 1 && s.players[0].stats.rerolls == 2)
+}
+
+@Test func theFreeRerollComesBackEachTurn() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try started(engine, players: 2)
+    s = try engine.apply(.reroll([0]), by: 0, to: s)
+    #expect(engine.rerollPrice(s) == 1)
+    s = try engine.apply(.endTurn, by: 0, to: s)
+    #expect(s.active == 1 && engine.rerollPrice(s) == 0)
+}
+
+@Test func gamesSavedBeforeTheFreeRerollStillLoad() throws {
+    let engine = Engine(cards: cardSet)
+    let s = try started(engine)
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as! [String: Any]
+    json["freeRerollUsed"] = nil
+    let old = try JSONDecoder().decode(GameState.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(old == s && engine.rerollPrice(old) == 0)
 }
 
 @Test func honeyPressSetsAFaceOnceATurn() throws {

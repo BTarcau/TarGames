@@ -94,7 +94,7 @@ public struct Engine: Sendable {
                 let ctx = PowerContext(seat: seat, die: i, depth: 0)
                 out += effects(for: s.dice[i].face, ctx: ctx, in: s).map { .useDie(i, $0) }
             }
-            if p.nectar >= rules.rerollCost {
+            if p.nectar >= rerollPrice(s) {
                 out += subsets(of: unused).map { .reroll($0) }
             }
             if !s.pressUsed && unused.count >= 3 {
@@ -120,7 +120,7 @@ public struct Engine: Sendable {
         guard s.decider == seat else { return false }
         switch (s.phase, action) {
         case (.playing, .reroll(let dice)):
-            return s.players[seat].nectar >= rules.rerollCost && !dice.isEmpty
+            return s.players[seat].nectar >= rerollPrice(s) && !dice.isEmpty
                 && Set(dice).count == dice.count && dice.allSatisfy { s.dice.indices.contains($0) && !s.dice[$0].used }
         case (.playing, .press(let spend, let die, let face)):
             let all = spend + [die]
@@ -249,7 +249,8 @@ public struct Engine: Sendable {
             }
 
         case .reroll(let dice):
-            s.players[seat].nectar -= rules.rerollCost
+            s.players[seat].nectar -= rerollPrice(s)
+            s.freeRerollUsed = true
             s.players[seat].stats.rerolls += 1
             for i in dice { s.dice[i].face = roll(&s.rng) }
 
@@ -305,11 +306,17 @@ public struct Engine: Sendable {
         Face.allCases[rng.int(below: Face.allCases.count)]
     }
 
+    /// What the active player's next reroll costs: the first each turn is free, then Nectar.
+    public func rerollPrice(_ s: GameState) -> Int {
+        s.freeRerollUsed == true ? rules.rerollCost : 0
+    }
+
     func startTurn(of seat: Int, in s: inout GameState) {
         s.active = seat
         s.turn += 1
         s.players[seat].stats.turns += 1
         s.pressUsed = false
+        s.freeRerollUsed = nil
         s.followedBy = []
         s.onceUsed = []
         if s.players[seat].isNest {

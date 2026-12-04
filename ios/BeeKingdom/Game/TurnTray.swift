@@ -191,11 +191,14 @@ struct TurnTray: View {
         let done = !legal.contains { if case .useDie = $0 { true } else { false } }
         return HStack(spacing: 8) {
             if diceLeft {
-                Button("Reroll", action: onReroll)
+                let free = session.engine.rerollPrice(state) == 0
+                Button(free ? "Reroll · free" : "Reroll", action: onReroll)
                     .buttonStyle(PaperButtonStyle(kind: .outline))
                     .disabled(!canReroll)
                     .opacity(canReroll ? 1 : 0.4)
-                    .accessibilityHint("Pay Nectar to roll some of your dice again")
+                    .accessibilityHint(free ? "Roll some of your dice again. Your first reroll each turn is free"
+                                            : canReroll ? "Pay 1 Nectar to roll some of your dice again"
+                                            : "You've had this turn's free reroll, and another costs 1 Nectar")
                 Button("Press", action: onPress)
                     .buttonStyle(PaperButtonStyle(kind: .honey))
                     .disabled(!canPress)
