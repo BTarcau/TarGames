@@ -26,7 +26,8 @@ struct GameFlowView: View {
             } else if session.state.isChoosingMission, let seat = session.decider {
                 MissionPickView(session: session, seat: seat)
             } else {
-                GameScreen(session: session, onLeave: onLeave)
+                // Quitting a game on this phone deletes its save, the same as finishing it.
+                GameScreen(session: session, onLeave: onLeave, onQuit: onFinished)
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: session.rollTick)
@@ -71,6 +72,8 @@ struct GameFlowView: View {
 struct GameScreen: View {
     @Bindable var session: GameSession
     let onLeave: () -> Void
+    /// Solo and pass-and-play: give up the game and delete its save.
+    var onQuit: () -> Void = {}
 
     private struct DiePick: Identifiable {
         let index: Int
@@ -85,6 +88,7 @@ struct GameScreen: View {
     @State private var missionShown = false
     @State private var confirmEnd = false
     @State private var confirmQuit = false
+    @State private var confirmQuitHere = false
     @State private var confirmEndEarly = false
     /// A die move that would bring nothing, waiting for "use it anyway".
     @State private var wasted: WastedDie?
@@ -227,6 +231,12 @@ struct GameScreen: View {
                       message: "You leave the online game for good. The others carry on, and the game passes for you from now on.",
                       confirm: "Quit the game", cancel: "Stay in") {
             Task { await session.online?.quit(); onLeave() }
+        }
+        .paperConfirm("Quit this game?", isPresented: $confirmQuitHere,
+                      message: session.isSolo ? "The game against the wasps ends here and isn't saved. It doesn't count as a win or a loss."
+                                              : "The game ends here for everyone at this phone and isn't saved. It doesn't count as a win or a loss.",
+                      confirm: "Quit the game", cancel: "Keep playing") {
+            onQuit()
         }
     }
 
@@ -514,6 +524,8 @@ struct GameScreen: View {
                         Button("Ask everyone to end the game", systemImage: "flag.slash") { confirmEndEarly = true }
                     }
                     Button("Quit this game", systemImage: "xmark.circle", role: .destructive) { confirmQuit = true }
+                } else {
+                    Button("Quit this game", systemImage: "xmark.circle", role: .destructive) { confirmQuitHere = true }
                 }
                 #if DEBUG
                 if !session.isOnline { Section("Testing") {
