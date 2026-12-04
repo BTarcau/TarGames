@@ -18,7 +18,10 @@ struct EndScreen: View {
                 VStack(spacing: 16) {
                     winnerBanner(result)
                     if !session.newAwards.isEmpty { newAwards }
-                    ForEach(order, id: \.self) { seat in row(seat, result: result) }
+                    // One hive to a row on the phone; side by side where there's room.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .top)], spacing: 16) {
+                        ForEach(order, id: \.self) { seat in row(seat, result: result) }
+                    }
                     if result.wonOnTiebreak || result.winners.count > 1 {
                         Text(tiebreakNote(result))
                             .font(.fellItalic(16, .footnote))
@@ -28,9 +31,11 @@ struct EndScreen: View {
                     }
                     Button(action: onDone) { Text("Back to the start").frame(maxWidth: .infinity) }
                         .buttonStyle(PaperButtonStyle(kind: .primary))
+                        .frame(maxWidth: 480)
                         .padding(.top, 8)
                 }
                 .padding(16)
+                .readingWidth(1100)
             }
             .background(Theme.background.ignoresSafeArea())
             .onAppear {
@@ -138,6 +143,7 @@ struct EndScreen: View {
                 .font(.fellItalic(14, .footnote))
                 .foregroundStyle(Theme.muted)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .paperPanel(padding: 14)
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(isWinner ? session.color(seat) : .clear, lineWidth: 2))
         .accessibilityElement(children: .combine)

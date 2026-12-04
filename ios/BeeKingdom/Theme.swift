@@ -62,6 +62,21 @@ enum Fell {
     }
 }
 
+// MARK: - Which device
+
+enum Device {
+    static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    /// What to call it in a sentence: "hand the phone to…", "hand the iPad to…".
+    static var name: String { isPad ? "iPad" : "phone" }
+}
+
+extension View {
+    /// On a wide screen (the iPad), keeps a column of reading no wider than this, centered.
+    func readingWidth(_ width: CGFloat = 640) -> some View {
+        frame(maxWidth: width).frame(maxWidth: .infinity)
+    }
+}
+
 // MARK: - Color helpers
 
 extension Color {

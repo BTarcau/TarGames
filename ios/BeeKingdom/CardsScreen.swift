@@ -31,15 +31,18 @@ struct CardsScreen: View {
         NavigationStack {
             GeometryReader { geo in
                 let spacing: CGFloat = 12
-                let cardWidth = floor((geo.size.width - 32 - spacing) / 2)
+                // Two to a row on the phone; on the iPad as many as fit at a size you can read.
+                let across = max(2, Int((geo.size.width - 32 + spacing) / (220 + spacing)))
+                let cardWidth = floor((geo.size.width - 32 - spacing * CGFloat(across - 1)) / CGFloat(across))
                 ScrollView {
                     VStack(spacing: 16) {
                         Picker("Show", selection: $filter) {
                             ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented)
+                        .frame(maxWidth: 520)
 
-                        LazyVGrid(columns: [GridItem(.fixed(cardWidth), spacing: spacing), GridItem(.fixed(cardWidth))], spacing: spacing) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(cardWidth), spacing: spacing), count: across), spacing: spacing) {
                             ForEach(cards) { card in
                                 Button { open = card } label: {
                                     CollectionCardView(card: card, start: data.cards.start, width: cardWidth, compact: cardWidth < 220)

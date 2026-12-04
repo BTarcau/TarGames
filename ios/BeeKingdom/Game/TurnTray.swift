@@ -23,15 +23,20 @@ struct TurnTray: View {
     let onReroll: () -> Void
     let onPress: () -> Void
     let onEnd: () -> Void
+    /// iPad: the tray is a panel this wide in the left column, not a drawer across the bottom.
+    var sideWidth: CGFloat? = nil
+    /// iPad: what the die in hand can do that isn't about a meadow, shown under the dice.
+    var inHand: AnyView? = nil
 
     /// The dice's size in the tray: as big as 52 points, smaller when there are many to fit across.
-    static func dieSize(count: Int) -> CGFloat {
+    static func dieSize(count: Int, across width: CGFloat? = nil) -> CGFloat {
         let n = CGFloat(max(1, count))
-        let room = UIScreen.main.bounds.width - 32 - spacing * (n - 1)
+        let room = (width ?? UIScreen.main.bounds.width) - 32 - spacing * (n - 1)
         return min(52, floor(room / n))
     }
     static let spacing: CGFloat = 8
-    private var size: CGFloat { Self.dieSize(count: state.dice.count) }
+    private var size: CGFloat { Self.dieSize(count: state.dice.count, across: sideWidth) }
+    private var side: Bool { sideWidth != nil }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The turn a die was first picked in: the dice legend is put away from then on.
     @State private var pickedTurn: Int?
@@ -41,33 +46,42 @@ struct TurnTray: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if needsThrow { throwHint }
+            if needsThrow && !side { throwHint }
             prompt
             diceRow
-            // With a die in hand the cards need the room.
-            if !needsThrow && aiming == nil {
+            if let inHand, aiming != nil { inHand }
+            // On the phone, with a die in hand the cards need the room.
+            if !needsThrow && (aiming == nil || side) {
                 comb
                 buttons
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
-        .padding(.bottom, 8)
+        .padding(.bottom, side ? 14 : 8)
         .frame(maxWidth: .infinity)
         .background {
-            UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
-                .fill(Theme.panel)
-                .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.18), radius: 14, y: -3)
-                .ignoresSafeArea(edges: .bottom)
+            if side {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Theme.panel)
+                    .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.18), radius: 10, y: 2)
+            } else {
+                UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
+                    .fill(Theme.panel)
+                    .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.18), radius: 14, y: -3)
+                    .ignoresSafeArea(edges: .bottom)
+            }
         }
         .overlay(alignment: .top) {
-            Capsule().fill(Theme.Card.honeyLine.opacity(0.6)).frame(width: 40, height: 4).padding(.top, 5)
+            if !side { Capsule().fill(Theme.Card.honeyLine.opacity(0.6)).frame(width: 40, height: 4).padding(.top, 5) }
         }
         // What each face of the die is for floats above the tray until a die is picked.
         .overlay(alignment: .top) {
-            if showsLegend && needsThrow && !deckOpen {
+            // On the iPad it would cover the scores, so it's only up for everyone's first turn
+            // (the die in hand says what it does there anyway).
+            if showsLegend && needsThrow && !deckOpen && (!side || state.turn <= state.players.count) {
                 DiceLegend(describer: session.describer)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, side ? 0 : 12)
                     .fixedSize(horizontal: false, vertical: true)
                     // A zero-high frame on the tray's top edge: the legend hangs up from it.
                     .frame(height: 0, alignment: .bottom)
@@ -110,7 +124,7 @@ struct TurnTray: View {
                 .buttonStyle(.plain)
                 .disabled(!inTheAir.isEmpty)
                 .accessibilityLabel(needsThrow ? "Roll the dice" : "Die: \(session.describer.faceName(state.dice[i].face))")
-                .accessibilityHint(needsThrow ? "Or shake the phone" : session.describer.faceText(state.dice[i].face))
+                .accessibilityHint(needsThrow ? (side ? "" : "Or shake the phone") : session.describer.faceText(state.dice[i].face))
             }
             Spacer(minLength: 0)
             if unused.isEmpty {
@@ -129,8 +143,9 @@ struct TurnTray: View {
         let canUse = legal.contains { if case .useDie = $0 { true } else { false } }
         let canGrow = legal.contains { if case .grow = $0 { true } else { false } }
         let diceLeft = state.dice.contains { !$0.used }
-        let text = if needsThrow { "Tap the dice, or shake the phone, to roll" }
-            else if aiming != nil { "Choose what it does on a card above, or tap the die again to put it back" }
+        let text = if needsThrow { side ? "Tap the dice to roll" : "Tap the dice, or shake the phone, to roll" }
+            else if aiming != nil { side ? "Choose what it does under a meadow or below, or tap the die again to put it back"
+                                         : "Choose what it does on a card above, or tap the die again to put it back" }
             else if canUse { "Tap a die to see what it can do" }
             else if diceLeft { "These dice can't do anything now: reroll, press, or end your turn" }
             else if canGrow { "You can grow your hive (on your hive card), or end your turn" }
@@ -189,7 +204,10 @@ struct TurnTray: View {
         let diceLeft = state.dice.contains { !$0.used }
         // Nothing left to do with the dice: End turn is the next step.
         let done = !legal.contains { if case .useDie = $0 { true } else { false } }
-        return HStack(spacing: 8) {
+        // The iPad's column is narrow: End turn gets a row to itself.
+        let row = side ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return row {
+          HStack(spacing: 8) {
             if diceLeft {
                 let free = session.engine.rerollPrice(state) == 0
                 Button(free ? "Reroll · free" : "Reroll", action: onReroll)
@@ -213,7 +231,8 @@ struct TurnTray: View {
                     .accessibilityHint("Takes back your last move")
             }
             Spacer(minLength: 0)
-            Button("End turn", action: onEnd)
+          }
+            Button(action: onEnd) { Text("End turn").frame(maxWidth: side ? .infinity : nil) }
                 .buttonStyle(PaperButtonStyle(kind: done ? .primary : .outline))
                 .opacity(done ? 1 : 0.7)
                 .modifier(Pulse(on: done && !reduceMotion))

@@ -81,6 +81,9 @@ struct GameScreen: View {
     @State private var confirmEndEarly = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var hSize
+    /// The room the table has. A wide one (an iPad on its side) shows everything at once.
+    @State private var room = UIScreen.main.bounds.size
     @Namespace private var waspSpace
     @Namespace private var diceSpace
     /// The dice thrown in 3D right now.
@@ -111,33 +114,10 @@ struct GameScreen: View {
     private var d: Describer { session.describer }
 
     var body: some View {
-        ScrollViewReader { proxy in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                header.id("top")
-                if let online = session.online { OnlineBar(game: online) }
-                scoreChips
-                if session.isSolo { NestPanel(session: session, waspSpace: waspSpace).id("nest") }
-                // Your own hive is what you watch: what you have, and what your moves bring in.
-                HiveMat(session: session, seat: viewer, missionShown: $missionShown).id("hive")
-                // On your turn your dice are in the tray at the bottom.
-                if !isMyTurn { diceTable }
-                meadows.id("meadows")
-                recentLog
-            }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 28)
+        Group {
+            if wide { padTable } else { phoneTable }
         }
-        .onChange(of: session.showingNest) { _, showing in
-            // The wasps' turn happens up by the nest and the meadows.
-            if showing { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { proxy.scrollTo("nest", anchor: .top) } }
-        }
-        .onChange(of: scrollTarget) { _, target in
-            guard let target else { return }
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { proxy.scrollTo(target, anchor: .top) }
-            scrollTarget = nil
-        }
-        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { room = $0 }
         .background(Theme.background.ignoresSafeArea())
         // The table scrolls under the clock otherwise.
         .overlay(alignment: .top) {
@@ -148,14 +128,15 @@ struct GameScreen: View {
         }
         .overlay { if session.showingNest { skipCatcher } }
         .overlay {
-            if deckOpen {
+            if overlayDeckOpen {
                 deck.transition(.opacity.combined(with: .scale(scale: 0.97)))
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: deckOpen)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: overlayDeckOpen)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if session.showingNest { waspBanner } else if isMyTurn { tray }
+            if wide { EmptyView() } else if session.showingNest { waspBanner } else if isMyTurn { tray }
         }
+
         .overlay {
             ZStack {
                 if let toss {
@@ -220,6 +201,261 @@ struct GameScreen: View {
                       message: "You leave the online game for good. The others carry on, and the game passes for you from now on.",
                       confirm: "Quit the game", cancel: "Stay in") {
             Task { await session.online?.quit(); onLeave() }
+        }
+    }
+
+    // MARK: the phone's table: one column to scroll, the tray pinned below
+
+    private var phoneTable: some View {
+        ScrollViewReader { proxy in
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                header.id("top")
+                if let online = session.online { OnlineBar(game: online) }
+                scoreChips
+                if session.isSolo { NestPanel(session: session, waspSpace: waspSpace).id("nest") }
+                // Your own hive is what you watch: what you have, and what your moves bring in.
+                HiveMat(session: session, seat: viewer, missionShown: $missionShown).id("hive")
+                // On your turn your dice are in the tray at the bottom.
+                if !isMyTurn { diceTable }
+                meadows.id("meadows")
+                recentLog
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 28)
+        }
+        .onChange(of: session.showingNest) { _, showing in
+            // The wasps' turn happens up by the nest and the meadows.
+            if showing { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { proxy.scrollTo("nest", anchor: .top) } }
+        }
+        .onChange(of: scrollTarget) { _, target in
+            guard let target else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { proxy.scrollTo(target, anchor: .top) }
+            scrollTarget = nil
+        }
+        }
+    }
+
+    // MARK: the iPad's table: everything on one screen, on its side
+
+    private var wide: Bool { hSize == .regular && room.width >= 900 && room.width > room.height }
+
+    /// What's under each meadow on the iPad: its power in words, or the moves of the die in hand.
+    private static let underCard: CGFloat = 100
+
+    /// The meadows get what two rows of cards can use; the columns either side share the rest.
+    private var sideWidth: CGFloat {
+        let row = (room.height - 60) / 2
+        let card = floor((row - Self.underCard - 34) * 5 / 7)
+        return min(400, max(300, floor((room.width - 64 - (card * 3 + 28)) / 2)))
+    }
+
+    /// Scores, the log and the dice on the left; the meadows in the middle; your hive on the right.
+    private var padTable: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 10) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        header
+                        if let online = session.online { OnlineBar(game: online) }
+                        scoreChips
+                        if session.isSolo { NestPanel(session: session, waspSpace: waspSpace) }
+                        recentLog
+                    }
+                    .padding(.bottom, 8)
+                }
+                .scrollIndicators(.hidden)
+                padDice
+            }
+            .frame(width: sideWidth)
+            padMeadows
+            ScrollView {
+                HiveMat(session: session, seat: viewer, missionShown: $missionShown)
+                    .padding(.top, 6)
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            .frame(width: sideWidth)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+    }
+
+    /// The bottom of the left column: your dice on your turn, a die to copy, or someone else's dice.
+    @ViewBuilder private var padDice: some View {
+        if session.showingNest {
+            diceTable
+            waspBanner
+        } else if padFollowing {
+            padFollowPanel
+        } else if isMyTurn {
+            tray
+        } else {
+            diceTable
+        }
+    }
+
+    /// The moves in front of the viewer, by where they happen: the die in hand, or the die to copy.
+    private var padPages: [DeckPage] {
+        if let i = aiming, state.dice.indices.contains(i) { return pages(forDie: i) }
+        if padFollowing, let seat = session.decider, let face = state.followingFace {
+            return pages(of: followChoices(seat: seat, face: face))
+        }
+        return []
+    }
+
+    private var padMeadows: some View {
+        let pages = padPages
+        let choosing = (aiming != nil || padFollowing) && !session.showingNest
+        return VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(title: "Meadows", note: "\(state.deck.count) left in the deck · tap one to see it big")
+            GeometryReader { geo in
+                let n = state.table.count
+                let columns = n <= 3 ? max(1, n) : (n + 1) / 2
+                let rows = n <= 3 ? 1 : 2
+                let byWidth = floor((geo.size.width - CGFloat(columns - 1) * 14) / CGFloat(columns))
+                let row = (geo.size.height - CGFloat(rows - 1) * 12) / CGFloat(rows)
+                let byHeight = floor((row - MeadowSlot.trackHeight - 10 - Self.underCard) * 5 / 7)
+                let w = max(100, min(byWidth, byHeight, 250))
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: 14), count: columns), spacing: 12) {
+                    ForEach(state.table, id: \.self) { m in
+                        let page = pages.first { $0.meadow == m }
+                        VStack(spacing: 6) {
+                            Button { tapMeadow(m) } label: {
+                                MeadowSlot(session: session, meadow: m, width: w, waspSpace: waspSpace)
+                                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { meadowFrames[m] = $0 }
+                            }
+                            .buttonStyle(.plain)
+                            .allowsHitTesting(!choosing)
+                            Color.clear
+                                .frame(height: Self.underCard)
+                                .overlay(alignment: .top) { underCard(m, page: page, choosing: choosing) }
+                        }
+                        // With a die in hand, the meadows it can't go to step back.
+                        .opacity(choosing && (page?.choices.isEmpty ?? true) ? 0.4 : 1)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: choosing)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func underCard(_ m: Int, page: DeckPage?, choosing: Bool) -> some View {
+        if choosing {
+            if let page, !page.choices.isEmpty {
+                // More buttons than fit under the card climb up over it, not down onto the next.
+                padMoves(page, stacked: true)
+                    .padding(.top, 4)
+                    .background(Theme.background.opacity(0.94), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .alignmentGuide(.top) { max(0, $0.height - Self.underCard) }
+            }
+        } else if let power = session.engine.meadow(m).power {
+            Text(power)
+                .font(.fell(14, .footnote))
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, maxHeight: Self.underCard, alignment: .top)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// The buttons for one page of moves: a die of your own, or the die you're copying.
+    @ViewBuilder
+    private func padMoves(_ page: DeckPage, stacked: Bool) -> some View {
+        if let i = aiming, state.dice.indices.contains(i) {
+            PageMoves(choices: page.choices, face: state.dice[i].face, describer: d, stacked: stacked,
+                      onPick: { use($0, die: i) },
+                      onList: { pickingDie = DiePick(index: i, page: page.id) })
+                .id(page.choices.map(\.id))
+        } else if let seat = session.decider, let face = state.followingFace {
+            PageMoves(choices: page.choices, face: face, describer: d, stacked: stacked,
+                      onPick: { session.apply($0, by: seat) },
+                      onList: { followAsList = true })
+                .id(page.choices.map(\.id))
+        }
+    }
+
+    /// Moves that aren't on a meadow on the table (Sip Nectar, flying home, a meadow you've
+    /// claimed): these go by the dice.
+    @ViewBuilder
+    private func padMovesElsewhere(_ pages: [DeckPage]) -> some View {
+        ForEach(pages.filter { p in !p.choices.isEmpty && !(p.meadow.map { state.table.contains($0) } ?? false) }) { page in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(page.meadow.map { "At \(session.engine.meadow($0).name)" } ?? "Away from the meadows")
+                    .font(.fellCaps(15, .subheadline))
+                    .foregroundStyle(Theme.muted)
+                padMoves(page, stacked: false)
+            }
+        }
+    }
+
+    /// Under the dice in the tray: what the die in hand is, and what it can do away from the meadows.
+    @ViewBuilder private var padInHand: some View {
+        if let i = aiming, state.dice.indices.contains(i) {
+            let face = state.dice[i].face
+            let pages = pages(forDie: i)
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(d.faceName(face)).font(.fellCaps(20, .title3)).foregroundStyle(Theme.ink)
+                    Text(pages.contains { !$0.choices.isEmpty } ? d.faceText(face)
+                         : "Nothing this die can do right now. You can reroll it, put it in the Honey Press, or leave it.")
+                        .font(.fell(15, .subheadline))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                padMovesElsewhere(pages)
+            }
+            .id(i)
+        }
+    }
+
+    /// Someone else's die is yours to copy, and the iPad has the room to ask on the table itself.
+    private var padFollowing: Bool {
+        wide && !followAsList && session.state.isFollowing && session.viewer == session.decider
+            && session.decider != nil && !session.showingNest && !UIAccessibility.isVoiceOverRunning
+    }
+
+    private func followChoices(seat: Int, face: Face) -> [Choice] {
+        let follows = session.legal(for: seat).filter { if case .follow = $0 { true } else { false } }
+        return session.choices(follows, seat: seat) { a in
+            if case .follow(let e) = a { return d.steps(e, face: face, seat: seat) }
+            return []
+        }
+    }
+
+    @ViewBuilder private var padFollowPanel: some View {
+        if let seat = session.decider, let face = state.followingFace {
+            let choices = followChoices(seat: seat, face: face)
+            let pages = pages(of: choices)
+            let onTable = pages.contains { p in !p.choices.isEmpty && (p.meadow.map { state.table.contains($0) } ?? false) }
+            VStack(alignment: .leading, spacing: 10) {
+                followHeader(seat: seat, face: face, cost: state.followCost ?? 0, short: true)
+                if choices.isEmpty {
+                    Text("You can't copy it right now.")
+                        .font(.fellItalic(16))
+                        .foregroundStyle(Theme.muted)
+                } else if onTable {
+                    Text("Choose where under a meadow, or pass.")
+                        .font(.fellItalic(15, .subheadline))
+                        .foregroundStyle(Theme.muted)
+                }
+                padMovesElsewhere(pages)
+                Button { session.apply(.pass, by: seat) } label: { Text("Pass").frame(maxWidth: .infinity) }
+                    .buttonStyle(PaperButtonStyle(kind: .outline))
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Theme.panel)
+                    .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.18), radius: 10, y: 2)
+            }
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(session.color(seat).opacity(0.6), lineWidth: 1.5))
         }
     }
 
@@ -289,7 +525,7 @@ struct GameScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.honey.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize || session.isSolo ? 1 : 2), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize || session.isSolo || wide ? 1 : 2), spacing: 8) {
                 // Solo: the nest has its own panel below.
                 ForEach(state.players.indices.filter { !session.isNest($0) }, id: \.self) { seat in
                     ScoreChip(session: session, seat: seat)
@@ -437,7 +673,7 @@ struct GameScreen: View {
 
     private var tray: some View {
         TurnTray(session: session, seat: viewer, needsThrow: needsThrow, inTheAir: inTheAir, aiming: aiming,
-                 deckOpen: deckOpen, diceSpace: diceSpace, slots: $slots,
+                 deckOpen: overlayDeckOpen, diceSpace: diceSpace, slots: $slots,
                  onThrow: throwDice,
                  onPick: pickDie,
                  onReroll: { closeDeck(); showReroll = true },
@@ -446,7 +682,9 @@ struct GameScreen: View {
                      closeDeck()
                      let canUse = legal.contains { if case .useDie = $0 { true } else { false } }
                      if canUse { confirmEnd = true } else { session.apply(.endTurn, by: viewer) }
-                 })
+                 },
+                 sideWidth: wide ? sideWidth : nil,
+                 inHand: wide ? AnyView(padInHand) : nil)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { trayTop = $0 }
             .transition(.move(edge: .bottom).combined(with: .opacity))
     }
@@ -485,11 +723,13 @@ struct GameScreen: View {
         // The dice bounce off the phone's own edges (a little in, for its rounded corners) and
         // come to rest on the table above the tray.
         let table = screen.insetBy(dx: 3, dy: 3)
-        let rest = CGRect(x: 12, y: 110, width: screen.width - 24, height: max(200, trayTop - 130))
+        // On the iPad the tray is in the left column, and the dice land out on the meadows.
+        let rest = wide ? CGRect(x: sideWidth + 40, y: 90, width: screen.width - 2 * sideWidth - 80, height: screen.height - 220)
+                        : CGRect(x: 12, y: 110, width: screen.width - 24, height: max(200, trayTop - 130))
         return DiceThrow(dice: dice.enumerated().map { k, i in
             let c = CGPoint(x: spots[k].midX, y: spots[k].midY)
             return DiceThrow.Die(face: state.dice[i].face, from: c, to: c)
-        }, size: TurnTray.dieSize(count: state.dice.count), table: table, rest: rest)
+        }, size: TurnTray.dieSize(count: state.dice.count, across: wide ? sideWidth : nil), table: table, rest: rest)
     }
 
     /// The thrown dice are down in the tray: the flat ones take over.
@@ -543,6 +783,9 @@ struct GameScreen: View {
     // MARK: the deck: the meadows as big cards to swipe through
 
     private var deckOpen: Bool { (aiming != nil || browsing != nil) && !session.showingNest }
+    /// The deck over the table. The iPad only uses it to look at a meadow big: a die in hand
+    /// shows its moves under the meadows themselves.
+    private var overlayDeckOpen: Bool { deckOpen && !(wide && aiming != nil) }
 
     private func closeDeck() { aiming = nil; browsing = nil }
 
@@ -679,7 +922,7 @@ struct GameScreen: View {
     // MARK: following
 
     private var followBinding: Binding<Bool> {
-        Binding(get: { session.state.isFollowing && session.viewer == session.decider && session.decider != nil && !session.showingNest },
+        Binding(get: { session.state.isFollowing && session.viewer == session.decider && session.decider != nil && !session.showingNest && !padFollowing },
                 set: { _ in })
     }
 

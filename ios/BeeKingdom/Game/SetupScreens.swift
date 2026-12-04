@@ -21,7 +21,7 @@ struct NewGameView: View {
                             ForEach(2...4, id: \.self) { Text("\($0) players").tag($0) }
                         }
                         .pickerStyle(.segmented)
-                        Text("Pass-and-play: everyone shares this phone and passes it on when the screen says so.")
+                        Text("Pass-and-play: everyone shares this \(Device.name) and passes it on when the screen says so.")
                             .font(.fellItalic(16, .footnote))
                             .foregroundStyle(Theme.muted)
                     }
@@ -236,7 +236,7 @@ struct HandoffView: View {
         VStack(spacing: 22) {
             Spacer()
             BeeToken(color: color, size: 76)
-            Text("Hand the phone to")
+            Text("Hand the \(Device.name) to")
                 .font(.fellItalic(22, .title3))
                 .foregroundStyle(Theme.muted)
             Text(name)
@@ -260,10 +260,11 @@ struct HandoffView: View {
                 }
                 .buttonStyle(PaperButtonStyle(kind: .outline))
                 .padding(.horizontal, 24)
-                .accessibilityHint("Skips following without handing the phone over")
+                .accessibilityHint("Skips following without handing the \(Device.name) over")
             }
             Spacer().frame(height: 12)
         }
+        .frame(maxWidth: 520)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background.ignoresSafeArea())
         .accessibilityElement(children: .contain)
@@ -274,9 +275,12 @@ struct HandoffView: View {
 struct MissionPickView: View {
     @Bindable var session: GameSession
     let seat: Int
+    @Environment(\.horizontalSizeClass) private var hSize
 
     var body: some View {
         let p = session.state.players[seat]
+        // On the iPad the two missions sit side by side.
+        let pair = hSize == .regular ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(spacing: 16))
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("\(session.names[seat]), keep one mission")
@@ -285,6 +289,7 @@ struct MissionPickView: View {
                 Text("It stays secret until the end of the game, when it scores if you've met it. The other one goes back in the box.")
                     .font(.fell(18))
                     .foregroundStyle(Theme.muted)
+                pair {
                 ForEach(Array(p.missionChoices.enumerated()), id: \.offset) { i, index in
                     let mission = session.cards.missions[index]
                     VStack(alignment: .leading, spacing: 8) {
@@ -298,6 +303,7 @@ struct MissionPickView: View {
                         }
                         Text(mission.goal).font(.fell(19)).foregroundStyle(Theme.ink)
                         Text(mission.flavor).font(.fellItalic(16, .footnote)).foregroundStyle(Theme.muted)
+                        if hSize == .regular { Spacer(minLength: 0) }
                         Button {
                             session.apply(.keepMission(i), by: seat)
                         } label: {
@@ -306,10 +312,15 @@ struct MissionPickView: View {
                         .buttonStyle(PaperButtonStyle(kind: .primary))
                         .padding(.top, 4)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: hSize == .regular ? .infinity : nil, alignment: .topLeading)
                     .paperPanel(padding: 16)
                 }
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(16)
+            .padding(.top, hSize == .regular ? 40 : 0)
+            .readingWidth(900)
         }
         .background(Theme.background.ignoresSafeArea())
     }

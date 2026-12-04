@@ -205,10 +205,12 @@ struct MeadowDeck: View {
 
 /// The moves on one card as buttons: first what to do there (land on the flower, join the track),
 /// then, only if there's more to decide, which bee and whether to use the power.
-private struct PageMoves: View {
+struct PageMoves: View {
     let choices: [Choice]
     let face: Face?
     let describer: Describer
+    /// iPad, under a small card on the table: small buttons one above the other, four at most.
+    var stacked = false
     let onPick: (Action) -> Void
     let onList: () -> Void
     /// The steps picked so far, and which of them were the only option (Back skips those).
@@ -259,9 +261,14 @@ private struct PageMoves: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("Changes the last choice")
             }
-            if options.count > 3 {
+            if options.count > (stacked ? 4 : 3) {
                 Button(action: onList) { Text("Choose how · \(options.count) ways").frame(maxWidth: .infinity) }
-                    .buttonStyle(PaperButtonStyle(kind: .primary))
+                    .buttonStyle(PaperButtonStyle(kind: .primary, corner: stacked ? 12 : nil, fontSize: stacked ? 15 : 18))
+            } else if stacked {
+                ForEach(Array(options.enumerated()), id: \.element.id) { k, option in
+                    optionButton(option, primary: k == 0, compact: true)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else if options.count == 2 {
                 // Two ways: side by side, the same height.
                 HStack(spacing: 8) {
@@ -286,7 +293,7 @@ private struct PageMoves: View {
             if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
         } label: {
             VStack(spacing: 1) {
-                Text(label(option)).lineLimit(compact ? 3 : 2).minimumScaleFactor(0.75)
+                Text(label(option)).lineLimit(stacked ? 2 : compact ? 3 : 2).minimumScaleFactor(0.75)
                 if let leaf = option.leaf {
                     Text(leaf.outcome.isEmpty ? MoveWords.nothing(leaf.action) : leaf.outcome)
                         .font(.fellItalic(compact ? 12 : 14, .footnote))
@@ -296,7 +303,7 @@ private struct PageMoves: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.vertical, compact ? 6 : 3)
+            .padding(.vertical, stacked ? 3 : compact ? 6 : 3)
         }
         .buttonStyle(PaperButtonStyle(kind: primary ? .primary : .outline, corner: 12, fontSize: compact ? 15 : 18))
         .accessibilityHint(option.leaf == nil ? "More to choose" : "Does it now")

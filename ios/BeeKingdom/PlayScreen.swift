@@ -11,20 +11,24 @@ struct PlayScreen: View {
     @State private var settingUp = false
     @State private var settingUpSolo = false
     @State private var launchArgsRead = false
+    @Environment(\.horizontalSizeClass) private var hSize
 
     var body: some View {
+        // On the iPad the painting and the buttons sit side by side, so nothing scrolls.
+        let page = hSize == .regular ? AnyLayout(HStackLayout(spacing: 40)) : AnyLayout(VStackLayout(spacing: 18))
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                page {
                     if let skep = Paintings.image("art/hives/heather.jpg") {
                         Image(uiImage: skep)
                             .resizable()
                             .scaledToFit()
-                            .frame(maxWidth: 320)
+                            .frame(maxWidth: hSize == .regular ? 420 : 320)
                             .mask(RadialGradient(colors: [.black, .black, .clear], center: .center, startRadius: 0, endRadius: 190))
                             .blendMode(.multiply)
                             .accessibilityHidden(true)
                     }
+                  VStack(spacing: 18) {
                     Text("Grow your hive, send bees out to the meadows, and claim the best flowers before the other hives do.")
                         .font(.custom(Fell.roman, size: 19, relativeTo: .body))
                         .foregroundStyle(Theme.ink)
@@ -44,7 +48,7 @@ struct PlayScreen: View {
                             }
                             .accessibilityHint("Opens the online game waiting on you")
                         }
-                        BigButton(title: "Play online · each on their phone", style: .primary) { showingOnline = true }
+                        BigButton(title: Device.isPad ? "Play online · each on their own device" : "Play online · each on their phone", style: .primary) { showingOnline = true }
                             .accessibilityHint("Start a game and invite family, or join one")
                         HStack(spacing: 10) {
                             BigButton(title: "Pass and play", style: .outline) { settingUp = true }
@@ -54,7 +58,11 @@ struct PlayScreen: View {
                     .padding(16)
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .shadow(color: .black.opacity(0.08), radius: 10, y: 6)
+                  }
+                  .frame(maxWidth: hSize == .regular ? 460 : nil)
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.top, hSize == .regular ? 40 : 0)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }

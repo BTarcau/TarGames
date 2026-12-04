@@ -6,6 +6,7 @@ import BeeKingdomCore
 struct AwardsScreen: View {
     @Environment(GameData.self) private var data
     private var store: RecordStore { RecordStore.shared }
+    @Environment(\.horizontalSizeClass) private var hSize
 
     var body: some View {
         let record = store.record
@@ -13,6 +14,9 @@ struct AwardsScreen: View {
         let earned = awards.filter { record.earned[$0.id] != nil }
         let rest = awards.filter { record.earned[$0.id] == nil }
         NavigationStack {
+          // On the iPad your games sit beside the awards, so there's less to scroll.
+          let page = hSize == .regular ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+          page {
             List {
                 Section {
                     StatsPanel(record: record, hives: data.cards.hives)
@@ -30,16 +34,15 @@ struct AwardsScreen: View {
                 } header: {
                     sectionTitle("Your games")
                 }
-                Section {
-                    ForEach(earned + rest) { award in
-                        AwardRow(award: award, earnedOn: record.earned[award.id])
-                            .listRowBackground(Theme.panel)
-                    }
-                } header: {
-                    sectionTitle("Awards")
-                }
+                if hSize != .regular { awardsSection(earned + rest, record: record) }
             }
             .scrollContentBackground(.hidden)
+            .frame(maxWidth: hSize == .regular ? 460 : nil)
+            if hSize == .regular {
+                List { awardsSection(earned + rest, record: record) }
+                    .scrollContentBackground(.hidden)
+            }
+          }
             .background(Theme.background)
             .navigationTitle("Awards")
             .toolbar {
@@ -50,6 +53,17 @@ struct AwardsScreen: View {
                 }
             }
             .task { await store.reportToGameCenter() }
+        }
+    }
+
+    private func awardsSection(_ awards: [Award], record: PlayerRecord) -> some View {
+        Section {
+            ForEach(awards) { award in
+                AwardRow(award: award, earnedOn: record.earned[award.id])
+                    .listRowBackground(Theme.panel)
+            }
+        } header: {
+            sectionTitle("Awards")
         }
     }
 
