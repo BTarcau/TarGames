@@ -30,6 +30,12 @@ final class LocalTransport: MatchTransport {
         /// When the current turn runs out and passes to the next seat.
         var turnEnds: Date?
         var reminders: [String: Date] = [:]
+        /// Players who took the finished game off their list, as with Game Center's remove.
+        var removedBy: [String]? = nil
+
+        func isListed(for player: String) -> Bool {
+            players.contains { $0.playerID == player } && !(removedBy ?? []).contains(player)
+        }
     }
 
     private struct Slot: Codable {
@@ -60,7 +66,7 @@ final class LocalTransport: MatchTransport {
     func signIn() async {}
 
     func loadMatches() async throws -> [MatchRecord] {
-        allStored().filter { $0.players.contains { $0.playerID == me } }.map(record)
+        allStored().filter { $0.isListed(for: me) }.map(record)
     }
 
     func reload(_ id: String) async throws -> MatchRecord {
@@ -130,13 +136,20 @@ final class LocalTransport: MatchTransport {
     }
 
     func remove(_ id: String) async throws {
-        try? FileManager.default.removeItem(at: url(id))
+        guard var s = load(id) else { return }
+        s.removedBy = (s.removedBy ?? []) + [me]
+        // The file goes once every player has removed it, so the others still hear it ended.
+        if s.players.allSatisfy({ $0.playerID.map { s.removedBy!.contains($0) } ?? true }) {
+            try? FileManager.default.removeItem(at: url(id))
+        } else {
+            store(s)
+        }
     }
 
     // MARK: - Polling the folder
 
     private func poll() {
-        for var s in allStored() where s.players.contains(where: { $0.playerID == me }) {
+        for var s in allStored() where s.isListed(for: me) {
             // A turn that ran out passes to the next seat still in the game, as Game Center does.
             if let ends = s.turnEnds, Date.now >= ends, let current = s.current, !s.over {
                 let n = s.players.count

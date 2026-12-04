@@ -32,6 +32,8 @@ final class OnlineGame: Identifiable {
     var joinCode: String? { match?.joinCode }
 
     private var ticker: Task<Void, Never>?
+    /// Everyone agreed to end the game and this phone ended it: the hub takes it off the list.
+    var onErased: (() -> Void)?
 
     init(record: MatchRecord, transport: MatchTransport, cards: CardSet, startingHive: String? = nil,
          startingFollowEachDie: Bool = true) {
@@ -82,7 +84,11 @@ final class OnlineGame: Identifiable {
             return
         }
         match = m
-        if r.isLocalTurn && hostStep() { Task { await submit() } }
+        if r.isLocalTurn {
+            let answered = applyPendingEnd()
+            let stepped = hostStep()
+            if answered || stepped { Task { await submit() } }
+        }
         publish()
     }
 
@@ -155,8 +161,12 @@ final class OnlineGame: Identifiable {
         do {
             let data = try m.encoded()
             if m.isEndedEarly {
-                // No winner: every seat counts as tied with Game Center.
+                // No winner: every seat counts as tied with Game Center. Then it comes off
+                // everyone's list (the other phones remove it when they hear it ended).
                 try await transport.end(data, in: id, winners: Array(record.participants.indices))
+                try? await transport.remove(id)
+                onErased?()
+                return
             } else if let result = m.state.result {
                 try await transport.end(data, in: id, winners: result.winners)
             } else if let next = m.state.decider, next != localSeat {
@@ -194,6 +204,11 @@ final class OnlineGame: Identifiable {
         view.names[localSeat] = transport.playerName
         session.receiveOnline(view)
         #if DEBUG
+        // Testing ending a game: after a few moves, ask to end it, and agree when asked.
+        if ProcessInfo.processInfo.arguments.contains("-autoEnd"), record.isLocalTurn {
+            if m.moves >= 12, canProposeEnd { Task { @MainActor [weak self] in self?.proposeEnd() } ; return }
+            if endVoteWaitsOnMe { Task { @MainActor [weak self] in self?.answerEnd(agree: true) } ; return }
+        }
         if ProcessInfo.processInfo.arguments.contains("-onlineAutoplay"), isMyDecision {
             let moves = m.moves
             Task { @MainActor [weak self] in
@@ -227,9 +242,13 @@ final class OnlineGame: Identifiable {
 
     var isEndedEarly: Bool { match?.isEndedEarly == true }
     var endVote: EndVote? { match?.endVote }
-    /// The game is open on this phone's move and someone has asked to end it.
+    /// Asking to end the game, or answering, made while another phone held the game: sent the
+    /// next time the game comes here. True asks or agrees; false is "keep playing".
+    private(set) var pendingEnd: Bool?
+
+    /// Someone has asked to end the game and this player hasn't answered yet.
     var endVoteWaitsOnMe: Bool {
-        guard let m = match, record.isLocalTurn else { return false }
+        guard let m = match, pendingEnd == nil else { return false }
         return OnlineHost(engine: engine, match: m).endVoteWaits(on: localSeat)
     }
     /// Players still to answer a proposal to end the game.
@@ -237,22 +256,36 @@ final class OnlineGame: Identifiable {
         guard let vote = match?.endVote else { return [] }
         return stillIn.filter { !vote.agreed.contains($0) }
     }
-    /// Asking to end the game is saved with the game, so it can only be done while this phone holds it.
-    var canProposeEnd: Bool { record.isLocalTurn && match?.endVote == nil && !isEndedEarly && match?.state.isOver == false }
+    /// Nobody has asked to end the game yet (this player included).
+    var canProposeEnd: Bool { match?.endVote == nil && pendingEnd == nil && !isEndedEarly && match?.state.isOver == false }
 
-    /// Asks the others to end the game early.
-    func proposeEnd() { changeVote { $0.proposeEnd(by: localSeat, stillIn: stillIn) } }
+    /// Asks the others to end the game early: now if this phone holds the game, otherwise the
+    /// next time it comes here (only the phone holding the game can save it).
+    func proposeEnd() { decideEnd(true) }
 
-    /// Answers a proposal to end the game early.
-    func answerEnd(agree: Bool) { changeVote { $0.answerEnd(by: localSeat, agree: agree, stillIn: stillIn) } }
+    /// Answers a proposal to end the game early, the same way.
+    func answerEnd(agree: Bool) { decideEnd(agree) }
 
-    private func changeVote(_ change: (inout OnlineHost) -> Void) {
-        guard let m = match, record.isLocalTurn else { return }
-        var host = OnlineHost(engine: engine, match: m)
-        change(&host)
-        match = host.match
+    private func decideEnd(_ agree: Bool) {
+        pendingEnd = agree
+        guard record.isLocalTurn, applyPendingEnd() else { return }
+        _ = hostStep()
         publish()
         Task { await submit() }
+    }
+
+    /// Puts this phone's waiting ask or answer into the game. Returns whether it changed it.
+    private func applyPendingEnd() -> Bool {
+        guard let agree = pendingEnd, let m = match, record.isLocalTurn else { return false }
+        pendingEnd = nil
+        var host = OnlineHost(engine: engine, match: m)
+        if host.match.endVote == nil {
+            if agree { host.proposeEnd(by: localSeat, stillIn: stillIn) }
+        } else {
+            host.answerEnd(by: localSeat, agree: agree, stillIn: stillIn)
+        }
+        match = host.match
+        return host.match != m
     }
 
     // MARK: - Nudges and leaving

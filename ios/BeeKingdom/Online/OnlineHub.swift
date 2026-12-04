@@ -83,7 +83,10 @@ final class OnlineHub {
         loading = true
         defer { loading = false }
         do {
-            matches = try await transport.loadMatches().sorted(by: Self.order)
+            let loaded = try await transport.loadMatches()
+            // Games everyone agreed to end come off the list.
+            for r in loaded where Self.endedEarly(r) { erase(r.id) }
+            matches = loaded.filter { !Self.endedEarly($0) }.sorted(by: Self.order)
             OnlineCache.save(matches)
             problem = nil
         } catch {
@@ -103,6 +106,8 @@ final class OnlineHub {
         switch event {
         case .updated(let r, _), .ended(let r), .opened(let r): record = r
         }
+        // Everyone agreed to end it: close it and take it off the list, ready for a new game.
+        if Self.endedEarly(record) { erase(record.id); return }
         if let i = matches.firstIndex(where: { $0.id == record.id }) { matches[i] = record } else { matches.insert(record, at: 0) }
         matches.sort(by: Self.order)
         OnlineCache.save(matches)
@@ -121,6 +126,18 @@ final class OnlineHub {
         }
     }
 
+    private static func endedEarly(_ r: MatchRecord) -> Bool {
+        !r.data.isEmpty && (try? OnlineMatch.decoded(from: r.data))?.isEndedEarly == true
+    }
+
+    /// Closes a game everyone agreed to end and removes it from this player's games.
+    private func erase(_ id: String) {
+        if open?.id == id { open = nil }
+        matches.removeAll { $0.id == id }
+        OnlineCache.save(matches)
+        Task { try? await transport.remove(id) }
+    }
+
     func playTurnSound() {
         AudioServicesPlaySystemSound(1057)
     }
@@ -128,8 +145,10 @@ final class OnlineHub {
     // MARK: - Starting and joining
 
     func open(_ record: MatchRecord, startingHive: String? = nil, followEachDie: Bool = true) {
-        open = OnlineGame(record: record, transport: transport, cards: cards, startingHive: startingHive,
-                          startingFollowEachDie: followEachDie)
+        let game = OnlineGame(record: record, transport: transport, cards: cards, startingHive: startingHive,
+                              startingFollowEachDie: followEachDie)
+        game.onErased = { [weak self] in self?.erase(record.id) }
+        open = game
     }
 
     /// A new game, with a code for the others to join with.
@@ -178,7 +197,7 @@ final class OnlineHub {
             }
             return (title, "Finished")
         }
-        if let vote = match?.endVote, let seat = r.localSeat, !vote.agreed.contains(seat), r.isLocalTurn {
+        if let vote = match?.endVote, let seat = r.localSeat, !vote.agreed.contains(seat) {
             return (title, "\(names[vote.proposer]) wants to end it")
         }
         if r.isLocalTurn { return (title, "Your move") }

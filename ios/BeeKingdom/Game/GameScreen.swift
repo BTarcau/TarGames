@@ -10,7 +10,8 @@ struct GameFlowView: View {
     var body: some View {
         Group {
             if session.online?.isEndedEarly == true {
-                EndedEarlyView(session: session, onDone: onFinished)
+                // Everyone agreed to end it: the hub closes it and takes it off the list.
+                Color.clear.onAppear(perform: onFinished)
             } else if session.state.result != nil {
                 EndScreen(session: session, onDone: onFinished)
             } else if let online = session.online, !online.isSetUp || (session.state.isChoosingMission && session.decider != session.viewer) {
@@ -211,7 +212,7 @@ struct GameScreen: View {
                       }(),
                       confirm: "End turn") { session.apply(.endTurn, by: viewer) }
         .paperConfirm("Ask to end the game?", isPresented: $confirmEndEarly,
-                      message: "Each player is asked on their next move. If everyone agrees, the game ends with no winner and doesn't count in your awards. One \"keep playing\" and it carries on.",
+                      message: "If everyone agrees, the game closes on every phone and comes off your lists, ready to start a new one. One \"keep playing\" and it carries on.",
                       confirm: "Ask everyone", cancel: "Keep playing") {
             session.online?.proposeEnd()
         }
@@ -230,10 +231,8 @@ struct GameScreen: View {
                 Button(session.isOnline ? "Back to the Play screen" : "Leave (the game is saved)", systemImage: "door.left.hand.open", action: onLeave)
                 Button("What happened", systemImage: "list.bullet") { showLog = true }
                 if let online = session.online {
-                    if online.endVote == nil {
-                        Button(online.canProposeEnd ? "Ask everyone to end the game" : "Ask to end the game (on your move)",
-                               systemImage: "flag.slash") { confirmEndEarly = true }
-                            .disabled(!online.canProposeEnd)
+                    if online.canProposeEnd {
+                        Button("Ask everyone to end the game", systemImage: "flag.slash") { confirmEndEarly = true }
                     }
                     Button("Quit this game", systemImage: "xmark.circle", role: .destructive) { confirmQuit = true }
                 }

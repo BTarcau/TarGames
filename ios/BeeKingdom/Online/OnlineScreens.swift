@@ -37,7 +37,7 @@ struct OnlineLobbyView: View {
                     if !hub.matches.isEmpty { yourGames }
                     newGame
                     joinGame
-                    Text("Each player plays on their own iPhone, whenever it's their go. You get a notification when it's your turn, and you can nudge someone who's slow. Follows wait 5 hours and turns 24 hours before the game passes for that player. To stop a game early, anyone can ask from the game menu; it ends when everyone agrees.")
+                    Text("Each player plays on their own iPhone, whenever it's their go. You get a notification when it's your turn, and you can nudge someone who's slow. Follows wait 5 hours and turns 24 hours before the game passes for that player. To stop a game, anyone can ask from the game menu: once everyone agrees, it closes and comes off everyone's list.")
                         .font(.fellItalic(15, .footnote))
                         .foregroundStyle(Theme.muted)
                 }
@@ -298,6 +298,14 @@ struct OnlineBar: View {
                 }
             }
             if let vote = game.endVote { endVoteRow(vote) }
+            else if game.pendingEnd == true {
+                Label("You asked to end the game. It's sent when the game comes to you.", systemImage: "flag.slash")
+                    .font(.fell(16, .subheadline))
+                    .foregroundStyle(Theme.ink)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.honey.opacity(0.3), in: RoundedRectangle(cornerRadius: 12))
+            }
             if !game.isSetUp {
                 Label("Setting up the game…", systemImage: "hourglass").font(.fell(16, .subheadline))
             } else if let seat = s.decider, seat != game.localSeat {
@@ -360,7 +368,7 @@ struct OnlineBar: View {
         let asker = vote.proposer == game.localSeat ? "You" : names[vote.proposer]
         VStack(alignment: .leading, spacing: 8) {
             if game.endVoteWaitsOnMe {
-                Label("\(asker) asked to end this game. It ends, with no winner, if everyone agrees.", systemImage: "flag.slash")
+                Label("\(asker) asked to end this game. If everyone agrees, it closes on every phone.", systemImage: "flag.slash")
                     .font(.fell(17, .body))
                 HStack(spacing: 8) {
                     Button("Agree to end", systemImage: "checkmark") { game.answerEnd(agree: true) }
@@ -370,6 +378,10 @@ struct OnlineBar: View {
                         .buttonStyle(PaperButtonStyle(kind: .primary))
                         .accessibilityHint("The game carries on and the request is dropped")
                 }
+            } else if let answer = game.pendingEnd {
+                Label(answer ? "You agreed to end the game. Your answer goes in when the game comes to you."
+                             : "You chose to keep playing. That goes in when the game comes to you.", systemImage: "flag.slash")
+                    .font(.fell(16, .subheadline))
             } else {
                 let waiting = game.endVoteWaitingOn.map { $0 == game.localSeat ? "you" : names[$0] }
                 Label("\(asker) asked to end this game. Waiting for \(ListFormatter.localizedString(byJoining: waiting)) to agree.",
@@ -471,38 +483,3 @@ struct OnlineWaitingView: View {
 }
 
 
-/// An online game everyone agreed to end early: no winner, and it doesn't count in the awards.
-struct EndedEarlyView: View {
-    let session: GameSession
-    let onDone: () -> Void
-
-    var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            Image(systemName: "flag.slash").font(.system(size: 44)).foregroundStyle(Theme.muted)
-            Text("Game ended early").font(Fell.title(30, relativeTo: .title)).foregroundStyle(Theme.ink)
-            Text("Everyone agreed to stop. There's no winner, and it doesn't count in your awards.")
-                .font(.fell(18, .body))
-                .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
-            VStack(spacing: 6) {
-                ForEach(session.state.players.indices, id: \.self) { seat in
-                    HStack {
-                        BeeToken(color: session.color(seat), size: 22)
-                        Text(session.names[seat]).font(.fell(18, .body))
-                        Spacer()
-                        Text("\(session.engine.score(session.state.players[seat])) points").font(.fellItalic(17, .body))
-                    }
-                    .foregroundStyle(Theme.ink)
-                }
-            }
-            .paperPanel()
-            Spacer()
-            Button("Back to the Play screen", action: onDone)
-                .buttonStyle(PaperButtonStyle(kind: .primary))
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
-    }
-}
