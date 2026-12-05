@@ -98,12 +98,12 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
     }
 
     func save(_ data: Data, in id: String) async throws {
-        let m = try await match(id)
+        let m = try await matchToWrite(id)
         try await m.saveCurrentTurn(withMatch: data)
     }
 
     func pass(_ data: Data, in id: String, to seat: Int, timeout: TimeInterval, message: String) async throws {
-        let m = try await match(id)
+        let m = try await matchToWrite(id)
         // The seat to play, then the others in seat order: if the time runs out, Game Center
         // hands the turn to the next one in the list, whose phone then passes for the late player.
         let n = m.participants.count
@@ -114,7 +114,7 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
     }
 
     func end(_ data: Data, in id: String, winners: [Int]) async throws {
-        let m = try await match(id)
+        let m = try await matchToWrite(id)
         for (seat, p) in m.participants.enumerated() where p.matchOutcome == .none {
             p.matchOutcome = winners.contains(seat) ? (winners.count > 1 ? .tied : .won) : .lost
         }
@@ -128,7 +128,8 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
     }
 
     func quit(_ id: String, data: Data?, nextSeat: Int?) async throws {
-        let m = try await match(id)
+        let m = try await GKTurnBasedMatch.load(withID: id)
+        matches[id] = m
         if m.currentParticipant?.player == GKLocalPlayer.local, let data, let nextSeat {
             let n = m.participants.count
             let order = (0..<n).map { (nextSeat + $0) % n }.map { m.participants[$0] }
@@ -179,6 +180,18 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
         if let m = matches[id] { return m }
         let m = try await GKTurnBasedMatch.load(withID: id)
         matches[id] = m
+        return m
+    }
+
+    /// A fresh copy of the match to write to. Game Center refuses a write from a copy that is
+    /// out of date, or once the turn has moved on (it timed out while the app was in the
+    /// background, say), so this loads it again and checks the turn is still this phone's.
+    private func matchToWrite(_ id: String) async throws -> GKTurnBasedMatch {
+        let m = try await GKTurnBasedMatch.load(withID: id)
+        matches[id] = m
+        guard m.currentParticipant?.player?.gamePlayerID == GKLocalPlayer.local.gamePlayerID else {
+            throw MatchTransportError.notYourTurn
+        }
         return m
     }
 

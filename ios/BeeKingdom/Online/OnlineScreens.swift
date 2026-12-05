@@ -296,6 +296,14 @@ struct OnlineBar: View {
                     Button("Retry") { game.retry() }
                         .buttonStyle(PaperButtonStyle(kind: .outline))
                 }
+            } else if let notice = game.notice {
+                HStack(spacing: 8) {
+                    Label(notice, systemImage: "arrow.clockwise")
+                        .font(.fell(15, .subheadline))
+                    Spacer(minLength: 0)
+                    Button("OK") { game.dismissNotice() }
+                        .buttonStyle(PaperButtonStyle(kind: .outline))
+                }
             }
             if let vote = game.endVote { endVoteRow(vote) }
             else if game.pendingEnd == true {

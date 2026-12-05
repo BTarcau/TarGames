@@ -15,6 +15,8 @@ final class OnlineGame: Identifiable {
     /// Something went wrong sending the last move (shown on the table, with a retry).
     private(set) var problem: String?
     private(set) var sending = false
+    /// The game moved on without this phone and was reloaded (shown on the table, no retry).
+    private(set) var notice: String?
     /// Bumped when it becomes this phone's turn while the game is open (sound and haptic).
     private(set) var yourTurnTick = 0
     private let transport: MatchTransport
@@ -176,11 +178,24 @@ final class OnlineGame: Identifiable {
                 try await transport.save(data, in: id)
             }
             problem = nil
+            notice = nil
             if let fresh = try? await transport.reload(id) { record = fresh }
         } catch {
+            // The game moved on without this phone (the turn timed out while the app was away,
+            // or it was showing an old copy): show the game as Game Center has it now, rather
+            // than retrying a move that can't be sent.
+            if let fresh = try? await transport.reload(id), !fresh.isLocalTurn {
+                problem = nil
+                notice = "The game moved on while you were away, so that move wasn't sent. This is the game as it is now."
+                load(fresh)
+                return
+            }
             problem = "Couldn't send your move: \(error.localizedDescription)"
         }
     }
+
+    /// Lets go of the "game moved on" notice.
+    func dismissNotice() { notice = nil }
 
     private func message(for seat: Int, in m: OnlineMatch) -> String {
         let name = m.names[seat]

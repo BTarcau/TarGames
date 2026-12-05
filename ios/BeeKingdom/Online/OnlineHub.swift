@@ -44,12 +44,21 @@ final class OnlineHub {
     /// Signs in and listens for turns. Called once when the app starts.
     func start() async {
         await transport.signIn()
+        // Sudoku and Trail's leaderboard name, when this phone hasn't got one yet
+        TGPlayer.fromGameCenter()
         guard !listening else { return }
         listening = true
         await refresh()
         Task { [weak self] in
             guard let events = self?.transport.events else { return }
             for await event in events { self?.handle(event) }
+        }
+        // Back from the background: turns may have been taken, or timed out, while the app was
+        // away and its turn events missed, so load the games again.
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
+                await self?.refresh()
+            }
         }
         #if DEBUG
         await debugStart()
@@ -90,6 +99,10 @@ final class OnlineHub {
             matches = loaded.filter { !Self.endedEarly($0) && !removed.contains($0.id) }.sorted(by: Self.order)
             OnlineCache.save(matches)
             problem = nil
+            // The game on screen too, unless it's in the middle of sending a move.
+            if let open, !open.sending, let r = matches.first(where: { $0.id == open.id }), r != open.record {
+                open.update(r)
+            }
         } catch {
             problem = error.localizedDescription
             if matches.isEmpty { matches = OnlineCache.load() }
