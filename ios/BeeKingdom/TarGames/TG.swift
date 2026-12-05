@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import GameKit
 
 // TarGames shared code, the Swift twin of shared/core.js and shared/base.css: colors, saved data,
 // dates and times, the family player and the leaderboard server. Sudoku and Trail use these;
@@ -143,6 +144,17 @@ struct TGPlayer: Codable, Equatable, Sendable {
 
     static var family: String { current?.family ?? "tarcau" }
 
+    /// The player, or when there isn't one yet, a new one named after the Game Center player
+    /// (signed in when the app opens), so scores reach the leaderboard without typing a name.
+    @MainActor @discardableResult
+    static func fromGameCenter() -> TGPlayer? {
+        if let p = current { return p }
+        let gc = GKLocalPlayer.local
+        guard gc.isAuthenticated else { return nil }
+        let name = String(gc.displayName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
+        return name.isEmpty ? nil : set(name: name)
+    }
+
     /// The server folds a name the family already has into that player's id: use it from now on.
     static func adopt(id: String) {
         guard var p = current, !id.isEmpty, p.id != id else { return }
@@ -162,7 +174,7 @@ struct TGPlayer: Codable, Equatable, Sendable {
         Int(id.suffix(8), radix: 36).map(Double.init) ?? .infinity
     }
 
-    /// After GET /players: take the name the leaderboard has for this player (an admin rename),
+    /// After GET /players: take the name the leaderboard has for this player,
     /// and if someone with this name was here first (this is a new phone), become them.
     /// Returns true when the name changed.
     @discardableResult

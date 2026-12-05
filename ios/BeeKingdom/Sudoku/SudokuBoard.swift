@@ -25,7 +25,6 @@ struct SudokuCellLook: Equatable {
 
 struct SudokuBoardView: View {
     let model: SudokuModel
-    @State private var frame = CGRect.zero
 
     var body: some View {
         if let game = model.game {
@@ -58,8 +57,6 @@ struct SudokuBoardView: View {
             .id(game.N)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Sudoku grid")
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .background(SudokuCornerHold(board: frame, on: game.N == 9) { model.enterAdmin() })
         }
     }
 
@@ -269,95 +266,5 @@ private struct SudokuGridLines: View {
                 context.stroke(path, with: .color(heavy ? TGTheme.lineStrong : TGTheme.line), lineWidth: heavy ? 2 : 1)
             }
         }
-    }
-}
-
-// MARK: - The hidden admin gesture
-
-/// Holding the four corner squares of the 9×9 board for a moment opens leaderboard admin, as on
-/// the web. It only watches touches (on the window, so the squares still get their taps).
-private struct SudokuCornerHold: UIViewRepresentable {
-    var board: CGRect
-    var on: Bool
-    var action: () -> Void
-
-    func makeUIView(context: Context) -> Probe { Probe() }
-
-    func updateUIView(_ view: Probe, context: Context) {
-        view.isUserInteractionEnabled = false
-        view.watcher.board = board
-        view.watcher.on = on
-        view.watcher.action = action
-    }
-
-    final class Probe: UIView {
-        let watcher = Watcher(target: nil, action: nil)
-        private weak var host: UIWindow?
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            host?.removeGestureRecognizer(watcher)
-            host = window
-            window?.addGestureRecognizer(watcher)
-        }
-    }
-
-    final class Watcher: UIGestureRecognizer {
-        var board = CGRect.zero
-        var on = false
-        var action: () -> Void = {}
-        private var touches: Set<UITouch> = []
-        private var timer: Timer?
-
-        override init(target: Any?, action: Selector?) {
-            super.init(target: target, action: action)
-            cancelsTouchesInView = false
-            delaysTouchesBegan = false
-            delaysTouchesEnded = false
-        }
-
-        private func check() {
-            let ok = on && touches.count >= 4 && board.width > 0 && {
-                var hit = Set<Int>()
-                for t in touches {
-                    let p = t.location(in: nil)
-                    guard board.contains(p) else { continue }
-                    let c = min(8, Int((p.x - board.minX) / (board.width / 9))), r = min(8, Int((p.y - board.minY) / (board.height / 9)))
-                    hit.insert(r * 9 + c)
-                }
-                return [0, 8, 72, 80].allSatisfy(hit.contains)
-            }()
-            if ok && timer == nil {
-                timer = Timer.scheduledTimer(withTimeInterval: 0.9, repeats: false) { [weak self] _ in
-                    MainActor.assumeIsolated {
-                        self?.timer = nil
-                        self?.action()
-                    }
-                }
-            } else if !ok, let timer {
-                timer.invalidate()
-                self.timer = nil
-            }
-        }
-
-        override func touchesBegan(_ new: Set<UITouch>, with event: UIEvent) { touches.formUnion(new); check() }
-        override func touchesMoved(_ moved: Set<UITouch>, with event: UIEvent) { check() }
-        override func touchesEnded(_ ended: Set<UITouch>, with event: UIEvent) { lift(ended) }
-        override func touchesCancelled(_ ended: Set<UITouch>, with event: UIEvent) { lift(ended) }
-
-        private func lift(_ ended: Set<UITouch>) {
-            touches.subtract(ended)
-            check()
-            if touches.isEmpty { state = .failed }
-        }
-
-        override func reset() {
-            touches = []
-            timer?.invalidate()
-            timer = nil
-        }
-
-        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
-        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
     }
 }

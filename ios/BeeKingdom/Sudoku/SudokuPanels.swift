@@ -14,25 +14,6 @@ struct SudokuLeadersView: View {
                 SudokuLinkButton("Playing as \(p.name) · change") { lb.startRename() }
             }
         }
-        if lb.admin {
-            HStack(spacing: 10) {
-                Text("Admin").fontWeight(.bold).foregroundStyle(TGTheme.bad)
-                Text("Tap Remove twice to delete. Changes are permanent.").foregroundStyle(TGTheme.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button { lb.exitAdmin() } label: {
-                    Text("Exit admin").fontWeight(.medium).foregroundStyle(TGTheme.bad)
-                        .padding(.horizontal, 10).frame(minHeight: 36)
-                        .background(TGTheme.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(TGTheme.bad, lineWidth: 1))
-                        .contentShape(Rectangle().inset(by: -4))
-                }
-                .buttonStyle(.plain)
-            }
-            .font(.caption)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(TGTheme.badSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(TGTheme.bad, lineWidth: 1))
-        }
         TGPanel {
             if lb.player == nil || lb.naming {
                 HStack(spacing: 8) {
@@ -51,17 +32,8 @@ struct SudokuLeadersView: View {
                 }
             }
             let today = TGDay.today()
-            TGSeg(options: [(SudokuLeaders.Board.daily, lb.admin && lb.day != today ? "Daily" : "Today's daily"), (.best, "Best times")],
+            TGSeg(options: [(SudokuLeaders.Board.daily, "Today's daily"), (.best, "Best times")],
                   selection: Binding(get: { lb.tab }, set: { lb.show($0) }))
-            if lb.admin && lb.tab == .daily {
-                HStack {
-                    SudokuSmallButton("‹ Earlier") { lb.earlier() }
-                    Spacer()
-                    Text(TGDay.nice(lb.day)).font(.footnote.weight(.semibold)).foregroundStyle(TGTheme.ink)
-                    Spacer()
-                    SudokuSmallButton("Later ›") { lb.later() }.disabled(lb.day >= today).opacity(lb.day >= today ? 0.35 : 1)
-                }
-            }
             if let shown = lb.shown {
                 VStack(spacing: 0) {
                     if lb.rows.isEmpty {
@@ -77,21 +49,6 @@ struct SudokuLeadersView: View {
                 }
             }
             Text(lb.note).font(.caption).foregroundStyle(TGTheme.muted)
-        }
-        if lb.admin {
-            TGPanel("Players", meta: "Renames and removals apply to every score") {
-                if lb.playersFailed {
-                    Text("Couldn't load players.").font(.footnote).foregroundStyle(TGTheme.muted)
-                } else if let players = lb.players {
-                    if players.isEmpty { Text("No players yet.").font(.footnote).foregroundStyle(TGTheme.muted) }
-                    VStack(spacing: 0) {
-                        ForEach(Array(players.enumerated()), id: \.element.id) { k, p in
-                            SudokuPlayerRow(lb: lb, player: p)
-                            if k < players.count - 1 { TGTheme.line.frame(height: 1) }
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -116,12 +73,15 @@ private struct SudokuScoreRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if row.penalty > 0 {
+                Text("+\(TGDay.clock(row.penalty))").font(.caption).monospacedDigit().foregroundStyle(TGTheme.bad)
+            }
             Text(TGDay.clock(row.time)).font(TGFont.display(.body)).monospacedDigit().foregroundStyle(TGTheme.ink)
-            if lb.admin { SudokuArmedButton("Remove") { await lb.remove(row) } }
         }
         .padding(.vertical, 6).padding(.horizontal, 2)
-        .accessibilityElement(children: lb.admin ? .contain : .ignore)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel((best ? SudokuModes.name(row.level ?? "") : "Number \(rank)") + ", \(row.name), \(TGDay.clock(row.time))"
+            + (row.penalty > 0 ? ", including \(TGDay.clock(row.penalty)) for hints and mistakes past 3" : "")
             + (!best && row.mistakes > 0 ? ", \(row.mistakes) mistake\(row.mistakes > 1 ? "s" : "")" : "") + (!best && row.hints > 0 ? ", used help" : ""))
     }
 
@@ -129,120 +89,6 @@ private struct SudokuScoreRow: View {
         Text(text).font(.caption2.weight(.bold)).monospacedDigit().foregroundStyle(TGTheme.onBadge)
             .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20)
             .background(color, in: Capsule())
-    }
-}
-
-private struct SudokuPlayerRow: View {
-    let lb: SudokuLeaders
-    var player: TGLeaderboard.Player
-    @State private var editing = false
-    @State private var name = ""
-    @State private var saving = false
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        HStack(spacing: 8) {
-            if editing {
-                TextField("New name", text: $name)
-                    .focused($focused)
-                    .onChange(of: name) { _, new in if new.count > 20 { name = String(new.prefix(20)) } }
-                    .sudokuField()
-                    .accessibilityLabel("New name")
-                SudokuSmallButton("Save") {
-                    let n = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
-                    if n.isEmpty || n == player.name { editing = false; return }
-                    saving = true
-                    Task {
-                        if await lb.rename(player.id, to: n) { editing = false }
-                        saving = false
-                    }
-                }
-                .disabled(saving)
-                SudokuSmallButton("Cancel") { editing = false }
-            } else {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(player.name).font(.body.weight(.semibold)).foregroundStyle(TGTheme.ink).lineLimit(1)
-                    let dailies = player.dailies ?? 0, levels = player.levels ?? 0
-                    Text("\(dailies) dail\(dailies == 1 ? "y" : "ies") · \(levels) level\(levels == 1 ? "" : "s")")
-                        .font(.caption).foregroundStyle(TGTheme.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                SudokuSmallButton("Rename") { name = player.name; editing = true; focused = true }
-                SudokuArmedButton("Remove") { await lb.removePlayer(player.id) }
-            }
-        }
-        .padding(.vertical, 7)
-    }
-}
-
-/// A destructive button that needs two taps: the first arms it for three seconds ("Tap again").
-private struct SudokuArmedButton: View {
-    var label: String
-    var run: () async -> Bool
-    @State private var armed = false
-    @State private var working = false
-    @State private var disarm: Task<Void, Never>?
-
-    init(_ label: String, run: @escaping () async -> Bool) {
-        self.label = label
-        self.run = run
-    }
-
-    var body: some View {
-        Button {
-            if !armed {
-                armed = true
-                disarm?.cancel()
-                disarm = Task {
-                    try? await Task.sleep(for: .seconds(3))
-                    if !Task.isCancelled { armed = false }
-                }
-                return
-            }
-            disarm?.cancel()
-            working = true
-            Task {
-                _ = await run()
-                working = false
-                armed = false
-            }
-        } label: {
-            Text(working ? "…" : armed ? "Tap again" : label)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(armed ? TGTheme.onBadge : TGTheme.bad)
-                .padding(.horizontal, 8).frame(minHeight: 32)
-                .background(armed ? TGTheme.bad : TGTheme.paper, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(armed ? TGTheme.bad : TGTheme.line, lineWidth: 1))
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(working)
-    }
-}
-
-/// A small outlined button (the web's .pbtn and the day arrows).
-private struct SudokuSmallButton: View {
-    var label: String
-    var action: () -> Void
-
-    init(_ label: String, action: @escaping () -> Void) {
-        self.label = label
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            Text(label)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(TGTheme.ink)
-                .padding(.horizontal, 10).frame(minHeight: 32)
-                .background(TGTheme.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(TGTheme.line, lineWidth: 1))
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 

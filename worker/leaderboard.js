@@ -6,17 +6,14 @@
 //
 // POST /score   {game, family, name, id, mode, level, date, time, mistakes, hints, helps, reveals}
 //               -> {ok, id}  id: the player id to use from now on (another one if the name was taken)
-// GET  /daily?game=…&family=…&date=YYYY-MM-DD -> {rows:[{id,name,time,mistakes,hints}]}  fastest first
+// GET  /daily?game=…&family=…&date=YYYY-MM-DD -> {rows:[{id,name,time,raw,penalty,mistakes,hints}]}  fastest first
 // GET  /best?game=…&family=…[&all=1]         -> {rows:[{level,id,name,time}]}         fastest per level (all=1: everyone)
 // GET  /players?family=…                      -> {players:[{id,name,dailies,levels}]}  across every game
 // GET  /version                               -> {version, games}  which build is running
-// Admin (opened in the app with a hidden gesture; no PIN by choice):
-// POST /admin/delete-daily  {game, family, date, id}
-// POST /admin/delete-best   {game, family, level, id}
-// POST /admin/rename        {family, id, name}   every game
-// POST /admin/remove-player {family, id}         every game
-// POST /admin/merge-names   {family}             fold players with the same name into one (also
-//                                                 done after every score and rename)
+//
+// Hints and mistakes: the first 3 (together) are free; each one after that adds 30 seconds to the
+// time, on the daily and in best times. Rows carry the penalty (seconds) inside time, and the
+// solve time on its own as raw. Players with the same name are folded into one after every score.
 //
 // Adding a game: add it to GAMES with its levels. Its scores are stored under keys that include
 // the game's name; Sudoku keeps the keys it had before the suite (d:<family>:<date>, b:<family>).
@@ -24,7 +21,10 @@
 const ORIGINS = ['https://btarcau.github.io'];
 // Bump on each change. GET /version shows which build Cloudflare is running, to check that
 // pushes to the TarGames repo still deploy the Worker.
-const VERSION = '2026-12-02.2';
+const VERSION = '2026-12-04.1';
+const FREE_SLIPS = 3, SLIP_SECONDS = 30;
+// The time to rank by: the solve time plus 30 s for each hint or mistake past the first 3.
+const penaltyFor = (mistakes, hints) => Math.max(0, (mistakes | 0) + (hints | 0) - FREE_SLIPS) * SLIP_SECONDS;
 const GAMES = {
   sudoku: { levels: ['easy', 'medium', 'hard', 'expert', 'k6', 'k4'] },
   trail: { levels: ['easy', 'hard', 'daily'] }   // the Daily is its own size, so it has its own best time
@@ -46,6 +46,8 @@ function json(req, data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...cors(req) } });
 }
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+// Daily entries from before penalties have no raw time: add their penalty when they're read.
+const ranked = e => 'raw' in e ? e : { ...e, raw: e.time, penalty: penaltyFor(e.mistakes, e.hints), time: e.time + penaltyFor(e.mistakes, e.hints) };
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 // Every daily key for a family in one game (dailies expire after 60 days).
@@ -92,7 +94,7 @@ async function mergeSameNames(env, fam) {
   for (const t of tables) for (const m of t.maps) for (const [from, keep] of Object.entries(to)) {
     if (!m[from]) continue;
     const a = m[from], b = m[keep];
-    m[keep] = { ...(!b || a.time < b.time ? a : b), name: nameOf[keep] };
+    m[keep] = { ...(!b || ranked(a).time < ranked(b).time ? a : b), name: nameOf[keep] };
     if ('id' in m[keep]) m[keep].id = keep;
     delete m[from];
     t.changed = true;
@@ -122,13 +124,15 @@ export default {
       const time = Math.round(Number(b.time));
       if (!name || !id || !(mode === 'daily' || LEVELS.includes(mode)) || !LEVELS.includes(level) || !isDate(date) || !(time > 0 && time < 86400))
         return json(req, { error: 'Score is missing a field or out of range.' }, 400);
-      const entry = { id, name, time, mistakes: Math.max(0, Math.min(999, b.mistakes | 0)), hints: Math.max(0, Math.min(999, b.hints | 0)) };
+      const mistakes = Math.max(0, Math.min(999, b.mistakes | 0)), hints = Math.max(0, Math.min(999, b.hints | 0));
+      const penalty = penaltyFor(mistakes, hints), total = time + penalty;
+      const entry = { id, name, time: total, raw: time, penalty, mistakes, hints };
 
       if (mode === 'daily') {
         const key = dailyKey(game, fam, date);
         const day = (await env.SCORES.get(key, 'json')) || {};
         const prev = day[id];
-        day[id] = prev && prev.time <= time ? { ...prev, name } : entry;
+        day[id] = prev && ranked(prev).time <= total ? { ...ranked(prev), name } : entry;
         await env.SCORES.put(key, JSON.stringify(day), { expirationTtl: 60 * 60 * 24 * 60 });
       }
       // Any mistake, more than 5 Helps or more than 3 Reveals: the solve still shows on the daily,
@@ -138,7 +142,7 @@ export default {
       const best = (await env.SCORES.get(bkey, 'json')) || {};
       best[level] = best[level] || {};
       const pb = best[level][id];
-      if (bestOk) best[level][id] = pb && pb.time <= time ? { ...pb, name } : { name, time };
+      if (bestOk) best[level][id] = pb && pb.time <= total ? { ...pb, name } : { name, time: total, penalty };
       for (const lv of Object.keys(best)) if (best[lv][id]) best[lv][id].name = name; // keep renames in sync
       await env.SCORES.put(bkey, JSON.stringify(best));
       // Same name as someone already here: fold this id into theirs, and tell the app which id to keep.
@@ -151,7 +155,7 @@ export default {
       const date = url.searchParams.get('date') || '';
       if (!isDate(date)) return json(req, { error: 'Add ?date=YYYY-MM-DD.' }, 400);
       const day = (await env.SCORES.get(dailyKey(qGame, family, date), 'json')) || {};
-      const rows = Object.values(day).sort((a, b) => a.time - b.time);
+      const rows = Object.values(day).map(ranked).sort((a, b) => a.time - b.time);
       return json(req, { rows });
     }
 
@@ -181,57 +185,6 @@ export default {
         }
       }
       return json(req, { players: Object.values(players).sort((a, b) => a.name.localeCompare(b.name)) });
-    }
-
-    if (req.method === 'POST' && url.pathname.startsWith('/admin/')) {
-      let b;
-      try { b = await req.json(); } catch { return json(req, { error: 'Send JSON.' }, 400); }
-      const fam = clean(b.family || 'tarcau', 30).toLowerCase();
-      if (url.pathname === '/admin/merge-names') return json(req, { ok: true, merged: await mergeSameNames(env, fam) });
-      const id = clean(b.id, 40);
-      if (!id) return json(req, { error: 'Which player? Send an id.' }, 400);
-      const game = pickGame(b.game);
-      if (!game) return json(req, { error: 'Unknown game.' }, 400);
-      const bkey = bestKey(game, fam);
-      const action = url.pathname.slice(7);
-
-      if (action === 'delete-daily') {
-        const date = String(b.date);
-        if (!isDate(date)) return json(req, { error: 'Send a date as YYYY-MM-DD.' }, 400);
-        const key = dailyKey(game, fam, date), day = (await env.SCORES.get(key, 'json')) || {};
-        if (!day[id]) return json(req, { error: 'That score is already gone.' }, 404);
-        delete day[id];
-        await env.SCORES.put(key, JSON.stringify(day), DAY_TTL);
-        return json(req, { ok: true });
-      }
-      if (action === 'delete-best') {
-        const level = String(b.level);
-        const best = (await env.SCORES.get(bkey, 'json')) || {};
-        if (!best[level] || !best[level][id]) return json(req, { error: 'That time is already gone.' }, 404);
-        delete best[level][id];
-        await env.SCORES.put(bkey, JSON.stringify(best));
-        return json(req, { ok: true });
-      }
-      if (action === 'rename' || action === 'remove-player') {
-        const name = clean(b.name, 20);
-        if (action === 'rename' && !name) return json(req, { error: 'Send the new name.' }, 400);
-        for (const g of Object.keys(GAMES)) {
-          const gkey = bestKey(g, fam);
-          const best = (await env.SCORES.get(gkey, 'json')) || {};
-          let changed = false;
-          for (const lv of Object.keys(best)) if (best[lv][id]) { changed = true; if (action === 'rename') best[lv][id].name = name; else delete best[lv][id]; }
-          if (changed) await env.SCORES.put(gkey, JSON.stringify(best));
-          for (const key of await dailyKeys(env, g, fam)) {
-            const day = (await env.SCORES.get(key, 'json')) || {};
-            if (!day[id]) continue;
-            if (action === 'rename') day[id].name = name; else delete day[id];
-            await env.SCORES.put(key, JSON.stringify(day), DAY_TTL);
-          }
-        }
-        if (action === 'rename') await mergeSameNames(env, fam);
-        return json(req, { ok: true });
-      }
-      return json(req, { error: 'Unknown admin action.' }, 404);
     }
 
     return json(req, { error: 'Not found.' }, 404);

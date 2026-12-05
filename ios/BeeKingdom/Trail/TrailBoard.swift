@@ -4,7 +4,7 @@ import UIKit.UIGestureRecognizerSubclass
 
 // The Trail board: drawn as the web draws its SVG (each square is 100 units), with the touches
 // read by a UIKit gesture recognizer so that every finger is seen: one finger draws, a second
-// one cancels the stroke, and four held on the corner squares open admin mode.
+// one cancels the stroke.
 
 struct TrailBoardView: View {
     let model: TrailModel
@@ -139,7 +139,6 @@ private struct TrailTouchSurface: UIViewRepresentable {
     @MainActor final class Coordinator {
         let model: TrailModel
         private var drawing: UITouch?
-        private var cornerTimer: Timer?
 
         init(model: TrailModel) { self.model = model }
 
@@ -158,12 +157,10 @@ private struct TrailTouchSurface: UIViewRepresentable {
                 drawing = touch
                 model.pointerDown(cell(touch, in: view))
             }
-            cornerCheck(all, in: view)
         }
 
         func moved(_ touches: Set<UITouch>, all: Set<UITouch>, in view: UIView) {
             if let drawing, all.count == 1, touches.contains(drawing) { model.pointerMove(cell(drawing, in: view)) }
-            cornerCheck(all, in: view)
         }
 
         func ended(_ touches: Set<UITouch>, all: Set<UITouch>, in view: UIView) {
@@ -171,30 +168,7 @@ private struct TrailTouchSurface: UIViewRepresentable {
                 drawing = nil
                 model.endDrag()
             }
-            if all.count < 4 { stopCornerTimer() }
             if all.isEmpty { model.allFingersUp() }
-        }
-
-        /// Admin gesture: four fingers held on the four corner squares for a little under a second.
-        private func cornerCheck(_ all: Set<UITouch>, in view: UIView) {
-            var ok = false
-            if all.count >= 4, let N = model.game?.N {
-                let hit = Set(all.map { cell($0, in: view) })
-                ok = [0, N - 1, N * (N - 1), N * N - 1].allSatisfy(hit.contains)
-            }
-            if ok, cornerTimer == nil {
-                cornerTimer = Timer.scheduledTimer(withTimeInterval: 0.9, repeats: false) { [weak self] _ in
-                    Task { @MainActor in
-                        self?.cornerTimer = nil
-                        self?.model.enterAdmin()
-                    }
-                }
-            } else if !ok { stopCornerTimer() }
-        }
-
-        private func stopCornerTimer() {
-            cornerTimer?.invalidate()
-            cornerTimer = nil
         }
     }
 }

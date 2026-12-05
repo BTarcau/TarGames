@@ -76,24 +76,6 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .nameform{display:flex;gap:8px}
 .nameform input{flex:1;min-width:0;font:400 16px var(--body);padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg);color:var(--ink)}
 .nameform button{font:500 .85rem var(--body);border:0;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 14px;cursor:pointer}
-.adminbar{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;background:var(--bad-soft);border:1px solid var(--bad);border-radius:10px;padding:8px 12px;font-size:.8rem}
-.adminbar b{color:var(--bad);font-weight:700}
-.adminbar span{flex:1;min-width:0;color:var(--ink)}
-.adminbar button{font:500 .8rem var(--body);border:1px solid var(--bad);background:var(--paper);color:var(--bad);border-radius:8px;padding:5px 10px;cursor:pointer}
-.daynav{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem}
-.daynav b{font-weight:600}
-.daynav button{font:500 .8rem var(--body);border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
-.daynav button:disabled{opacity:.35;cursor:default}
-.lbrow.adm{grid-template-columns:1.6rem minmax(0,1fr) auto auto}
-.board-lb[data-tab="best"] .lbrow.adm{grid-template-columns:4.4rem minmax(0,1fr) auto auto}
-.rmbtn,.pbtn{font:500 .72rem var(--body);border:1px solid var(--line);background:var(--paper);color:var(--bad);border-radius:7px;padding:5px 8px;cursor:pointer;white-space:nowrap}
-.pbtn{color:var(--ink)}
-.rmbtn.armed{background:var(--bad);border-color:var(--bad);color:var(--on-badge)}
-.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
-.prow:last-child{border-bottom:0}
-.prow .pn{min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.prow .pn small{display:block;font-weight:400;font-size:.72rem;color:var(--muted)}
-.prow input{width:100%;box-sizing:border-box;font:400 16px var(--body);padding:5px 8px;border:1px solid var(--line-strong);border-radius:7px;background:var(--bg);color:var(--ink)}
 .lbnote{font-size:.75rem;color:var(--muted)}
 .toasts{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 max(16px,env(safe-area-inset-right,0px)) calc(72px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none;z-index:30}
 .toast{display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--paper);border-radius:12px;padding:10px 14px;box-shadow:0 8px 24px rgba(10,20,40,.25);max-width:360px;width:100%;box-sizing:border-box}

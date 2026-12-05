@@ -124,8 +124,6 @@ final class TrailModel {
     // leaderboard
     var player: TGPlayer?
     var boardTab: TrailBoardTab = .daily
-    private(set) var admin = false
-    var boardDate: String?
     /// Goes up whenever the leaderboard should be read again.
     private(set) var boardReload = 0
 
@@ -208,8 +206,7 @@ final class TrailModel {
         await openMode(mode)
         if let stage = value("-trail-stage") { await applyStage(stage) }
         if let t = value("-trail-tab").flatMap(TrailTab.init(rawValue:)) { tab = t }
-        if args.contains("-trail-admin") { enterAdmin() }
-        // a rename done in admin mode reaches the renamed person's phone here
+        // the same name on another phone: take on that player's id
         if player != nil { syncPlayers() }
     }
 
@@ -457,7 +454,7 @@ final class TrailModel {
         save()
     }
 
-    /// Two or more fingers are down (the admin gesture): drawing stops and the stroke in progress
+    /// Two or more fingers are down: drawing stops and the stroke in progress
     /// is put back as it was.
     func secondFinger() {
         guard !multi else { return }
@@ -593,7 +590,7 @@ final class TrailModel {
     // MARK: Family leaderboard
 
     private func reportScore(_ g: TrailGame) {
-        guard !noPost, let p = TGPlayer.current else { return }
+        guard !noPost, let p = TGPlayer.fromGameCenter() else { return }
         let body: [String: any Sendable] = [
             "name": p.name, "id": p.id, "mode": g.mode.rawValue, "level": g.mode.rawValue,
             "date": g.daily ?? TGDay.today(), "time": max(1, g.time), "mistakes": 0, "hints": g.hints,
@@ -620,21 +617,5 @@ final class TrailModel {
             _ = try? await TGLeaderboard.players()
             player = TGPlayer.current
         }
-    }
-
-    /// Admin mode (hold the four corner squares of the board): remove a daily score or best time
-    /// for Trail, and rename or remove players (that applies to every game).
-    func enterAdmin() {
-        admin = true
-        boardDate = TGDay.today()
-        boardTab = .daily
-        TGToasts.shared.notice("Admin mode", "Leaderboard management is on")
-        if tab == .lb { boardReload += 1 } else { tab = .lb }
-    }
-
-    func exitAdmin() {
-        admin = false
-        boardDate = nil
-        boardReload += 1
     }
 }

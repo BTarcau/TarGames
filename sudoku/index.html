@@ -203,7 +203,6 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
 
  <section class="view" id="view-lb" aria-labelledby="lbTitle" hidden>
   <div class="viewhead"><div class="titles"><a class="backlink" href="../">‹ Menu</a><h1 id="lbTitle">Leaderboard</h1></div><button type="button" class="linkbtn" id="lbRename"></button></div>
-  <div class="adminbar" id="adminBar" hidden><b>Admin</b><span>Tap Remove twice to delete. Changes are permanent.</span><button type="button" id="adminExit">Exit admin</button></div>
   <div class="panel" id="lbPanel">
     <form class="nameform" id="nameForm" hidden>
       <input id="nameInput" maxlength="20" placeholder="Your name, like Dad or Corrie" autocomplete="nickname">
@@ -213,13 +212,8 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
       <button id="lb-daily" aria-pressed="true">Today's daily</button>
       <button id="lb-best" aria-pressed="false">Best times</button>
     </div>
-    <div class="daynav" id="dayNav" hidden><button type="button" id="dayPrev">‹ Earlier</button><b id="dayLabel"></b><button type="button" id="dayNext">Later ›</button></div>
     <div class="board-lb" id="lbList"></div>
     <div class="lbnote" id="lbNote"></div>
-  </div>
-  <div class="panel" id="adminPlayers" hidden>
-    <div class="panelhead"><h2>Players</h2><span class="meta">Renames and removals apply to every score</span></div>
-    <div id="playerList"></div>
   </div>
  </section>
 
@@ -264,7 +258,7 @@ kbd{font-family:var(--body);font-size:.7rem;border:1px solid var(--line);border-
 (function(){
 'use strict';
 const E=window.SudokuEngine;
-const {store,today,dayBefore,dayAfter,fmt,niceDay}=TG;
+const {store,today,dayBefore,fmt}=TG;
 const $=id=>document.getElementById(id);
 const boardEl=$('board'),padEl=$('pad');
 
@@ -755,15 +749,9 @@ $('printBtn').addEventListener('click',()=>{
 });
 
 // ---------- family leaderboard ----------
-let lbTab='daily',ADMIN=false,lbDate=null;
+let lbTab='daily';
 const player=TG.player,family=TG.family;
 function api(path,body){return TG.api(GAME,path,body);}
-// two-tap confirm for destructive buttons
-function armOrRun(btn,label,run){
-  if(!btn.classList.contains('armed')){btn.classList.add('armed');btn.textContent='Tap again';clearTimeout(btn._t);btn._t=setTimeout(()=>{btn.classList.remove('armed');btn.textContent=label;},3000);return;}
-  clearTimeout(btn._t);btn.disabled=true;btn.textContent='…';
-  run().then(()=>{loadBoard();if(ADMIN)loadPlayers();}).catch(e=>{btn.disabled=false;btn.classList.remove('armed');btn.textContent=label;$('lbNote').textContent=e.message;});
-}
 function reportScore(){
   const p=player();if(!LB_API||!p)return;
   const body={family:p.family||'tarcau',name:p.name,id:p.id,mode:S.mode,level:S.level,date:S.daily||today(),time:S.time,mistakes:S.mistakes,hints:(S.hints||0)+(S.helps||0),helps:S.helps||0,reveals:S.hints||0};
@@ -776,27 +764,21 @@ function renderLbShell(){
   $('nameForm').hidden=!!p;
   $('lbRename').textContent=p?'Playing as '+p.name+' · change':'';
   $('lb-daily').setAttribute('aria-pressed',lbTab==='daily');$('lb-best').setAttribute('aria-pressed',lbTab==='best');
-  $('adminBar').hidden=!ADMIN;$('adminPlayers').hidden=!ADMIN;
-  const d=lbDate||today();
-  $('dayNav').hidden=!(ADMIN&&lbTab==='daily');$('dayLabel').textContent=niceDay(d);$('dayNext').disabled=d>=today();
-  $('lb-daily').textContent=ADMIN&&d!==today()?'Daily':'Today\'s daily';
 }
 function loadBoard(){
   if(!LB_API)return;renderLbShell();
-  const p=player(),day=(ADMIN&&lbDate)||today();
-  const url=lbTab==='daily'?TG.lbUrl(GAME,'/daily',{date:day}):TG.lbUrl(GAME,'/best',ADMIN?{all:1}:{});
+  const p=player(),day=today();
+  const url=lbTab==='daily'?TG.lbUrl(GAME,'/daily',{date:day}):TG.lbUrl(GAME,'/best',{});
   $('lbNote').textContent='Loading…';
   fetch(url).then(r=>r.json()).then(data=>{
     const rows=data.rows||[];let h='';
-    if(!rows.length)h='<div class="lbempty">'+(lbTab==='daily'?(day===today()?'No one has solved today\'s daily yet. Be the first.':'No scores for this day.'):'No times yet.')+'</div>';
-    rows.forEach((r,k)=>{h+='<div class="lbrow'+(p&&r.id===p.id?' me':'')+(ADMIN?' adm':'')+'"><span class="rk">'+(lbTab==='best'?(LVNAME[r.level]||''):(k+1))+'</span><span class="nm"></span><span class="tm">'+fmt(r.time)+'</span>'+(ADMIN?'<button type="button" class="rmbtn" data-k="'+k+'">Remove</button>':'')+'</div>';});
+    if(!rows.length)h='<div class="lbempty">'+(lbTab==='daily'?'No one has solved today\'s daily yet. Be the first.':'No times yet.')+'</div>';
+    rows.forEach((r,k)=>{h+='<div class="lbrow'+(p&&r.id===p.id?' me':'')+'"><span class="rk">'+(lbTab==='best'?(LVNAME[r.level]||''):(k+1))+'</span><span class="nm"></span><span class="tm">'+fmt(r.time)+'</span></div>';});
     $('lbList').innerHTML=h;$('lbList').dataset.tab=lbTab;
-    $('lbList').querySelectorAll('.nm').forEach((el,k)=>{const r=rows[k];el.textContent=r.name;if(lbTab==='daily'){const badge=(cls,txt,label)=>{const b=document.createElement('span');b.className='lbbadge '+cls;b.textContent=txt;b.title=label;b.setAttribute('aria-label',label);el.appendChild(b);};
+    $('lbList').querySelectorAll('.nm').forEach((el,k)=>{const r=rows[k];el.textContent=r.name;if(r.penalty>0){const sm=document.createElement('small');sm.textContent='+'+fmt(r.penalty);const pl='includes '+fmt(r.penalty)+' for hints and mistakes past 3';sm.title=pl;sm.setAttribute('aria-label',pl);el.appendChild(sm);}if(lbTab==='daily'){const badge=(cls,txt,label)=>{const b=document.createElement('span');b.className='lbbadge '+cls;b.textContent=txt;b.title=label;b.setAttribute('aria-label',label);el.appendChild(b);};
       if(r.mistakes)badge('m',r.mistakes,r.mistakes+' mistake'+(r.mistakes>1?'s':''));
       if(r.hints)badge('h','H','Used help');}});
-    $('lbList').querySelectorAll('.rmbtn').forEach(b=>b.addEventListener('click',()=>{const r=rows[+b.dataset.k];
-      armOrRun(b,'Remove',()=>lbTab==='daily'?api('/admin/delete-daily',{date:day,id:r.id}):api('/admin/delete-best',{level:r.level,id:r.id}));}));
-    $('lbNote').textContent=ADMIN?(lbTab==='daily'?'Removing a daily score takes it off that day only.':'Every player\'s best time on each level. Removing one doesn\'t touch the dailies.'):(lbTab==='daily'?'Everyone gets the same puzzle today.':'Fastest solve on each level.');
+    $('lbNote').textContent=lbTab==='daily'?'Everyone gets the same puzzle today.':'Fastest solve on each level.';
   }).catch(()=>{$('lbNote').textContent='Couldn\'t reach the leaderboard. Check your connection.';});
 }
 $('nameForm').addEventListener('submit',e=>{
@@ -805,60 +787,10 @@ $('nameForm').addEventListener('submit',e=>{
   loadBoard();
 });
 $('lbRename').addEventListener('click',()=>{const p=player();$('nameForm').hidden=false;$('nameInput').value=p?p.name:'';$('nameInput').focus();});
-function loadPlayers(){
-  api('/players').then(data=>{
-    const ps=data.players||[];syncMyName(ps);
-    const list=$('playerList');
-    if(!ps.length){list.innerHTML='<div class="lbempty">No players yet.</div>';return;}
-    list.innerHTML='';
-    ps.forEach(pl=>{
-      const row=document.createElement('div');row.className='prow';
-      const show=()=>{
-        row.innerHTML='<span class="pn"></span><button type="button" class="pbtn">Rename</button><button type="button" class="rmbtn">Remove</button>';
-        const nm=row.querySelector('.pn');nm.textContent=pl.name;const sm=document.createElement('small');
-        sm.textContent=pl.dailies+' dail'+(pl.dailies===1?'y':'ies')+' · '+pl.levels+' level'+(pl.levels===1?'':'s');nm.appendChild(sm);
-        row.querySelector('.pbtn').onclick=edit;
-        row.querySelector('.rmbtn').onclick=e=>armOrRun(e.currentTarget,'Remove',()=>api('/admin/remove-player',{id:pl.id}));
-      };
-      const edit=()=>{
-        row.innerHTML='<input maxlength="20" aria-label="New name"><button type="button" class="pbtn">Save</button><button type="button" class="pbtn">Cancel</button>';
-        const inp=row.querySelector('input');inp.value=pl.name;inp.focus();
-        const [save,cancel]=row.querySelectorAll('.pbtn');
-        save.onclick=()=>{const n=inp.value.trim().slice(0,20);if(!n||n===pl.name){show();return;}save.disabled=true;
-          api('/admin/rename',{id:pl.id,name:n}).then(()=>{loadPlayers();loadBoard();}).catch(e=>{save.disabled=false;$('lbNote').textContent=e.message;});};
-        cancel.onclick=show;
-      };
-      show();list.appendChild(row);
-    });
-  }).catch(()=>{$('playerList').innerHTML='<div class="lbempty">Couldn\'t load players.</div>';});
-}
-// a rename done in admin mode reaches the renamed person's device here
+// a rename on the server, or an older id for the same name, reaches this device here
 function syncMyName(ps){if(TG.syncPlayer(ps))renderLbShell();}
-function enterAdmin(){
-  ADMIN=true;lbDate=today();lbTab='daily';
-  notice('Admin mode','Leaderboard management is on');
-  showView('lb');loadPlayers();
-}
-$('adminExit').addEventListener('click',()=>{ADMIN=false;lbDate=null;loadBoard();});
-$('dayPrev').addEventListener('click',()=>{lbDate=dayBefore(lbDate||today());loadBoard();});
-$('dayNext').addEventListener('click',()=>{const d=lbDate||today();if(d<today()){lbDate=dayAfter(d);loadBoard();}});
 $('lb-daily').addEventListener('click',()=>{lbTab='daily';loadBoard();});
 $('lb-best').addEventListener('click',()=>{lbTab='best';loadBoard();});
-
-// ---------- admin gesture: hold the four corner squares of the 9x9 board ----------
-let cornerTimer=null;
-function cornerCheck(e){
-  if(e.touches.length>=2)e.preventDefault();
-  const ok=S&&S.N===9&&e.touches.length>=4&&(()=>{
-    const hit=new Set();
-    for(const t of e.touches){const el=document.elementFromPoint(t.clientX,t.clientY);const c=el&&el.closest('.cell');if(c)hit.add(cells.indexOf(c));}
-    return [0,8,72,80].every(i=>hit.has(i));
-  })();
-  if(ok&&!cornerTimer)cornerTimer=setTimeout(()=>{cornerTimer=null;if(LB_API)enterAdmin();},900);
-  else if(!ok&&cornerTimer){clearTimeout(cornerTimer);cornerTimer=null;}
-}
-['touchstart','touchmove'].forEach(t=>boardEl.addEventListener(t,cornerCheck,{passive:false}));
-['touchend','touchcancel'].forEach(t=>boardEl.addEventListener(t,e=>{if(e.touches.length<4&&cornerTimer){clearTimeout(cornerTimer);cornerTimer=null;}}));
 
 // ---------- views and tab bar ----------
 let view='play';

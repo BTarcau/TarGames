@@ -602,7 +602,7 @@ final class SudokuModel {
     var awardsNew: Bool { earned.count > awardsSeen }
 
     private func reportScore(_ g: SudokuGame) {
-        guard !staged, let p = TGPlayer.current else { return }
+        guard !staged, let p = TGPlayer.fromGameCenter() else { return }
         let body: [String: any Sendable] = [
             "name": p.name, "id": p.id, "mode": g.mode, "level": g.level, "date": g.daily ?? TGDay.today(),
             "time": g.time, "mistakes": g.mistakes, "hints": g.hints + (g.helps ?? 0), "helps": g.helps ?? 0, "reveals": g.hints,
@@ -653,14 +653,6 @@ final class SudokuModel {
         }
     }
 
-    /// The hidden admin gesture: hold the four corner squares of the 9×9 board.
-    func enterAdmin() {
-        leaders.enterAdmin()
-        TGToasts.shared.notice("Admin mode", "Leaderboard management is on")
-        showView(.lb)
-        leaders.loadPlayers()
-    }
-
     // MARK: Printing
 
     /// Makes nine puzzles of the current level for the print sheet.
@@ -680,17 +672,17 @@ final class SudokuModel {
     // MARK: Staged screens (launch arguments, for checking the app in the simulator)
 
     #if DEBUG
-    /// -sudoku-stage notes | nearly | win | help | kids | daily | script | fill | unit | tabs | print, -sudoku-view lb | ach | stats, -sudoku-admin
+    /// -sudoku-stage notes | nearly | win | help | kids | daily | script | fill | unit | tabs | print, -sudoku-view lb | ach | stats
     private func stage() -> Bool {
         let args = ProcessInfo.processInfo.arguments
         func value(_ name: String) -> String? {
             guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
             return args[i + 1]
         }
-        let what = value("-sudoku-stage"), tab = value("-sudoku-view"), admin = args.contains("-sudoku-admin")
-        guard what != nil || tab != nil || admin else { return false }
+        let what = value("-sudoku-stage"), tab = value("-sudoku-view")
+        guard what != nil || tab != nil else { return false }
         staged = true
-        if admin { stagedTab = .lb } else if let tab { stagedTab = Tab(rawValue: tab) }
+        if let tab { stagedTab = Tab(rawValue: tab) }
         func seeded(_ level: String, _ seed: UInt32) -> SudokuGame {
             var rnd = Mulberry32(seed: seed)
             return SudokuGame(mode: level, puzzle: SudokuEngine.generate(level, rnd: &rnd))
@@ -777,7 +769,6 @@ final class SudokuModel {
         default:
             openMode(TGStore.get("sudoku-mode", as: String.self) ?? "easy")
         }
-        if admin { enterAdmin() }
         return true
     }
     #endif

@@ -55,7 +55,7 @@
     }));
   }
   function adoptId(id) { const p = player(); if (p && id && p.id !== id) { p.id = id; store.set(PLAYER_KEY, p); } }
-  // After GET /players: take the name the leaderboard has for this player (an admin rename), and if
+  // After GET /players: take the name the leaderboard has for this player (it may have been renamed), and if
   // someone with this name was here first (this is a new home-screen icon or browser), become them.
   // Returns true when the name changed.
   const idAge = id => { const t = parseInt(String(id).slice(-8), 36); return Number.isFinite(t) ? t : Infinity; };

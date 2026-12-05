@@ -11,7 +11,6 @@ import Combine
 //   -trail-stage half|almost|win|draw  a trail half drawn, one square short, finished a moment after
 //                                opening, or drawn as one stroke that goes out and backs up
 //   -trail-tab play|lb|ach|stats open on that section
-//   -trail-admin                 open the leaderboard in admin mode
 
 /// Trail's root screen.
 struct TrailRoot: View {
