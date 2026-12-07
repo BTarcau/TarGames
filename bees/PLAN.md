@@ -252,13 +252,13 @@ The other choice is our own Cloudflare server, like the family leaderboard. It w
 
 **Started 2026-12-04.**
 
-- **Ready to upload.** The app is version 1.0 (to match the version in App Store Connect); each upload needs the next build number (`CURRENT_PROJECT_VERSION`; 0.1 (1) was the first try; 1.0 (2) and 1.0 (4) are uploaded). The build says it uses no encryption beyond Apple's (`ITSAppUsesNonExemptEncryption`), so TestFlight doesn't ask each time, and carries a privacy manifest (`ios/BeeKingdom/PrivacyInfo.xcprivacy`: no tracking; saved settings and file dates as the reasons for the two "required reason" APIs it touches). The icon has no transparency. A release archive builds and signs from the command line; the upload goes through Xcode's Organizer.
+- **Ready to upload.** The app is version 1.0 (to match the version in App Store Connect); each upload needs the next build number (`CURRENT_PROJECT_VERSION`; 0.1 (1) was the first try; 1.0 (2), 1.0 (4) and 1.0 (5) are uploaded). The build says it uses no encryption beyond Apple's (`ITSAppUsesNonExemptEncryption`), so TestFlight doesn't ask each time, and carries a privacy manifest (`ios/BeeKingdom/PrivacyInfo.xcprivacy`: no tracking; saved settings and file dates as the reasons for the two "required reason" APIs it touches). The icon has no transparency. A release archive builds and signs from the command line; the upload goes through Xcode's Organizer.
 - **The listing** is drafted in `ios/appstore/listing.md`: name, subtitle, description, keywords, categories, age rating answers (4+), the privacy answers, review notes and the screenshot order. Eight iPhone screenshots at the 6.9-inch size are in `ios/appstore/screenshots-iphone-6.9/`.
 - **Privacy is not "Game Center only".** Sudoku and Trail send the player's name and results to the family leaderboard server, so the listing declares gameplay content and the name (not linked to identity, not tracking), and `privacy.html` at the top of the repo is the privacy policy page Apple requires.
 
 **Still to do:**
 
-- Add the family as TestFlight testers. (1.0 (2) was uploaded 2026-12-04 and 1.0 (4) on 2026-12-05, both from Xcode's Organizer; the next upload is build 5.)
+- Add the family as TestFlight testers. (1.0 (2) was uploaded 2026-12-04 and 1.0 (4) on 2026-12-05 and 1.0 (5), with watch tokens, on 2026-12-07, all from Xcode's Organizer; the next upload is build 6.)
 - Decide iPad or iPhone only (open question 6): iPad needs its own screenshots, and can't be dropped after release.
 - Decide what the family leaderboard does in a public app: every copy posts to the one board, and the four-corner admin gesture is open to anyone. Family-only (an unlisted link), a board per family, or no board in the public version.
 - Paste the listing into App Store Connect, attach the build, and submit for review.
