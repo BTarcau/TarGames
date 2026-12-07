@@ -9,7 +9,7 @@ import Testing
 // The tests print win rates and game lengths to read, and only fail if a game doesn't finish.
 
 /// How well off `seat` is in `s`.
-private func worth(_ engine: Engine, _ s: GameState, _ seat: Int) -> Double {
+func worth(_ engine: Engine, _ s: GameState, _ seat: Int) -> Double {
     func standing(_ p: PlayerState) -> Double {
         var w = Double(engine.score(p)) * 10 + Double(p.level) * 6
         for spot in p.bees {

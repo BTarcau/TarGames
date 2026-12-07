@@ -449,14 +449,14 @@ struct RulesScreen: View {
 
                     section("The aim") {
                         rule("Be the first hive to **\(cards.target) points**. Points come from the meadows you claim, your hive's level, and your secret mission.")
-                        rule("When a hive reaches \(cards.target), the round is played out so everyone has had the same number of turns. Then the missions are shown and the most points wins.")
+                        rule("A mission you're meeting counts toward \(cards.target): 18 points and a met 3-point mission is 21. When a hive reaches \(cards.target), the round is played out so everyone has had the same number of turns. Then the missions are shown and the most points wins.")
                         rule("A tie goes to the hive with the most meadows, then the most Nectar and Pollen left. If that's level too, the win is shared.")
                     }
 
                     section("Setting up") {
                         rule("The table gets two more meadows than there are players. A new one is dealt whenever one is claimed.")
                         rule("Every hive starts at the \(cards.levels[0].name) level with \(cards.levels[0].bees) bees at home, \(cards.start.nectar) Nectar and \(cards.start.pollen) Pollen. A hive holds at most \(cards.maxResource) of each.")
-                        rule("You're dealt \(rules.missionsDealt) secret missions and keep one. Its bonus is added at the end.")
+                        rule("You're dealt \(rules.missionsDealt) secret missions and keep one. While you're meeting it, its bonus counts toward \(cards.target); at the end it counts only if you still meet it.")
                     }
 
                     section("Your turn") {
@@ -504,6 +504,13 @@ struct RulesScreen: View {
                     section("Following") {
                         rule("After each die a hive uses, every other hive in turn may pay **\(rules.followCost) Pollen** to do the same thing once for itself, or pass.")
                         rule("Online, the game can ask after each die or once the whole turn is done; whoever starts the game picks.")
+                    }
+
+                    section("Watches (a way to follow without stopping)") {
+                        rule("Whoever starts the game can pick **Watches** instead. Nobody is asked to follow; each hive sets a watch instead: one face and exactly what it does, like \"\(name(.dance)): climb the Clover Patch track\" or \"\(name(.garden)): grow the hive\".")
+                        rule("Every time another hive uses a die with that face, your watch goes off by itself, right after their die, for **\(rules.followCost) Pollen** each time. If you can't pay, or it can't be done just then, it waits.")
+                        rule("A watch stays set until you change it. Changing it is free and counts at once, in the middle of someone else's turn too, so keep an eye on the dice they roll. Online too: your change goes straight to their \(Device.name).")
+                        rule("Everyone's watch is shown under their score. Before you use a die, check who it would help.")
                     }
 
                     section("Growing your hive") {

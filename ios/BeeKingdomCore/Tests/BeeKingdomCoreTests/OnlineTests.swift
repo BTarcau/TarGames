@@ -265,7 +265,7 @@ func randomOnlineGamesAlwaysFinish(players: Int) throws {
         #expect(!result.winners.isEmpty)
         #expect(match.state.online != nil)
         let s = match.state
-        let reachedTarget = s.players.contains { engine.score($0) >= engine.cards.target }
+        let reachedTarget = s.firstToTarget != nil   // a met mission can count, then stop being met
         #expect(reachedTarget || (s.table.isEmpty && s.deck.isEmpty), "seed \(seed) ended early")
     }
 }

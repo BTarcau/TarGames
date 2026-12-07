@@ -66,7 +66,8 @@ final class OnlineHub {
     }
 
     #if DEBUG
-    /// Testing: `-autoStart N -autoCode CCCC` starts an N-player game with that code;
+    /// Testing: `-autoStart N -autoCode CCCC` starts an N-player game with that code (`-watches`
+    /// to follow with watches);
     /// `-autoJoin NCCCC` joins it; `-autoOpen` opens the first online game.
     private func debugStart() async {
         let args = ProcessInfo.processInfo.arguments
@@ -75,7 +76,7 @@ final class OnlineHub {
             if let n = value("-autoStart").flatMap(Int.init), let code = value("-autoCode").flatMap(Int.init) {
                 let record = try await transport.findMatch(players: n, code: code)
                 remember(record)
-                open(record, startingHive: "amber")
+                open(record, startingHive: "amber", watches: args.contains("-watches"))
             } else if let joined = value("-autoJoin"), let parsed = JoinCode.parse(joined) {
                 try await join(code: parsed.code, players: parsed.players)
             } else if args.contains("-autoOpen"), let first = matches.first {
@@ -118,7 +119,7 @@ final class OnlineHub {
     private func handle(_ event: MatchEvent) {
         let record: MatchRecord
         switch event {
-        case .updated(let r, _), .ended(let r), .opened(let r): record = r
+        case .updated(let r, _), .ended(let r), .opened(let r), .sideMove(let r): record = r
         }
         // Everyone agreed to end it: close it and take it off the list, ready for a new game.
         if Self.endedEarly(record) { erase(record.id); return }
@@ -131,6 +132,8 @@ final class OnlineHub {
         } else if case .opened = event {
             open(record)
         }
+        // A watch change from another phone isn't a turn: no sound, nothing to open.
+        if case .sideMove = event { return }
         if record.isLocalTurn && !record.isOver {
             if case .updated(_, let becameActive) = event, becameActive, open?.id != record.id {
                 // The player tapped the notification: take them to that game.
@@ -159,19 +162,19 @@ final class OnlineHub {
 
     // MARK: - Starting and joining
 
-    func open(_ record: MatchRecord, startingHive: String? = nil, followEachDie: Bool = true) {
+    func open(_ record: MatchRecord, startingHive: String? = nil, followEachDie: Bool = true, watches: Bool = false) {
         let game = OnlineGame(record: record, transport: transport, cards: cards, startingHive: startingHive,
-                              startingFollowEachDie: followEachDie)
+                              startingFollowEachDie: followEachDie, startingWatches: watches)
         game.onErased = { [weak self] in self?.erase(record.id) }
         open = game
     }
 
     /// A new game, with a code for the others to join with.
-    func startWithCode(players: Int, hive: String, followEachDie: Bool) async throws -> Int {
+    func startWithCode(players: Int, hive: String, followEachDie: Bool, watches: Bool = false) async throws -> Int {
         let code = Int.random(in: 1000...9999)
         let record = try await transport.findMatch(players: players, code: code)
         remember(record)
-        open(record, startingHive: hive, followEachDie: followEachDie)
+        open(record, startingHive: hive, followEachDie: followEachDie, watches: watches)
         return code
     }
 
@@ -182,9 +185,9 @@ final class OnlineHub {
     }
 
     /// A game started from Game Center's invite screen.
-    func started(_ record: MatchRecord, hive: String, followEachDie: Bool) {
+    func started(_ record: MatchRecord, hive: String, followEachDie: Bool, watches: Bool = false) {
         remember(record)
-        open(record, startingHive: hive, followEachDie: followEachDie)
+        open(record, startingHive: hive, followEachDie: followEachDie, watches: watches)
     }
 
     private func remember(_ record: MatchRecord) {

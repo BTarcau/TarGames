@@ -12,6 +12,7 @@ struct OnlineLobbyView: View {
     @AppStorage("onlineHive") private var hive = "amber"
     @AppStorage("onlinePlayers") private var players = 3
     @AppStorage("onlineFollowEachDie") private var followEachDie = true
+    @AppStorage("onlineWatches") private var watches = false
     @State private var codeText = ""
     @State private var working = false
     @State private var problem: String?
@@ -58,7 +59,7 @@ struct OnlineLobbyView: View {
             .sheet(isPresented: $inviting) {
                 InviteScreen(players: players) { record in
                     inviting = false
-                    hub.started(record, hive: hive, followEachDie: followEachDie)
+                    hub.started(record, hive: hive, followEachDie: followEachDie, watches: watches)
                 } onCancel: { inviting = false }
                 .ignoresSafeArea()
             }
@@ -143,7 +144,7 @@ struct OnlineLobbyView: View {
                 .accessibilityHint("Opens Game Center to invite friends, or to send an invite in Messages")
             }
             Button {
-                Task { await run { startedCode = try await hub.startWithCode(players: players, hive: hive, followEachDie: followEachDie) } }
+                Task { await run { startedCode = try await hub.startWithCode(players: players, hive: hive, followEachDie: followEachDie, watches: watches) } }
             } label: {
                 Label("Start with a join code", systemImage: "number").frame(maxWidth: .infinity)
             }
@@ -154,16 +155,23 @@ struct OnlineLobbyView: View {
         .disabled(!hub.isSignedIn)
     }
 
-    /// When the others decide whether to follow: after each die (the table rule) or after the turn.
+    /// How following works: watch tokens, or the others decide after each die (the table rule)
+    /// or after the turn.
     private var followChoice: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let style = Binding<String>(
+            get: { watches ? "watch" : followEachDie ? "die" : "turn" },
+            set: { watches = $0 == "watch"; if $0 != "watch" { followEachDie = $0 == "die" } })
+        return VStack(alignment: .leading, spacing: 6) {
             Text("Following").font(.fellCaps(18, .headline)).foregroundStyle(Theme.ink)
-            Picker("Following", selection: $followEachDie) {
-                Text("After each die").tag(true)
-                Text("After the turn").tag(false)
+            Picker("Following", selection: style) {
+                Text("Watches").tag("watch")
+                Text("After each die").tag("die")
+                Text("After the turn").tag("turn")
             }
             .pickerStyle(.segmented)
-            Text(followEachDie
+            Text(watches
+                 ? "Nobody waits: each hive sets a watch, and it goes off by itself whenever someone uses that face. Set or change yours on your turn."
+                 : followEachDie
                  ? "As at the table: the others decide after every die you use. The game goes back and forth between phones more often."
                  : "Quicker online: you play your whole turn, then the others decide on all your dice at once.")
                 .font(.fellItalic(15, .footnote))

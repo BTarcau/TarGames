@@ -121,6 +121,42 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
         try await m.endMatchInTurn(withMatch: data)
     }
 
+    // MARK: - Side moves (exchanges)
+
+    func sendSideMove(_ data: Data, in id: String) async throws {
+        try requireSignIn()
+        let m = try await GKTurnBasedMatch.load(withID: id)
+        matches[id] = m
+        guard let holder = m.currentParticipant, holder.player?.gamePlayerID != GKLocalPlayer.local.gamePlayerID else {
+            throw MatchTransportError.failed("The game is on this phone: make the move here.")
+        }
+        _ = try await m.sendExchange(to: [holder], data: data, localizableMessageKey: "WATCH_CHANGED",
+                                     arguments: [], timeout: Self.sideMoveTimeout)
+    }
+
+    func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws {
+        var m = try await matchToWrite(id)
+        let me = GKLocalPlayer.local.gamePlayerID
+        // Exchanges sent to this phone need its reply before they count as complete.
+        var replied = false
+        for ex in m.activeExchanges ?? [] where ids.contains(ex.exchangeID) {
+            let mine = ex.recipients.contains { $0.player?.gamePlayerID == me }
+            let answered = ex.replies?.contains { $0.recipient.player?.gamePlayerID == me } == true
+            if mine && !answered {
+                try await ex.reply(withLocalizableMessageKey: "WATCH_APPLIED", arguments: [], data: Data())
+                replied = true
+            }
+        }
+        if replied { m = try await matchToWrite(id) }
+        let done = (m.completedExchanges ?? []).filter { ids.contains($0.exchangeID) }
+        try await m.saveMergedMatch(data, withResolvedExchanges: done)
+        matches[id] = m
+    }
+
+    /// How long a side move waits for the phone holding the game before Game Center drops it.
+    /// The new holder still finds it among the completed ones and applies it.
+    static let sideMoveTimeout: TimeInterval = 10 * 60
+
     func remind(seat: Int, in id: String) async throws {
         let m = try await match(id)
         guard m.participants.indices.contains(seat) else { return }
@@ -155,6 +191,18 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
             continuation?.yield(.updated(record(match), becameActive: didBecomeActive))
         }
     }
+
+    nonisolated func player(_ player: GKPlayer, receivedExchangeRequest exchange: GKTurnBasedExchange, for match: GKTurnBasedMatch) {
+        MainActor.assumeIsolated {
+            matches[match.matchID] = match
+            continuation?.yield(.sideMove(record(match)))
+        }
+    }
+
+    nonisolated func player(_ player: GKPlayer, receivedExchangeCancellation exchange: GKTurnBasedExchange, for match: GKTurnBasedMatch) {}
+
+    nonisolated func player(_ player: GKPlayer, receivedExchangeReplies replies: [GKTurnBasedExchangeReply],
+                            forCompletedExchange exchange: GKTurnBasedExchange, for match: GKTurnBasedMatch) {}
 
     nonisolated func player(_ player: GKPlayer, matchEnded match: GKTurnBasedMatch) {
         MainActor.assumeIsolated {
@@ -211,8 +259,22 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
                                     lastTurn: p.lastTurnDate)
         }
         let current = m.participants.firstIndex { $0 == m.currentParticipant }
-        return MatchRecord(id: m.matchID, data: m.matchData ?? Data(), participants: parts,
-                           currentSeat: current, isOver: m.status == .ended, code: nil)
+        var r = MatchRecord(id: m.matchID, data: m.matchData ?? Data(), participants: parts,
+                            currentSeat: current, isOver: m.status == .ended, code: nil)
+        // Side moves for this phone to apply: exchanges sent to it, and any completed ones not yet
+        // merged (sent to a phone that held the game before), oldest first.
+        if let current, parts[current].isLocal {
+            let toMe = (m.activeExchanges ?? []).filter { ex in
+                ex.recipients.contains { $0.player?.gamePlayerID == me.gamePlayerID }
+            }
+            let all = (toMe + (m.completedExchanges ?? [])).sorted { ($0.sendDate ?? .distantPast) < ($1.sendDate ?? .distantPast) }
+            r.sideMoves = all.compactMap { ex in
+                guard let data = ex.data else { return nil }
+                let seat = m.participants.firstIndex { $0.player?.gamePlayerID == ex.sender.player?.gamePlayerID }
+                return SideMove(id: ex.exchangeID, seat: seat, data: data)
+            }
+        }
+        return r
     }
 }
 

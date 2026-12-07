@@ -4,9 +4,11 @@ import BeeKingdomCore
 /// New game: how many players, a name and a hive for each.
 struct NewGameView: View {
     let cards: CardSet
-    let onStart: ([(name: String, hive: String)]) -> Void
+    /// The players, and whether to follow with watch tokens.
+    let onStart: ([(name: String, hive: String)], Bool) -> Void
     let onCancel: () -> Void
 
+    @AppStorage("localWatches") private var watches = false
     @State private var count = 2
     @State private var names: [String] = ["", "", "", ""]
     @State private var hives: [String] = []
@@ -29,10 +31,11 @@ struct NewGameView: View {
                     ForEach(0..<count, id: \.self) { seat in
                         playerRow(seat)
                     }
+                    followChoice
 
                     Button {
                         OwnerName.remember(names[0])
-                        onStart((0..<count).map { (name: displayName($0), hive: hives[$0]) })
+                        onStart((0..<count).map { (name: displayName($0), hive: hives[$0]) }, watches)
                     } label: {
                         Text("Start the game").frame(maxWidth: .infinity)
                     }
@@ -53,6 +56,25 @@ struct NewGameView: View {
             // The phone's owner is usually player 1.
             if names[0].isEmpty { names[0] = OwnerName.suggestion }
         }
+    }
+
+    /// Following after each die, as at the table, or with watch tokens.
+    private var followChoice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(title: "Following")
+            Picker("Following", selection: $watches) {
+                Text("After each die").tag(false)
+                Text("Watches").tag(true)
+            }
+            .pickerStyle(.segmented)
+            Text(watches
+                 ? "Each hive sets a watch: a face and what to do with it. It goes off by itself whenever another hive uses that face, for \(Rules().followCost) Pollen. Change it any time."
+                 : "As at the table: after every die, the others may pay \(Rules().followCost) Pollen to copy it.")
+                .font(.fellItalic(16, .footnote))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .paperPanel()
     }
 
     private func displayName(_ seat: Int) -> String {

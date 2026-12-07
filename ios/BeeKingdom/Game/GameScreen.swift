@@ -90,6 +90,12 @@ struct GameScreen: View {
         var id: Int { index }
     }
     @State private var pickingDie: DiePick?
+    private struct WatchPick: Identifiable {
+        let seat: Int
+        var id: Int { seat }
+    }
+    /// The hive whose watch is being set.
+    @State private var watching: WatchPick?
     @State private var showReroll = false
     @State private var showPress = false
     @State private var showLog = false
@@ -204,6 +210,11 @@ struct GameScreen: View {
                 .presentationDetents(followUsesDeck ? [.large] : [.medium, .large])
                 .presentationBackground(Theme.panel)
                 .interactiveDismissDisabled()
+        }
+        .sheet(item: $watching) { pick in
+            WatchSheet(session: session, seat: pick.seat) { watching = nil }
+                .presentationDetents([.medium, .large])
+                .presentationBackground(Theme.panel)
         }
         .sheet(isPresented: $showReroll) {
             RerollSheet(session: session, seat: viewer) { showReroll = false }
@@ -600,8 +611,16 @@ struct GameScreen: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize || session.isSolo || wide ? 1 : 2), spacing: 8) {
                 // Solo: the nest has its own panel below.
                 ForEach(state.players.indices.filter { !session.isNest($0) }, id: \.self) { seat in
-                    ScoreChip(session: session, seat: seat)
+                    ScoreChip(session: session, seat: seat,
+                              onWatch: session.canChangeWatch(seat) ? { watching = WatchPick(seat: seat) } : nil)
                 }
+            }
+            if state.usesWatches && !state.isOver {
+                Text(session.isOnline ? "Watches go off by themselves. Tap your hive to change yours, any time."
+                     : "Watches go off by themselves. Tap a hive to change its watch, any time.")
+                    .font(.fellItalic(14, .footnote))
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -1248,6 +1267,8 @@ struct GameScreen: View {
 struct ScoreChip: View {
     let session: GameSession
     let seat: Int
+    /// Opens the hive's watch, in a watch game where it can be changed from here.
+    var onWatch: (() -> Void)? = nil
     /// The Nectar and Pollen signs grow with the numbers beside them.
     @ScaledMetric(relativeTo: .caption) private var sign: CGFloat = 11
 
@@ -1283,6 +1304,7 @@ struct ScoreChip: View {
             .foregroundStyle(Theme.muted)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
+            if s.usesWatches { watchLine(s) }
             if let presence = session.online?.presence(seat) {
                 Label(presence.text, systemImage: presence.symbol)
                     .labelStyle(TightLabel())
@@ -1298,8 +1320,33 @@ struct ScoreChip: View {
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isActive ? color : .clear, lineWidth: 2))
         .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onTapGesture { onWatch?() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(session.names[seat])\(isActive ? ", playing now" : "")\(session.online.map { ", " + $0.presence(seat).text } ?? ""): \(points) points, hive level \(session.describer.levelName(seat: seat)), \(p.nectar) Nectar, \(p.pollen) Pollen, \(p.claimed.count) meadows claimed")
+        .accessibilityAddTraits(onWatch != nil ? .isButton : [])
+        .accessibilityHint(onWatch != nil ? "Sets this hive's watch" : "")
+        .accessibilityLabel("\(session.names[seat])\(isActive ? ", playing now" : "")\(watchSpoken(s))\(session.online.map { ", " + $0.presence(seat).text } ?? ""): \(points) points, hive level \(session.describer.levelName(seat: seat)), \(p.nectar) Nectar, \(p.pollen) Pollen, \(p.claimed.count) meadows claimed")
+    }
+}
+
+extension ScoreChip {
+    /// The hive's watch, under its numbers: "Waggle Dance: climb the Clover Patch track".
+    @ViewBuilder func watchLine(_ s: GameState) -> some View {
+        let w = s.watch(of: seat)
+        HStack(spacing: 4) {
+            Image(systemName: w == nil ? "eye.slash" : "eye")
+            Text(w.map { session.describer.watchText($0, seat: seat) } ?? (onWatch != nil ? "No watch · tap to set" : "No watch"))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            if onWatch != nil, w != nil { Spacer(minLength: 0); Image(systemName: "chevron.right").imageScale(.small) }
+        }
+        .font(.fellItalic(13, .caption))
+        .foregroundStyle(w == nil ? Theme.muted : Theme.ink)
+    }
+
+    func watchSpoken(_ s: GameState) -> String {
+        guard s.usesWatches else { return "" }
+        return s.watch(of: seat).map { ", watching \(session.describer.watchText($0, seat: seat))" } ?? ", no watch set"
     }
 }
 

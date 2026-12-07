@@ -32,10 +32,18 @@ final class LocalTransport: MatchTransport {
         var reminders: [String: Date] = [:]
         /// Players who took the finished game off their list, as with Game Center's remove.
         var removedBy: [String]? = nil
+        /// Side moves waiting for the phone holding the game, as Game Center's exchanges.
+        var side: [Side]? = nil
 
         func isListed(for player: String) -> Bool {
             players.contains { $0.playerID == player } && !(removedBy ?? []).contains(player)
         }
+    }
+
+    private struct Side: Codable {
+        var id: String
+        var seat: Int
+        var data: Data
     }
 
     private struct Slot: Codable {
@@ -119,6 +127,19 @@ final class LocalTransport: MatchTransport {
         store(s)
     }
 
+    func sendSideMove(_ data: Data, in id: String) async throws {
+        guard var s = load(id), let mine = seat(in: s), s.current != mine else { throw MatchTransportError.failed("Not for the phone holding the game.") }
+        s.side = (s.side ?? []) + [Side(id: UUID().uuidString, seat: mine, data: data)]
+        store(s)
+    }
+
+    func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws {
+        guard var s = load(id), s.current == seat(in: s) else { throw MatchTransportError.notYourTurn }
+        s.data = data
+        s.side = (s.side ?? []).filter { !ids.contains($0.id) }
+        store(s)
+    }
+
     func remind(seat: Int, in id: String) async throws {
         guard var s = load(id), s.players.indices.contains(seat), let who = s.players[seat].playerID else { return }
         s.reminders[who] = .now
@@ -177,12 +198,16 @@ final class LocalTransport: MatchTransport {
     private func seat(in s: Stored) -> Int? { s.players.firstIndex { $0.playerID == me } }
 
     private func record(_ s: Stored) -> MatchRecord {
-        MatchRecord(id: s.id, data: s.data,
-                    participants: s.players.map {
-                        MatchParticipant(playerID: $0.playerID, name: $0.name, status: $0.status,
-                                         isLocal: $0.playerID == me, lastTurn: $0.lastTurn)
-                    },
-                    currentSeat: s.current, isOver: s.over, code: s.code)
+        var r = MatchRecord(id: s.id, data: s.data,
+                            participants: s.players.map {
+                                MatchParticipant(playerID: $0.playerID, name: $0.name, status: $0.status,
+                                                 isLocal: $0.playerID == me, lastTurn: $0.lastTurn)
+                            },
+                            currentSeat: s.current, isOver: s.over, code: s.code)
+        if s.current != nil, s.current == seat(in: s) {
+            r.sideMoves = (s.side ?? []).map { SideMove(id: $0.id, seat: $0.seat, data: $0.data) }
+        }
+        return r
     }
 
     private func url(_ id: String) -> URL { folder.appendingPathComponent("\(id).json") }

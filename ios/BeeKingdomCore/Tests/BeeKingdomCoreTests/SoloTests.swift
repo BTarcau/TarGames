@@ -471,8 +471,8 @@ func randomSoloGamesAlwaysFinish(strength: Int) async {
         #expect(!result.winners.isEmpty)
         switch end {
         case .nestTopped: #expect(result.winners == [1])
-        case .nestReachedTarget: #expect(result.winners == [1] && engine.score(s.players[1]) >= cardSet.target)
-        case .youReachedTarget: #expect(result.winners == [0] && engine.score(s.players[0]) >= cardSet.target)
+        case .nestReachedTarget: #expect(result.winners == [1] && engine.targetScore(1, in: s) >= cardSet.target)
+        case .youReachedTarget: #expect(result.winners == [0] && engine.targetScore(0, in: s) >= cardSet.target)
         case .outOfMeadows: #expect(s.table.isEmpty && s.deck.isEmpty)
         }
         if result.nestWon { nestWins += 1 }

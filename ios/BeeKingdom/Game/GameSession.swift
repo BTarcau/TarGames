@@ -109,9 +109,11 @@ final class GameSession: Identifiable {
         return session
     }
 
-    static func new(cards: CardSet, players: [(name: String, hive: String)], seed: UInt64 = .random(in: 1...UInt64.max), saving: Bool = true) -> GameSession {
+    /// `watches`: follow with watch tokens instead of being asked after each die.
+    static func new(cards: CardSet, players: [(name: String, hive: String)], watches: Bool = false,
+                    seed: UInt64 = .random(in: 1...UInt64.max), saving: Bool = true) -> GameSession {
         let engine = Engine(cards: cards)
-        let state = engine.newGame(hives: players.map(\.hive), seed: seed)
+        let state = engine.newGame(hives: players.map(\.hive), seed: seed, watches: watches)
         let session = GameSession(engine: engine, names: players.map(\.name), state: state)
         session.savesToDisk = saving
         session.save()
@@ -156,6 +158,21 @@ final class GameSession: Identifiable {
     }
 
     func legal(for seat: Int) -> [Action] { engine.legalActions(in: state, for: seat) }
+
+    // MARK: - Watches
+
+    /// Whether `seat`'s watch can be changed from this phone now. Passing one phone, anyone's can,
+    /// at any time (watches aren't secret). Online, your own, at any time: during someone else's
+    /// turn the change goes to their phone (a Game Center exchange).
+    func canChangeWatch(_ seat: Int) -> Bool {
+        guard state.usesWatches, !showingNest, !engine.watchActions(for: seat, in: state).isEmpty else { return false }
+        guard online != nil else { return true }
+        return seat == viewer
+    }
+
+    /// Sets (or with nil, clears) `seat`'s watch.
+    @discardableResult
+    func setWatch(_ w: Watch?, for seat: Int) -> Bool { apply(.watch(w), by: seat) }
 
     /// Why using a die this way would bring nothing, to warn before it's spent; nil when it does
     /// something. Sip Nectar / Dust Pollen with no bees to gather (or a full store), or any other

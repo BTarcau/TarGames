@@ -349,8 +349,8 @@ extension Engine {
     /// In a solo game, reaching the target ends the game at once: you win, or the wasps do.
     func checkSoloTarget(_ s: inout GameState, actor: Int) {
         guard let solo = s.solo else { return }
-        let you = score(s.players[solo.player]) >= cards.target
-        let nest = score(s.players[solo.nest]) >= cards.target
+        let you = targetScore(solo.player, in: s) >= cards.target
+        let nest = targetScore(solo.nest, in: s) >= cards.target
         guard you || nest else { return }
         if s.firstToTarget == nil { s.firstToTarget = you && (actor == solo.player || !nest) ? solo.player : solo.nest }
         let youFirst = you && (!nest || actor == solo.player)

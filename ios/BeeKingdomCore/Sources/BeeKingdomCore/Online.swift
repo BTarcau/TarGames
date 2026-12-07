@@ -50,9 +50,11 @@ extension GameState {
 
 extension Engine {
     /// A new online game: like `newGame`, with following after each die or after the turn.
-    public func newOnlineGame(hives: [String], seed: UInt64, followEachDie: Bool) -> GameState {
-        var s = newGame(hives: hives, seed: seed)
-        s.online = OnlineFollows(eachDie: followEachDie)
+    /// With `watches`, nobody is asked to follow at all (see Watch.swift), so `followEachDie` is ignored.
+    public func newOnlineGame(hives: [String], seed: UInt64, followEachDie: Bool, watches: Bool = false) -> GameState {
+        var s = newGame(hives: hives, seed: seed, watches: watches)
+        // Watch games never stop to follow, so nothing waits for the end of the turn.
+        s.online = OnlineFollows(eachDie: watches || followEachDie)
         return s
     }
 
@@ -185,6 +187,11 @@ public struct OnlineMatch: Codable, Hashable, Sendable {
 
     public var isEndedEarly: Bool { endedEarly == true }
 
+    /// Side moves (watch changes sent from a phone that isn't holding the game) already applied,
+    /// newest last, so one that arrives twice is applied once. (Optional so older games load.)
+    public var appliedSideMoves: [String]? = nil
+    static let sideMovesKept = 100
+
     public static let recentKept = 40
 
     public init(state: GameState, names: [String], now: Date) {
@@ -246,8 +253,9 @@ public struct OnlineHost: Sendable {
 
     /// Starts a new online game.
     public static func newMatch(engine: Engine, hives: [String], names: [String], seed: UInt64,
-                                followEachDie: Bool, now: Date) -> OnlineMatch {
-        OnlineMatch(state: engine.newOnlineGame(hives: hives, seed: seed, followEachDie: followEachDie), names: names, now: now)
+                                followEachDie: Bool, watches: Bool = false, now: Date) -> OnlineMatch {
+        OnlineMatch(state: engine.newOnlineGame(hives: hives, seed: seed, followEachDie: followEachDie, watches: watches),
+                    names: names, now: now)
     }
 
     /// Applies a move sent by the phone playing seat `sender`.
@@ -256,6 +264,31 @@ public struct OnlineHost: Sendable {
         guard !match.isEndedEarly else { throw OnlineError.endedEarly }
         guard m.move == match.moves else { throw OnlineError.stale }
         try apply(m, now: now)
+    }
+
+    /// Applies a side move: a watch change sent from `sender`'s phone while another phone holds
+    /// the game (Game Center's exchanges). Only watch changes can come this way; they need no
+    /// turn and wait for no one. `id` is the exchange's, so the same one is never applied twice.
+    /// Returns false if it was already applied.
+    @discardableResult
+    public mutating func receiveSide(_ m: SeatMove, from sender: Int, id: String, now: Date) throws -> Bool {
+        guard m.seat == sender else { throw OnlineError.notYourSeat }
+        guard !match.isEndedEarly else { throw OnlineError.endedEarly }
+        guard m.action.isWatch else { throw OnlineError.engine(.illegal(m.action)) }
+        if match.appliedSideMoves?.contains(id) == true { return false }
+        do {
+            match.state = try engine.apply(m.action, by: m.seat, to: match.state)
+        } catch let e as EngineError {
+            throw OnlineError.engine(e)
+        }
+        let applied = SeatMove(seat: m.seat, action: m.action, move: match.moves)
+        match.moves += 1
+        match.recent.append(applied)
+        if match.recent.count > OnlineMatch.recentKept { match.recent.removeFirst(match.recent.count - OnlineMatch.recentKept) }
+        var ids = (match.appliedSideMoves ?? []) + [id]
+        if ids.count > OnlineMatch.sideMovesKept { ids.removeFirst(ids.count - OnlineMatch.sideMovesKept) }
+        match.appliedSideMoves = ids
+        return true
     }
 
     /// If the current decision has run out, makes it for that player (see `Engine.defaultAction`).

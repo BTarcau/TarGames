@@ -32,6 +32,10 @@ public struct GameState: Codable, Hashable, Sendable {
     public var solo: Solo? = nil
     /// Set in an online game (each player on their own phone), with how it follows.
     public var online: OnlineFollows? = nil
+    /// Set in a game played with watch tokens: each seat's watch (nil: none set). See Watch.swift.
+    public var watches: [Watch?]? = nil
+    /// The watches that went off this turn, oldest first (watch games only).
+    public var watchFires: [WatchFire]? = nil
 
     /// The seat that has to decide next, or nil when the game is over.
     public var decider: Int? {

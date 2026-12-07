@@ -69,6 +69,65 @@ struct Describer {
         }
     }
 
+    // MARK: watches
+
+    /// A watch in words: "Waggle Dance: climb the Clover Patch track".
+    func watchText(_ w: Watch, seat: Int) -> String {
+        // Gathering is all those faces do: "Sip Nectar" says it.
+        if case .gather = w.effect { return faceName(w.face) }
+        return "\(faceName(w.face)): " + watchAction(w, seat: seat)
+    }
+
+    /// What a watch does, without its face: "climb the Clover Patch track".
+    func watchAction(_ w: Watch, seat: Int) -> String {
+        switch w.effect {
+        case .gather:
+            return w.face == .nectar ? "gather Nectar" : "gather Pollen"
+        case .advance(let b):
+            if let m = w.meadow { return "climb the \(meadowName(m)) track" }
+            return lowerFirst(bee(b, of: seat, chooser: seat)) + " climbs"
+        case .fly(let b, let to, _):
+            // Short, to fit under a score: "bee from home → Bluebell Wood track".
+            func place(_ m: Int?, flower: Bool) -> String { m.map { "\(meadowName($0)) \(flower ? "flower" : "track")" } ?? "home" }
+            let from: String = {
+                guard state.players.indices.contains(seat), state.players[seat].bees.indices.contains(b) else { return "a bee" }
+                switch state.players[seat].bees[b] {
+                case .home: return "bee from home"
+                case .flower(let m): return "bee from \(place(m, flower: true))"
+                case .track(let m, _): return "bee from \(place(m, flower: false))"
+                }
+            }()
+            // A Fly watch that already went off: the bee is where it sends it.
+            if state.players.indices.contains(seat), state.players[seat].bees.indices.contains(b) {
+                switch (state.players[seat].bees[b], to) {
+                case (.home, .home): return "bee already home"
+                case (.flower(let m), .flower(let n)) where m == n: return "bee already on the \(place(m, flower: true))"
+                case (.track(let m, _), .track(let n)) where m == n: return "bee already on the \(place(m, flower: false))"
+                default: break
+                }
+            }
+            switch to {
+            case .home: return from + " → home"
+            case .flower(let m): return from + " → " + place(m, flower: true)
+            case .track(let m): return from + " → " + place(m, flower: false)
+            }
+        case .grow(let r):
+            return "grow the hive, paying \(resourceName(r))"
+        case .usePower(let m, _):
+            return "use \(meadowName(m))"
+        }
+    }
+
+    /// The watches that went off during a move, in words, for the log: " Mia's watch went off:
+    /// climb the Clover Patch track (1 Pollen)."
+    func watchFires(before: GameState, after: GameState) -> String {
+        guard let fires = after.watchFires, after.turn == before.turn else { return "" }
+        return fires.dropFirst(before.watchFires?.count ?? 0).map { f in
+            let cost = f.cost == 0 ? "free" : "\(f.cost) Pollen"
+            return " \(names[f.seat])'s watch went off: \(watchAction(f.watch, seat: f.seat)) (\(cost))."
+        }.joined()
+    }
+
     // MARK: choices
 
     /// The steps of a choice, one per level of the picker: which bee, where to, which power target…
@@ -324,6 +383,7 @@ struct Describer {
         case .useDie(let i, let effect):
             let face = before.dice[i].face
             return "\(who) used \(faceName(face))\(detail(effect, face: face, seat: seat))\(tail)"
+                + Describer(engine: engine, state: before, names: names).watchFires(before: before, after: after)
         case .reroll(let dice):
             return "\(who) rerolled \(dice.count) \(dice.count == 1 ? "die" : "dice")\(tail)"
         case .press(_, let die, let face):
@@ -341,6 +401,10 @@ struct Describer {
             return "\(who) paid \(waspRerollPrice) to make the wasps roll again."
         case .letWaspGo:
             return "\(who) let the wasp die be."
+        case .watch(let w?):
+            return "\(who) is now watching \(watchText(w, seat: seat))."
+        case .watch(nil):
+            return "\(who) stopped watching."
         }
     }
 

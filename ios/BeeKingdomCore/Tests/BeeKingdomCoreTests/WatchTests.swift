@@ -1,0 +1,169 @@
+import Foundation
+import Testing
+@testable import BeeKingdomCore
+
+/// A watch game past mission picks, on seat 0's first turn.
+private func startedWatching(_ engine: Engine, players: Int = 2, seed: UInt64 = 1) throws -> GameState {
+    var s = engine.newGame(hives: Array(hiveIDs.prefix(players)), seed: seed, watches: true)
+    for seat in 0..<players { s = try engine.apply(.keepMission(0), by: seat, to: s) }
+    return s
+}
+
+/// Seat 0 and seat 1 each have a bee on the same Waggle Dance track; seat 1's is `fromTop` climbs
+/// from claiming it, and seat 1 watches Dance with that bee. Seat 0 holds `dice`.
+private func danceSetup(_ engine: Engine, pollen: Int = 3, fromTop: Int = 1, dice: [Face] = [.dance],
+                        length: Int? = nil) throws -> (GameState, meadow: Int, watch: Watch) {
+    var s = try startedWatching(engine)
+    let m = try #require(s.table.first { engine.meadow($0).track == .waggleDance && engine.length($0) >= (length ?? 1) })
+    s.players[0].bees[0] = .track(m, step: 0)
+    s.players[1].bees[0] = .track(m, step: engine.length(m) - fromTop)
+    s.players[1].pollen = pollen
+    let w = Watch(face: .dance, effect: .advance(bee: 0), meadow: m)
+    s.watches![1] = w
+    return (withDice(s, dice), m, w)
+}
+
+@Test func aWatchGoesOffWhenAnotherHiveUsesItsFace() throws {
+    let engine = Engine(cards: cardSet)
+    let (s, m, w) = try danceSetup(engine)
+    let after = try engine.apply(.useDie(0, .advance(bee: 0)), by: 0, to: s)
+    // Seat 0's dance handed seat 1 the claim, with nobody asked anything.
+    #expect(after.phase == .playing && after.active == 0)
+    #expect(after.players[1].claimed == [m])
+    #expect(after.players[1].pollen == 3 - engine.rules.followCost)
+    #expect(after.players[1].stats.follows == 1)
+    #expect(after.followedBy == [1])
+    #expect(after.watch(of: 1) == w, "a watch stays set after it goes off")
+    #expect(after.watchFires == [WatchFire(seat: 1, watch: w, cost: engine.rules.followCost)])
+    // The claim sent seat 0's bee home too.
+    #expect(after.players[0].bees[0] == .home)
+}
+
+@Test func aWatchGoesOffForEveryDieWithItsFace() throws {
+    let engine = Engine(cards: cardSet)
+    let (s, m, _) = try danceSetup(engine, fromTop: 3, dice: [.dance, .dance], length: 4)
+    var t = try engine.apply(.useDie(0, .advance(bee: 0)), by: 0, to: s)
+    t = try engine.apply(.useDie(1, .advance(bee: 0)), by: 0, to: t)
+    #expect(t.players[1].bees[0] == .track(m, step: engine.length(m) - 1), "climbed twice")
+    #expect(t.players[1].pollen == 3 - 2 * engine.rules.followCost, "paid each time")
+    #expect(t.watchFires?.count == 2)
+}
+
+@Test func aWatchWaitsWhenItCantGoOff() throws {
+    let engine = Engine(cards: cardSet)
+    // No Pollen to pay: nothing happens and the watch stays.
+    let (poor, _, _) = try danceSetup(engine, pollen: 0)
+    let a = try engine.apply(.useDie(0, .advance(bee: 0)), by: 0, to: poor)
+    #expect(a.players[1].claimed.isEmpty && a.watch(of: 1) != nil && a.watchFires == [])
+    // Another face: nothing happens either.
+    var (s, _, _) = try danceSetup(engine)
+    s = withDice(s, [.nectar])
+    let b = try engine.apply(.useDie(0, .gather), by: 0, to: s)
+    #expect(b.players[1].claimed.isEmpty && b.watch(of: 1) != nil)
+}
+
+@Test func aClimbWatchOnlyClimbsTheMeadowItWasSetFor() throws {
+    let engine = Engine(cards: cardSet)
+    var (s, m, _) = try danceSetup(engine)
+    // Seat 1's bee has moved to another Dance track since the watch was set.
+    let other = try #require(s.table.first { $0 != m && engine.meadow($0).track == .waggleDance })
+    s.players[1].bees[0] = .track(other, step: 0)
+    let after = try engine.apply(.useDie(0, .advance(bee: 0)), by: 0, to: s)
+    #expect(after.players[1].bees[0] == .track(other, step: 0))
+    #expect(after.watchFires == [])
+}
+
+@Test func aWatchChangedDuringAnotherTurnCountsAtOnce() throws {
+    let engine = Engine(cards: cardSet)
+    var (s, _, _) = try danceSetup(engine, dice: [.dance, .nectar])
+    // Seat 1 sees seat 0's Nectar die and switches to watching Nectar mid-turn.
+    let nectar = Watch(face: .nectar, effect: .gather)
+    #expect(engine.watchActions(for: 1, in: s).contains(.watch(nectar)))
+    s = try engine.apply(.watch(nectar), by: 1, to: s)
+    #expect(s.watch(of: 1) == nectar && s.active == 0)
+    s = try engine.apply(.useDie(1, .gather), by: 0, to: s)
+    #expect(s.watchFires?.map(\.seat) == [1])
+}
+
+@Test func watchesOfferEverythingButMeadowPowers() throws {
+    let engine = Engine(cards: cardSet)
+    let s = try startedWatching(engine)
+    let sets = engine.legalActions(in: s, for: 0).filter(\.isWatch)
+    #expect(!sets.isEmpty)
+    // Gathering both resources, flying and growing are all offered; meadow powers never are.
+    let faces = Set(sets.compactMap { if case .watch(let w?) = $0 { w.face } else { nil } })
+    #expect(faces.isSuperset(of: [.fly, .nectar, .pollen, .garden]))
+    for case .watch(let w?) in sets {
+        if case .fly(_, _, let power) = w.effect { #expect(power == nil) }
+        if case .usePower = w.effect { Issue.record("a watch can't use a meadow power") }
+    }
+    let w = Watch(face: .pollen, effect: .gather)
+    let set = try engine.apply(.watch(w), by: 0, to: s)
+    #expect(set.watch(of: 0) == w)
+    #expect(engine.legalActions(in: set, for: 0).contains(.watch(nil)))
+    #expect(try engine.apply(.watch(nil), by: 0, to: set).watch(of: 0) == nil)
+    // Not anyone's watch before the missions are kept.
+    let fresh = engine.newGame(hives: Array(hiveIDs.prefix(2)), seed: 1, watches: true)
+    #expect(engine.watchActions(for: 1, in: fresh).isEmpty)
+}
+
+@Test func gamesWithoutWatchesOfferNone() throws {
+    let engine = Engine(cards: cardSet)
+    let s = try started(engine)
+    #expect(!s.usesWatches)
+    #expect(!engine.legalActions(in: s, for: 0).contains { $0.isWatch })
+    #expect(engine.watchActions(for: 1, in: s).isEmpty)
+    #expect(throws: EngineError.self) { try engine.apply(.watch(Watch(face: .pollen, effect: .gather)), by: 1, to: s) }
+}
+
+@Test func anOnlineWatchGameNeverStopsToFollow() throws {
+    let engine = Engine(cards: cardSet)
+    var s = engine.newOnlineGame(hives: Array(hiveIDs.prefix(3)), seed: 7, followEachDie: false, watches: true)
+    #expect(s.usesWatches && !s.followsAfterTurn)
+    var chooser = SeededRandom(seed: 70)
+    var moves = 0
+    while let seat = s.decider, moves < 20_000 {
+        #expect(!s.phase.isFollowing)
+        s = try engine.apply(randomAction(engine, s, seat, &chooser), by: seat, to: s)
+        moves += 1
+    }
+    #expect(s.isOver)
+}
+
+@Test(arguments: 2...5)
+func randomWatchGamesAlwaysFinish(players: Int) async {
+    let engine = Engine(cards: cardSet)
+    let games = await inParallel(TestDepth.seeds(200)) { seed in
+        playRandomGame(engine, players: players, seed: seed &+ 70_000, check: seed <= 30, watches: true)
+    }
+    var fired = 0
+    for (seed, s) in zip(TestDepth.seeds(200), games) {
+        #expect(s.result.map { !$0.winners.isEmpty } == true, "seed \(seed) never ended")
+        fired += s.players.map(\.stats.follows).reduce(0, +)
+    }
+    #expect(fired > 0, "no watch ever went off")
+}
+
+@Test func aWatchChangeFromAnotherPhoneIsAppliedOnce() throws {
+    let engine = Engine(cards: cardSet)
+    var match = OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(3)), names: ["A", "B", "C"],
+                                    seed: 3, followEachDie: false, watches: true, now: .now)
+    var host = OnlineHost(engine: engine, match: match)
+    for seat in 0..<3 { try host.receive(SeatMove(seat: seat, action: .keepMission(0), move: host.match.moves), from: seat, now: .now) }
+    match = host.match
+    #expect(match.state.active == 0)
+    // Seat 2 changes its watch from its own phone in the middle of seat 0's turn.
+    let w = Watch(face: .nectar, effect: .gather)
+    let side = SeatMove(seat: 2, action: .watch(w), move: 0)
+    #expect(try host.receiveSide(side, from: 2, id: "x1", now: .now))
+    #expect(host.match.state.watch(of: 2) == w)
+    #expect(host.match.moves == match.moves + 1 && host.match.recent.last?.action == .watch(w))
+    // The same exchange again: nothing happens.
+    #expect(try host.receiveSide(side, from: 2, id: "x1", now: .now) == false)
+    #expect(host.match.moves == match.moves + 1)
+    // Only watches come this way, and only for the sender's own seat.
+    #expect(throws: OnlineError.self) { _ = try host.receiveSide(SeatMove(seat: 2, action: .endTurn, move: 0), from: 2, id: "x2", now: .now) }
+    #expect(throws: OnlineError.self) { _ = try host.receiveSide(SeatMove(seat: 1, action: .watch(w), move: 0), from: 2, id: "x3", now: .now) }
+    // The turn and its clock carry on.
+    #expect(host.match.state.decider == 0 && host.match.since == match.since)
+}

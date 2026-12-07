@@ -101,9 +101,9 @@ struct PlayScreen: View {
         }
         .onlineGameCover(online, enabled: !showingOnline)
         .sheet(isPresented: $settingUp) {
-            NewGameView(cards: data.cards, onStart: { players in
+            NewGameView(cards: data.cards, onStart: { players, watches in
                 settingUp = false
-                let new = GameSession.new(cards: data.cards, players: players)
+                let new = GameSession.new(cards: data.cards, players: players, watches: watches)
                 saved = new
                 session = new
             }, onCancel: { settingUp = false })
@@ -161,7 +161,9 @@ struct PlayScreen: View {
             // -firstHive 0…4 gives the first player that hive (the others follow on), to look at each one.
             let firstHive = Int(args.firstIndex(of: "-firstHive").map { args[$0 + 1] } ?? "") ?? 0
             let hives = data.cards.hives
-            let s = GameSession.new(cards: data.cards, players: (0..<count).map { (names[$0], hives[($0 + firstHive) % hives.count].id) }, seed: 7)
+            // -watches: follow with watch tokens.
+            let s = GameSession.new(cards: data.cards, players: (0..<count).map { (names[$0], hives[($0 + firstHive) % hives.count].id) },
+                                    watches: args.contains("-watches"), seed: 7)
             switch demo {
             case "end": s.autoplay(); s.recordDemoFinish()
             case "game": s.autoplay(turns: 1)

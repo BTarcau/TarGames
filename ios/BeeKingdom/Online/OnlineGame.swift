@@ -25,26 +25,34 @@ final class OnlineGame: Identifiable {
     private let startingHive: String?
     /// How the player who starts the game wants following to work.
     private let startingFollowEachDie: Bool
+    /// The player who starts the game picked watch tokens instead of following.
+    private let startingWatches: Bool
 
     nonisolated let id: String
     var localSeat: Int { record.localSeat ?? 0 }
+    /// The game is on this phone now, so its moves can be made here.
+    var isLocalTurn: Bool { record.isLocalTurn }
     var deadline: Date? { match?.deadline }
     var isSetUp: Bool { match != nil }
     var transportName: String { transport.name }
     var joinCode: String? { match?.joinCode }
 
     private var ticker: Task<Void, Never>?
+    /// Side moves (watch changes from the others' phones) applied here and still to be marked
+    /// done with the transport. Sent with the next save.
+    private var sideMovesToResolve: Set<String> = []
     /// Everyone agreed to end the game and this phone ended it: the hub takes it off the list.
     var onErased: (() -> Void)?
 
     init(record: MatchRecord, transport: MatchTransport, cards: CardSet, startingHive: String? = nil,
-         startingFollowEachDie: Bool = true) {
+         startingFollowEachDie: Bool = true, startingWatches: Bool = false) {
         self.record = record
         self.id = record.id
         self.transport = transport
         self.engine = Engine(cards: cards)
         self.startingHive = startingHive
         self.startingFollowEachDie = startingFollowEachDie
+        self.startingWatches = startingWatches
         let names = record.participants.indices.map { "Player \($0 + 1)" }
         let placeholder = engine.newOnlineGame(hives: Array(cards.hives.prefix(record.participants.count).map(\.id)), seed: 1, followEachDie: true)
         session = GameSession(engine: engine, names: names, state: placeholder, viewer: record.localSeat)
@@ -85,13 +93,56 @@ final class OnlineGame: Identifiable {
             problem = "This game was saved by a newer version of the app. Update Bee Kingdom to carry on."
             return
         }
-        match = m
+        // While this phone holds the game its own copy is the latest: a copy from the network
+        // with fewer moves (sent before this phone's last move was saved) doesn't replace it.
+        if r.isLocalTurn, let current = match, m.moves < current.moves {
+            // keep `current`
+        } else {
+            match = m
+        }
         if r.isLocalTurn {
             let answered = applyPendingEnd()
             let stepped = hostStep()
-            if answered || stepped { Task { await submit() } }
+            let side = absorbSideMoves(r)
+            if (answered || stepped || side) && !sending { Task { await submit() } }
         }
         publish()
+    }
+
+    // MARK: - Side moves: watch changes from a phone not holding the game
+
+    /// Applies the watch changes the others sent while this phone holds the game. Returns
+    /// whether there's anything to save (new changes, or old ones still to mark done).
+    private func absorbSideMoves(_ r: MatchRecord) -> Bool {
+        guard r.isLocalTurn, let m = match, !r.sideMoves.isEmpty else { return !sideMovesToResolve.isEmpty }
+        var host = OnlineHost(engine: engine, match: m)
+        for side in r.sideMoves {
+            sideMovesToResolve.insert(side.id)
+            guard let move = try? JSONDecoder().decode(SeatMove.self, from: side.data) else { continue }
+            // One that can't be applied (the game ended, say) is marked done all the same.
+            _ = try? host.receiveSide(move, from: side.seat ?? move.seat, id: side.id, now: .now)
+        }
+        if host.match != m { match = host.match }
+        return !sideMovesToResolve.isEmpty
+    }
+
+    /// From a phone not holding the game: sends a watch change to the one that is. It shows here
+    /// at once and comes back in the game once that phone has applied it.
+    private func sendSideMove(_ action: Action) -> Bool {
+        guard var m = match, let next = try? engine.apply(action, by: localSeat, to: m.state),
+              let data = try? JSONEncoder().encode(SeatMove(seat: localSeat, action: action, move: m.moves)) else { return false }
+        m.state = next
+        match = m
+        publish()
+        Task {
+            do {
+                try await transport.sendSideMove(data, in: id)
+            } catch {
+                problem = "Your watch change couldn't be sent: \(error.localizedDescription)"
+                if let fresh = try? await transport.reload(id) { load(fresh) }
+            }
+        }
+        return true
     }
 
     private func setUp() {
@@ -102,7 +153,8 @@ final class OnlineGame: Identifiable {
             p.isLocal ? transport.playerName : (p.name ?? "Player \(seat + 1)")
         }
         match = OnlineHost.newMatch(engine: engine, hives: Array(hives.prefix(n)), names: names,
-                                    seed: .random(in: 1...UInt64.max), followEachDie: startingFollowEachDie, now: .now)
+                                    seed: .random(in: 1...UInt64.max), followEachDie: startingFollowEachDie,
+                                    watches: startingWatches, now: .now)
         match?.joinCode = record.code.map { JoinCode.text(players: n, code: $0) }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-shortLimits") {
@@ -121,6 +173,8 @@ final class OnlineGame: Identifiable {
 
     /// Makes this phone's move. Returns false if it can't be made now.
     func send(_ action: Action) -> Bool {
+        // A watch can change at any time: from another phone's turn it goes as a side move.
+        if action.isWatch && !record.isLocalTurn { return sendSideMove(action) }
         guard var m = match, record.isLocalTurn else { return false }
         var host = OnlineHost(engine: engine, match: m)
         do {
@@ -162,6 +216,12 @@ final class OnlineGame: Identifiable {
         defer { sending = false }
         do {
             let data = try m.encoded()
+            // Watch changes from the others, applied here: saved and marked done first.
+            if !sideMovesToResolve.isEmpty {
+                let ids = Array(sideMovesToResolve)
+                try await transport.resolveSideMoves(ids, data: data, in: id)
+                sideMovesToResolve.subtract(ids)
+            }
             if m.isEndedEarly {
                 // No winner: every seat counts as tied with Game Center. Then it comes off
                 // everyone's list (the other phones remove it when they hear it ended).
@@ -179,7 +239,14 @@ final class OnlineGame: Identifiable {
             }
             problem = nil
             notice = nil
-            if let fresh = try? await transport.reload(id) { record = fresh }
+            if let fresh = try? await transport.reload(id) {
+                record = fresh
+                // Watch changes that arrived while this was saving, or a newer copy saved meanwhile.
+                if fresh.isLocalTurn, absorbSideMoves(fresh) || match != m {
+                    publish()
+                    if !sideMovesToResolve.isEmpty || match != m { Task { await submit() } }
+                }
+            }
         } catch {
             // The game moved on without this phone (the turn timed out while the app was away,
             // or it was showing an old copy): show the game as Game Center has it now, rather
@@ -227,7 +294,10 @@ final class OnlineGame: Identifiable {
         if ProcessInfo.processInfo.arguments.contains("-onlineAutoplay"), isMyDecision {
             let moves = m.moves
             Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(700))
+                // `-autoplayDelay ms`: slower, to act from another phone in the middle of a turn.
+                let args = ProcessInfo.processInfo.arguments
+                let delay = args.firstIndex(of: "-autoplayDelay").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } ?? 700
+                try? await Task.sleep(for: .milliseconds(delay))
                 guard let self, self.match?.moves == moves, self.isMyDecision else { return }
                 self.session.autoplayStep()
             }

@@ -1,2 +1,8 @@
 /* Game Center reminder sent with the Remind button on the table. */
 "REMINDER" = "Your move is waiting in Bee Kingdom.";
+
+/* Game Center exchange: another player changed their watch while it's your turn (applied by the app, no action needed). */
+"WATCH_CHANGED" = "A player changed their watch in Bee Kingdom.";
+
+/* Game Center exchange reply: the watch change was applied. */
+"WATCH_APPLIED" = "Watch changed.";

@@ -33,7 +33,8 @@ public struct Engine: Sendable {
     // MARK: - Setup
 
     /// A new game. `hives` are hive ids from cards.json, one per player, in seat order (1–5 players).
-    public func newGame(hives: [String], seed: UInt64) -> GameState {
+    /// `watches`: follow with watch tokens instead of being asked after each die (see Watch.swift).
+    public func newGame(hives: [String], seed: UInt64, watches: Bool = false) -> GameState {
         precondition((1...cards.hives.count).contains(hives.count), "1 to \(cards.hives.count) players")
         var rng = SeededRandom(seed: seed)
         var deck = cards.meadows.map(\.num)
@@ -56,18 +57,29 @@ public struct Engine: Sendable {
         var table: [Int] = []
         for _ in 0..<min(hives.count + rules.extraMeadows, deck.count) { table.append(deck.removeLast()) }
 
-        return GameState(players: players, table: table, deck: deck,
-                         phase: .choosingMission(seat: 0), active: 0, dice: [], pressUsed: false,
-                         turn: 0, finalRound: false, firstToTarget: nil, followedBy: [], onceUsed: [],
-                         result: nil, rng: rng)
+        var s = GameState(players: players, table: table, deck: deck,
+                          phase: .choosingMission(seat: 0), active: 0, dice: [], pressUsed: false,
+                          turn: 0, finalRound: false, firstToTarget: nil, followedBy: [], onceUsed: [],
+                          result: nil, rng: rng)
+        if watches {
+            s.watches = Array(repeating: nil, count: players.count)
+            s.watchFires = []
+        }
+        return s
     }
 
     // MARK: - Scores
 
-    /// Points on the table right now: hive level plus claimed meadows (missions count only at the end).
+    /// Points on the table right now: hive level plus claimed meadows (the secret mission isn't in it).
     public func score(_ p: PlayerState) -> Int {
         let level = p.nestStrength.map { nestLevel($0, p.level).points } ?? cards.levels[p.level].points
         return level + p.claimed.reduce(0) { $0 + value($1) }
+    }
+
+    /// Points that count toward the target: the table score plus the kept mission's bonus if it
+    /// is met right now. 18 on the table and a met 3-point mission reaches 21.
+    public func targetScore(_ seat: Int, in s: GameState) -> Int {
+        score(s.players[seat]) + missionPoints(for: seat, in: s)
     }
 
     // MARK: - Legal actions
@@ -108,6 +120,7 @@ public struct Engine: Sendable {
                     }
                 }
             }
+            out += watchActions(for: seat, in: s)
             out.append(.endTurn)
             return out
         }
@@ -116,6 +129,8 @@ public struct Engine: Sendable {
     /// Whether `action` is legal for `seat` now. Faster than searching `legalActions` for rerolls
     /// and the Honey Press, which have many variations.
     public func isLegal(_ action: Action, in s: GameState, for seat: Int) -> Bool {
+        // Watches change at any time, from any hive (see Watch.swift).
+        if case .watch(let w) = action { return canSetWatch(w, by: seat, in: s) }
         guard s.decider == seat else { return false }
         switch (s.phase, action) {
         case (.playing, .reroll(let dice)):
@@ -228,7 +243,7 @@ public struct Engine: Sendable {
     /// The state after `seat` takes `action`. Throws if it isn't legal.
     public func apply(_ action: Action, by seat: Int, to state: GameState) throws -> GameState {
         if state.isOver { throw EngineError.gameOver }
-        guard state.decider == seat else { throw EngineError.notYourTurn }
+        guard state.decider == seat || action.isWatch else { throw EngineError.notYourTurn }
         guard isLegal(action, in: state, for: seat) else { throw EngineError.illegal(action) }
         var s = state
 
@@ -248,7 +263,9 @@ public struct Engine: Sendable {
             let anyAction = resolve(effect, face: face, ctx: PowerContext(seat: seat, die: i, depth: 0), in: &s)
             checkTarget(&s, actor: seat)
             // Orange Grove: the others follow the action it took, for free.
-            if s.followsAfterTurn {
+            if s.usesWatches {
+                fireWatches(anyAction ?? face, free: anyAction != nil, in: &s)
+            } else if s.followsAfterTurn {
                 // Online, following after the turn: the others decide then, all of its dice at once.
                 s.online!.offers.append(FollowOffer(face: anyAction ?? face, cost: followCost(free: anyAction != nil, s)))
             } else {
@@ -292,6 +309,9 @@ public struct Engine: Sendable {
 
         case .letWaspGo:
             letWaspGo(&s)
+
+        case .watch(let w):
+            s.watches![seat] = w
         }
         return s
     }
@@ -326,6 +346,7 @@ public struct Engine: Sendable {
         s.freeRerollUsed = nil
         s.followedBy = []
         s.onceUsed = []
+        if s.usesWatches { s.watchFires = [] }
         if s.players[seat].isNest {
             // The wasps roll one die at a time as their turn plays out.
             s.dice = []
@@ -340,6 +361,9 @@ public struct Engine: Sendable {
     }
 
     func endTurn(_ s: inout GameState) {
+        // Bees flying home (or staying out) can meet a mission at the end of a turn.
+        checkTarget(&s, actor: s.active)
+        if s.isOver { return }
         let next = (s.active + 1) % s.players.count
         // Out of meadows: nothing left to claim, so this round is the last.
         if s.table.isEmpty && s.deck.isEmpty { s.finalRound = true }
@@ -394,7 +418,7 @@ public struct Engine: Sendable {
     func checkTarget(_ s: inout GameState, actor: Int) {
         if s.isOver { return }
         if s.solo != nil { checkSoloTarget(&s, actor: actor); return }
-        let reached = s.players.indices.filter { score(s.players[$0]) >= cards.target }
+        let reached = s.players.indices.filter { targetScore($0, in: s) >= cards.target }
         guard !reached.isEmpty else { return }
         s.finalRound = true
         if s.firstToTarget == nil { s.firstToTarget = reached.contains(actor) ? actor : reached[0] }

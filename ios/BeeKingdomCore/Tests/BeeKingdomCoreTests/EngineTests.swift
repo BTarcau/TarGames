@@ -26,6 +26,17 @@ func tableMeadow(_ engine: Engine, _ s: GameState, track: ClaimTrack) -> Int? {
 
 func missionIndex(_ name: String) -> Int { cardSet.missions.firstIndex { $0.name == name }! }
 
+/// Meadows off the table worth exactly `total` points together (largest first).
+func meadowsWorth(_ total: Int, in s: GameState) -> [Int] {
+    var left = total, out: [Int] = []
+    for m in cardSet.meadows.filter({ !s.table.contains($0.num) }).sorted(by: { $0.points! > $1.points! }) where m.points! <= left {
+        out.append(m.num); left -= m.points!
+        if left == 0 { break }
+    }
+    precondition(left == 0)
+    return out
+}
+
 // MARK: - Card data
 
 @Test func everyMeadowHasNumbersAndAPower() {
@@ -391,13 +402,44 @@ func missionIndex(_ name: String) -> Int { cardSet.missions.firstIndex { $0.name
     #expect(engine.missionPoints(for: 0, in: s) == 3)
 }
 
+@Test func aMetMissionCountsTowardTheTarget() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try started(engine, players: 2)
+    for p in s.players.indices { s.players[p].mission = nil }
+    // Seat 0: 18 points on the table and Big Bouquet (+3), met with the most meadows.
+    s.players[0].claimed = meadowsWorth(18, in: s)
+    s.players[0].level = 0
+    let table = engine.score(s.players[0])
+    try #require(table < cardSet.target && table + 3 >= cardSet.target, "table score \(table)")
+    s.players[0].mission = missionIndex("Big Bouquet")
+    #expect(engine.targetScore(0, in: s) == table + 3)
+    s = try engine.apply(.endTurn, by: 0, to: s)
+    #expect(s.finalRound && s.firstToTarget == 0)
+    s = try engine.apply(.endTurn, by: 1, to: s)
+    let result = try #require(s.result)
+    #expect(result.winners == [0] && result.scores[0] == table + 3)
+}
+
+@Test func anUnmetMissionDoesNotCount() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try started(engine, players: 2)
+    s.players[0].claimed = meadowsWorth(18, in: s)
+    s.players[0].level = 0
+    s.players[0].mission = missionIndex("Quiet Corner")    // seat 0 has the most meadows: not met
+    s.players[1].mission = nil
+    #expect(engine.targetScore(0, in: s) == engine.score(s.players[0]))
+    s = try engine.apply(.endTurn, by: 0, to: s)
+    #expect(!s.finalRound)
+}
+
 @Test func reachingTheTargetFinishesTheRound() throws {
     let engine = Engine(cards: cardSet)
     var s = try started(engine, players: 3)
     for p in s.players.indices { s.players[p].pollen = 0; s.players[p].mission = nil }
     // Seat 1 is one step from a meadow that takes it past the target.
     let m = try #require(tableMeadow(engine, s, track: .buzz))
-    s.players[1].claimed = cardSet.meadows.filter { !s.table.contains($0.num) && $0.points == 7 }.prefix(3).map(\.num)
+    s.players[1].level = 0
+    s.players[1].claimed = meadowsWorth(cardSet.target - engine.value(m), in: s)
     s.players[1].bees[0] = .track(m, step: engine.length(m) - 1)
     s = try engine.apply(.endTurn, by: 0, to: s)
     #expect(s.firstToTarget == nil)
@@ -497,9 +539,9 @@ func inParallel<T: Sendable>(_ seeds: some Sequence<UInt64>, _ body: @escaping @
     }
 }
 
-func playRandomGame(_ engine: Engine, players: Int, seed: UInt64, check: Bool = false,
+func playRandomGame(_ engine: Engine, players: Int, seed: UInt64, check: Bool = false, watches: Bool = false,
                      used: UnsafeMutablePointer<Set<Int>>? = nil) -> GameState {
-    var s = engine.newGame(hives: Array(hiveIDs.prefix(players)), seed: seed)
+    var s = engine.newGame(hives: Array(hiveIDs.prefix(players)), seed: seed, watches: watches)
     var chooser = SeededRandom(seed: seed &* 31 &+ 5)
     var moves = 0
     while let seat = s.decider {
@@ -524,6 +566,12 @@ func playRandomGame(_ engine: Engine, players: Int, seed: UInt64, check: Bool = 
             return s
         }
         if check { checkInvariants(engine, s, seed: seed) }
+        // Watch games: now and then someone not on turn changes their watch.
+        if s.usesWatches, !s.isOver, chooser.int(below: 6) == 0 {
+            let who = chooser.int(below: s.players.count)
+            let changes = engine.watchActions(for: who, in: s)
+            if !changes.isEmpty { s = try! engine.apply(changes[chooser.int(below: changes.count)], by: who, to: s) }
+        }
     }
     return s
 }
@@ -546,6 +594,7 @@ func randomAction(_ engine: Engine, _ s: GameState, _ seat: Int, _ rng: inout Se
         case .pass: return 7
         case .rerollWasp: return 9
         case .letWaspGo: return 10
+        case .watch: return 11
         }
     }
     // Climb a track a third of the time when possible, or aimless play takes thousands of turns.
@@ -607,7 +656,7 @@ func randomGamesAlwaysFinishWithAWinner(players: Int) async {
         guard let result = s.result else { Issue.record("seed \(seed) never ended"); return }
         #expect(!result.winners.isEmpty)
         #expect(result.scores.indices.contains(result.winners[0]))
-        let reachedTarget = s.players.contains { engine.score($0) >= engine.cards.target }
+        let reachedTarget = s.firstToTarget != nil   // a met mission can count, then stop being met
         #expect(reachedTarget || (s.table.isEmpty && s.deck.isEmpty), "seed \(seed) ended early")
     }
 }

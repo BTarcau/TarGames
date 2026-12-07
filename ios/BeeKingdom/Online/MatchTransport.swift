@@ -32,9 +32,23 @@ struct MatchRecord: Identifiable, Hashable, Sendable {
     var isOver: Bool
     /// The join code it was started with, if any.
     var code: Int?
+    /// Side moves waiting for the phone holding the game to apply them (watch changes sent from
+    /// the others' phones mid-turn, as Game Center exchanges). Only filled in for that phone.
+    var sideMoves: [SideMove] = []
 
     var localSeat: Int? { participants.firstIndex(where: \.isLocal) }
     var isLocalTurn: Bool { currentSeat != nil && currentSeat == localSeat }
+}
+
+/// A move sent from a phone that isn't holding the game, for the one that is to apply: a watch
+/// change mid-turn (a Game Center exchange).
+struct SideMove: Hashable, Sendable {
+    /// The exchange's id, so it's applied once.
+    var id: String
+    /// The sender's seat, as the transport knows it (nil if it can't tell).
+    var seat: Int?
+    /// A `SeatMove`, JSON.
+    var data: Data
 }
 
 enum MatchEvent: Sendable {
@@ -44,6 +58,8 @@ enum MatchEvent: Sendable {
     case ended(MatchRecord)
     /// The local player accepted an invite or opened a match from Game Center's own screens.
     case opened(MatchRecord)
+    /// Another phone sent a side move (a watch change) to this one, which holds the game.
+    case sideMove(MatchRecord)
 }
 
 enum MatchTransportError: LocalizedError {
@@ -87,6 +103,11 @@ protocol MatchTransport: AnyObject {
     func pass(_ data: Data, in id: String, to seat: Int, timeout: TimeInterval, message: String) async throws
     /// Saves the finished game. `winners` are seats.
     func end(_ data: Data, in id: String, winners: [Int]) async throws
+    /// Sends a side move to the phone holding the game, from a phone that isn't.
+    func sendSideMove(_ data: Data, in id: String) async throws
+    /// On the phone holding the game: saves `data` (with the side moves applied) and marks those
+    /// side moves done, so they aren't sent again.
+    func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws
     /// A nudge notification to `seat`'s phone.
     func remind(seat: Int, in id: String) async throws
     /// The local player leaves the game.
