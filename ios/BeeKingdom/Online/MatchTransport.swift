@@ -107,7 +107,7 @@ protocol MatchTransport: AnyObject {
     func sendSideMove(_ data: Data, in id: String) async throws
     /// On the phone holding the game: saves `data` (with the side moves applied) and marks those
     /// side moves done, so they aren't sent again.
-    func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws
+    func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws -> Set<String>
     /// A nudge notification to `seat`'s phone.
     func remind(seat: Int, in id: String) async throws
     /// The local player leaves the game.

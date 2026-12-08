@@ -133,11 +133,12 @@ final class LocalTransport: MatchTransport {
         store(s)
     }
 
-    func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws {
+    func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws -> Set<String> {
         guard var s = load(id), s.current == seat(in: s) else { throw MatchTransportError.notYourTurn }
         s.data = data
         s.side = (s.side ?? []).filter { !ids.contains($0.id) }
         store(s)
+        return Set(ids)
     }
 
     func remind(seat: Int, in id: String) async throws {

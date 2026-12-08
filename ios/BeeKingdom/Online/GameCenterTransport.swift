@@ -134,7 +134,9 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
                                      arguments: [], timeout: Self.sideMoveTimeout)
     }
 
-    func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws {
+    /// Returns the ones now done with: resolved, or no longer in the match at all. One this phone
+    /// has answered that Game Center hasn't marked complete yet waits for the next save.
+    func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws -> Set<String> {
         var m = try await matchToWrite(id)
         let me = GKLocalPlayer.local.gamePlayerID
         // Exchanges sent to this phone need its reply before they count as complete.
@@ -149,8 +151,10 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
         }
         if replied { m = try await matchToWrite(id) }
         let done = (m.completedExchanges ?? []).filter { ids.contains($0.exchangeID) }
-        try await m.saveMergedMatch(data, withResolvedExchanges: done)
+        if !done.isEmpty { try await m.saveMergedMatch(data, withResolvedExchanges: done) }
         matches[id] = m
+        let waiting = Set((m.activeExchanges ?? []).map(\.exchangeID))
+        return Set(ids).subtracting(waiting)
     }
 
     /// How long a side move waits for the phone holding the game before Game Center drops it.

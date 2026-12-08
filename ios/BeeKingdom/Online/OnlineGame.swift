@@ -100,11 +100,13 @@ final class OnlineGame: Identifiable {
         } else {
             match = m
         }
+        // The game is on another phone now, so whatever went wrong sending from here is over.
+        if !r.isLocalTurn && !sending { problem = nil }
         if r.isLocalTurn {
             let answered = applyPendingEnd()
             let stepped = hostStep()
             let side = absorbSideMoves(r)
-            if (answered || stepped || side) && !sending { Task { await submit() } }
+            if answered || stepped || side { Task { await submit() } }
         }
         publish()
     }
@@ -209,55 +211,81 @@ final class OnlineGame: Identifiable {
         return changed
     }
 
-    /// Saves the game with Game Center and hands the turn to whoever decides next.
+    /// Saves the game with Game Center and hands the turn to whoever decides next. One send at a
+    /// time: asked again while sending, it sends once more when the first is done, with the
+    /// latest game.
     func submit() async {
-        guard let m = match else { return }
+        if sending { submitAgain = true; return }
         sending = true
         defer { sending = false }
-        do {
-            let data = try m.encoded()
-            // Watch changes from the others, applied here: saved and marked done first.
-            if !sideMovesToResolve.isEmpty {
-                let ids = Array(sideMovesToResolve)
-                try await transport.resolveSideMoves(ids, data: data, in: id)
-                sideMovesToResolve.subtract(ids)
-            }
-            if m.isEndedEarly {
-                // No winner: every seat counts as tied with Game Center. Then it comes off
-                // everyone's list (the other phones remove it when they hear it ended).
-                try await transport.end(data, in: id, winners: Array(record.participants.indices))
-                try? await transport.remove(id)
-                onErased?()
+        repeat {
+            submitAgain = false
+            await sendOnce()
+        } while submitAgain && problem == nil && record.isLocalTurn
+    }
+
+    /// Asked to send while a send was going: once more when it's done.
+    private var submitAgain = false
+
+    private func sendOnce() async {
+        // Game Center sometimes can't be reached for a moment: try again twice before saying so.
+        for attempt in 0..<3 {
+            guard let m = match else { return }
+            do {
+                try await send(m)
                 return
-            } else if let result = m.state.result {
-                try await transport.end(data, in: id, winners: result.winners)
-            } else if let next = m.state.decider, next != localSeat {
-                let timeout = max(60, (m.deadline ?? .now).timeIntervalSinceNow)
-                try await transport.pass(data, in: id, to: next, timeout: timeout, message: message(for: next, in: m))
-            } else {
-                try await transport.save(data, in: id)
-            }
-            problem = nil
-            notice = nil
-            if let fresh = try? await transport.reload(id) {
-                record = fresh
-                // Watch changes that arrived while this was saving, or a newer copy saved meanwhile.
-                if fresh.isLocalTurn, absorbSideMoves(fresh) || match != m {
-                    publish()
-                    if !sideMovesToResolve.isEmpty || match != m { Task { await submit() } }
+            } catch {
+                // The game moved on without this phone (the turn timed out while the app was away,
+                // or it was showing an old copy): show the game as Game Center has it now, rather
+                // than retrying a move that can't be sent.
+                if let fresh = try? await transport.reload(id), !fresh.isLocalTurn {
+                    problem = nil
+                    if let sent = fresh.data.isEmpty ? nil : try? OnlineMatch.decoded(from: fresh.data), sent.moves < m.moves {
+                        notice = "The game moved on while you were away, so that move wasn't sent. This is the game as it is now."
+                    }
+                    load(fresh)
+                    return
                 }
+                if attempt < 2 {
+                    try? await Task.sleep(for: .seconds(2 * (attempt + 1)))
+                    continue
+                }
+                problem = "Couldn't send your move: \(error.localizedDescription)"
             }
-        } catch {
-            // The game moved on without this phone (the turn timed out while the app was away,
-            // or it was showing an old copy): show the game as Game Center has it now, rather
-            // than retrying a move that can't be sent.
-            if let fresh = try? await transport.reload(id), !fresh.isLocalTurn {
-                problem = nil
-                notice = "The game moved on while you were away, so that move wasn't sent. This is the game as it is now."
-                load(fresh)
-                return
+        }
+    }
+
+    private func send(_ m: OnlineMatch) async throws {
+        let data = try m.encoded()
+        // Watch changes from the others, applied here: saved and marked done first.
+        if !sideMovesToResolve.isEmpty {
+            let done = try await transport.resolveSideMoves(Array(sideMovesToResolve), data: data, in: id)
+            sideMovesToResolve.subtract(done)
+        }
+        if m.isEndedEarly {
+            // No winner: every seat counts as tied with Game Center. Then it comes off
+            // everyone's list (the other phones remove it when they hear it ended).
+            try await transport.end(data, in: id, winners: Array(record.participants.indices))
+            try? await transport.remove(id)
+            onErased?()
+            return
+        } else if let result = m.state.result {
+            try await transport.end(data, in: id, winners: result.winners)
+        } else if let next = m.state.decider, next != localSeat {
+            let timeout = max(60, (m.deadline ?? .now).timeIntervalSinceNow)
+            try await transport.pass(data, in: id, to: next, timeout: timeout, message: message(for: next, in: m))
+        } else {
+            try await transport.save(data, in: id)
+        }
+        problem = nil
+        notice = nil
+        if let fresh = try? await transport.reload(id) {
+            record = fresh
+            // Watch changes that arrived while this was saving, or moves made meanwhile.
+            if fresh.isLocalTurn, absorbSideMoves(fresh) || match != m {
+                publish()
+                submitAgain = true
             }
-            problem = "Couldn't send your move: \(error.localizedDescription)"
         }
     }
 
