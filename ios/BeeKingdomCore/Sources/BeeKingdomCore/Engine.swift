@@ -104,7 +104,7 @@ public struct Engine: Sendable {
             var seen = Set<Face>()
             for i in unused where seen.insert(s.dice[i].face).inserted {
                 let ctx = PowerContext(seat: seat, die: i, depth: 0)
-                out += effects(for: s.dice[i].face, ctx: ctx, in: s).map { .useDie(i, $0) }
+                out += usefulEffects(for: s.dice[i].face, ctx: ctx, in: s).map { .useDie(i, $0) }
             }
             if p.nectar >= rerollPrice(s) {
                 out += subsets(of: unused).map { .reroll($0) }
@@ -143,7 +143,7 @@ public struct Engine: Sendable {
                 && s.dice[die].face != face
         case (.playing, .useDie(let i, let effect)):
             guard s.dice.indices.contains(i), !s.dice[i].used else { return false }
-            return effects(for: s.dice[i].face, ctx: PowerContext(seat: seat, die: i, depth: 0), in: s).contains(effect)
+            return usefulEffects(for: s.dice[i].face, ctx: PowerContext(seat: seat, die: i, depth: 0), in: s).contains(effect)
         case (.following(let face, _, let cost), .follow(let effect)):
             return followEffects(face, seat: seat, cost: cost, in: s).contains(effect)
         default:
@@ -424,7 +424,34 @@ public struct Engine: Sendable {
     func followEffects(_ face: Face, seat: Int, cost: Int, in s: GameState) -> [Effect] {
         var paid = s
         paid.players[seat].pollen -= cost
-        return effects(for: face, ctx: PowerContext(seat: seat, die: nil, depth: 0), in: paid)
+        let ctx = PowerContext(seat: seat, die: nil, depth: 0)
+        // Paying to follow and getting back only what was paid (1 Pollen for 1 Pollen) is no move.
+        return effects(for: face, ctx: ctx, in: paid).filter { changes($0, face: face, ctx: ctx, from: paid, comparedTo: s) }
+    }
+
+    /// What a die can do for its owner on their turn, leaving out moves that change nothing
+    /// (gathering with nowhere to gather from, a power with nothing to act on).
+    func usefulEffects(for face: Face, ctx: PowerContext, in s: GameState) -> [Effect] {
+        effects(for: face, ctx: ctx, in: s).filter { changes($0, face: face, ctx: ctx, from: s, comparedTo: s) }
+    }
+
+    /// Whether doing `effect` from `start` leaves the game any different from `before`: anything
+    /// at all on the table, in a hive or in the deck. Who followed, the tallies, and a once-a-turn
+    /// power marked used don't count, so using one up for nothing is no move either.
+    func changes(_ effect: Effect, face: Face, ctx: PowerContext, from start: GameState, comparedTo before: GameState) -> Bool {
+        var after = start
+        // A power that hands over another action is a move in itself.
+        if resolve(effect, face: face, ctx: ctx, in: &after) != nil { return true }
+        // Anything left to chance (a reroll, a card drawn) is a move, whatever it happens to give.
+        if after.rng != start.rng { return true }
+        for i in after.players.indices where before.players.indices.contains(i) {
+            after.players[i].stats = before.players[i].stats
+        }
+        after.followedBy = before.followedBy
+        after.watchFires = before.watchFires
+        after.onceUsed = before.onceUsed
+        after.rng = before.rng
+        return after != before
     }
 
     /// Notes who reached the target first (the player acting, then seat order, if several at once).

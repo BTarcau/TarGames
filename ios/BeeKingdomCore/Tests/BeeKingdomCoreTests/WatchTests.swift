@@ -200,3 +200,23 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     for b in engine.watchOptions(for: 1, in: s).map(\.effect).compactMap(from) where watched.last != b { watched.append(b) }
     #expect(watched == [2, 1, 0, 3])
 }
+
+@Test func movesThatChangeNothingAreLeftOut() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try startedWatching(engine)
+    let pollenFlower = try #require(s.table.first { engine.meadow($0).res == .pollen })
+    // One bee on a Pollen flower: following a Pollen die pays 1 Pollen to gather 1 back.
+    s.players[1].bees = s.players[1].bees.map { _ in .home }
+    s.players[1].bees[0] = .flower(pollenFlower)
+    s.players[1].pollen = 2
+    #expect(!engine.followEffects(.pollen, seat: 1, cost: 1, in: s).contains(.gather))
+    #expect(!engine.watchCanGoOff(Watch(face: .pollen, effect: .gather), seat: 1, in: s))
+    // Two bees there: 2 back for 1 is a gain.
+    let other = try #require(s.table.first { $0 != pollenFlower && engine.meadow($0).res == .pollen })
+    s.players[1].bees[1] = .flower(other)
+    #expect(engine.followEffects(.pollen, seat: 1, cost: 1, in: s).contains(.gather))
+    // On your own turn, gathering Pollen with no bee on a Pollen flower is no move.
+    var mine = withDice(s, [.pollen])
+    mine.players[0].bees = mine.players[0].bees.map { _ in .home }
+    #expect(!engine.legalActions(in: mine, for: 0).contains(.useDie(0, .gather)))
+}

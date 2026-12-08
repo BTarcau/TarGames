@@ -89,6 +89,7 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int, now:
     let engine = Engine(cards: cardSet)
     var s = withDice(try onlineStarted(engine), [.nectar, .pollen])
     for seat in s.players.indices { s.players[seat].pollen = 5 }
+    s = try onPollenFlowers(engine, s)
     s = try engine.apply(.useDie(0, .gather), by: 0, to: s)
     // Nobody is asked during the turn.
     #expect(s.phase == .playing && s.decider == 0)
@@ -286,6 +287,7 @@ func randomOnlineGamesAlwaysFinish(players: Int) throws {
     let engine = Engine(cards: cardSet)
     var s = withDice(try onlineStarted(engine, eachDie: true), [.nectar, .pollen])
     for seat in s.players.indices { s.players[seat].pollen = 5 }
+    s = try onPollenFlowers(engine, s)
     s = try engine.apply(.useDie(0, .gather), by: 0, to: s)
     // Both others may follow the first die before the second is used.
     #expect(s.phase == .following(face: .nectar, queue: [1, 2], cost: 1))
@@ -353,4 +355,16 @@ func randomOnlineGamesAlwaysFinish(players: Int) throws {
     // Seat 2 leaves: once seat 1 agrees, that's everyone still in.
     host.answerEnd(by: 1, agree: true, stillIn: [0, 1])
     #expect(host.match.isEndedEarly)
+}
+
+/// Every hive with two bees on Pollen flowers and one at home, so gathering either (and following
+/// it, for 1 Pollen) gains something.
+func onPollenFlowers(_ engine: Engine, _ s: GameState) throws -> GameState {
+    var s = s
+    let flowers = s.table.filter { engine.meadow($0).res == .pollen }
+    try #require(flowers.count >= 2)
+    for seat in s.players.indices {
+        s.players[seat].bees = [.flower(flowers[0]), .flower(flowers[1]), .home]
+    }
+    return s
 }
