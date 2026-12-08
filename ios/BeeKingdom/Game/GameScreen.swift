@@ -186,6 +186,8 @@ struct GameScreen: View {
                     .transition(.opacity)
             }
         }
+        // The player's hive color around the edge of the screen, over the tray too.
+        .overlay { PlayerFrame(color: session.color(viewer)) }
         .onChange(of: session.claimTick) { stampClaim() }
         .onReceive(NotificationCenter.default.publisher(for: .deviceShaken)) { _ in throwDice() }
         .onChange(of: session.rerollTick) { throwRerolled() }
@@ -777,6 +779,11 @@ struct GameScreen: View {
                  sideWidth: wide ? sideWidth : nil,
                  inHand: wide ? AnyView(padInHand) : nil)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { trayTop = $0 }
+            // Plain paper under the floating tray's lower half, so the table doesn't show
+            // through the gap between it and the edge of the screen.
+            .background(alignment: .bottom) {
+                if !wide { Theme.background.frame(height: 80).ignoresSafeArea(edges: .bottom) }
+            }
             .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 

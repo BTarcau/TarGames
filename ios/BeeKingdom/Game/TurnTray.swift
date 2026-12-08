@@ -45,6 +45,9 @@ struct TurnTray: View {
     private var state: GameState { session.state }
     private var legal: [Action] { session.legal(for: seat) }
 
+    /// How far the phone's tray sits in from the edges of the screen.
+    static let inset: CGFloat = 8
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if needsThrow && !side { throwHint }
@@ -67,12 +70,18 @@ struct TurnTray: View {
                     .fill(Theme.panel)
                     .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.18), radius: 10, y: 2)
             } else {
-                UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
+                // Inset from the edges of the screen, so the player's frame shows all the way
+                // round; the bottom corners follow the screen's own.
+                let bottom = PlayerFrame.cornerRadius > 0 ? PlayerFrame.cornerRadius - Self.inset : 20
+                UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: bottom,
+                                       bottomTrailingRadius: bottom, topTrailingRadius: 24, style: .continuous)
                     .fill(Theme.panel)
                     .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.18), radius: 14, y: -3)
+                    .padding(.bottom, Self.inset)
                     .ignoresSafeArea(edges: .bottom)
             }
         }
+        .padding(.horizontal, side ? 0 : Self.inset)
         .overlay(alignment: .top) {
             if !side { Capsule().fill(Theme.Card.honeyLine.opacity(0.6)).frame(width: 40, height: 4).padding(.top, 5) }
         }
