@@ -1,8 +1,8 @@
 import AVFoundation
 import SwiftUI
 
-/// Bee Kingdom's sounds (made by design/make-sounds.py; the dice are real clacks recorded by
-/// Kenney, kenney.nl, CC0). They play as "ambient" audio: quiet
+/// Bee Kingdom's sounds (made by design/make-sounds.py; the dice, step and turn are real
+/// recordings by Kenney, kenney.nl, CC0). They play as "ambient" audio: quiet
 /// when the ring switch is on silent, and mixed with any music playing. Off with the Sound switch
 /// in the game menu (`Sound.isOn`).
 @MainActor

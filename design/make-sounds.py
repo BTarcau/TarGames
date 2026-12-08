@@ -3,14 +3,13 @@
 
     python3 design/make-sounds.py
 
-The dice are real recordings instead (die-1…die-6.wav): single clacks cut from Kenney's
-"Casino Audio" pack (kenney.nl, CC0), one played for each time a die hits the table.
+Some are real recordings instead, from Kenney's free packs (kenney.nl, CC0), chosen on
+design/sound-picker: the dice (die-1…die-6.wav, single clacks cut from "Casino Audio"), step
+("Impact Sounds", impactWood_light_000) and turn ("Interface Sounds", confirmation_001).
 
 buzz   a bee flying to a meadow
-step   a bee stepping up a claim track
 claim  a seal pressed down, then a little bell
 win    a rising run of bells
-turn   a two-note chime: it's your turn (online)
 """
 import os
 import wave
@@ -73,15 +72,18 @@ def save(name, s, peak=0.85):
         w.writeframes(data.tobytes())
 
 
-def buzz():
-    x = t(0.8)
+def buzz(seconds=1.9, flight=1.0):
+    """Flies over while the bee is in the air (`flight`), then drifts off, fading out."""
+    x = t(seconds)
     wobble = 1 + 0.035 * np.sin(2 * np.pi * 7 * x) + 0.02 * np.sin(2 * np.pi * 2.3 * x)
-    freq = 205 * wobble * (1 + 0.12 * np.sin(np.pi * x / 0.8))   # rises as it flies over, then settles
+    freq = 205 * wobble * (1 + 0.12 * np.sin(np.pi * np.minimum(x, flight) / flight))   # rises as it flies over
+    freq *= 1 - 0.06 * np.clip((x - flight) / (seconds - flight), 0, 1)               # then sinks away
     phase = 2 * np.pi * np.cumsum(freq) / RATE
     saw = sum(np.sin(k * phase) / k for k in range(1, 14))
     wings = 1 + 0.3 * np.sin(2 * np.pi * 47 * x)
-    shape = np.sin(np.pi * np.minimum(1, x / 0.8)) ** 0.6
-    return lowpass(saw * wings * shape, 2600)
+    rise = np.minimum(1, x / 0.12)
+    fall = np.where(x < flight * 0.8, 1, np.exp(-3.2 * (x - flight * 0.8) / (seconds - flight * 0.8)))
+    return lowpass(saw * wings * rise * fall, 2600)
 
 
 def step():
@@ -117,8 +119,6 @@ def turn():
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     save("buzz", buzz(), peak=0.5)
-    save("step", step(), peak=0.6)
     save("claim", claim())
     save("win", win())
-    save("turn", turn(), peak=0.7)
     print("wrote", sorted(os.listdir(OUT)))
