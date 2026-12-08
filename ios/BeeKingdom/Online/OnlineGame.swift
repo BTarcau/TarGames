@@ -140,7 +140,8 @@ final class OnlineGame: Identifiable {
             do {
                 try await transport.sendSideMove(data, in: id)
             } catch {
-                problem = "Your watch change couldn't be sent: \(error.localizedDescription)"
+                let e = error as NSError
+                problem = "Your watch change couldn't be sent: \(error.localizedDescription) (sending the watch, \(e.domain == "GKErrorDomain" ? "Game Center" : e.domain) \(e.code))"
                 if let fresh = try? await transport.reload(id) { load(fresh) }
             }
         }
@@ -250,31 +251,40 @@ final class OnlineGame: Identifiable {
                     try? await Task.sleep(for: .seconds(2 * (attempt + 1)))
                     continue
                 }
-                problem = "Couldn't send your move: \(error.localizedDescription)"
+                let e = error as NSError
+                problem = "Couldn't send your move: \(error.localizedDescription) (\(sendStep), \(e.domain == "GKErrorDomain" ? "Game Center" : e.domain) \(e.code))"
             }
         }
     }
+
+    /// What the last send was doing, for the error shown when it fails.
+    private var sendStep = ""
 
     private func send(_ m: OnlineMatch) async throws {
         let data = try m.encoded()
         // Watch changes from the others, applied here: saved and marked done first.
         if !sideMovesToResolve.isEmpty {
+            sendStep = "applying watch changes"
             let done = try await transport.resolveSideMoves(Array(sideMovesToResolve), data: data, in: id)
             sideMovesToResolve.subtract(done)
         }
         if m.isEndedEarly {
             // No winner: every seat counts as tied with Game Center. Then it comes off
             // everyone's list (the other phones remove it when they hear it ended).
+            sendStep = "ending the game"
             try await transport.end(data, in: id, winners: Array(record.participants.indices))
             try? await transport.remove(id)
             onErased?()
             return
         } else if let result = m.state.result {
+            sendStep = "ending the game"
             try await transport.end(data, in: id, winners: result.winners)
         } else if let next = m.state.decider, next != localSeat {
             let timeout = max(60, (m.deadline ?? .now).timeIntervalSinceNow)
+            sendStep = "passing the turn"
             try await transport.pass(data, in: id, to: next, timeout: timeout, message: message(for: next, in: m))
         } else {
+            sendStep = "saving the move"
             try await transport.save(data, in: id)
         }
         problem = nil
