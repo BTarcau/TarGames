@@ -1,6 +1,12 @@
 import SwiftUI
 import BeeKingdomCore
 
+/// How much slower than first made the table's moves play (bees flying, landing, settling, the
+/// wasps' turn). The dice are left as they are.
+enum Pace {
+    static let slow: Double = 1.35
+}
+
 /// A bee flying from the die that sent it to the meadow it lands on.
 struct BeeFlight: Equatable {
     var id = UUID()
@@ -10,9 +16,9 @@ struct BeeFlight: Equatable {
     var start = Date.now
     #if DEBUG
     /// Testing: `-slowBee` slows the flight down.
-    static let duration: Double = ProcessInfo.processInfo.arguments.contains("-slowBee") ? 6 : 0.75
+    static let duration: Double = ProcessInfo.processInfo.arguments.contains("-slowBee") ? 6 : 0.75 * Pace.slow
     #else
-    static let duration: Double = 0.75
+    static let duration: Double = 0.75 * Pace.slow
     #endif
 }
 
@@ -104,8 +110,8 @@ struct ClaimStamp: View {
             if reduceMotion {
                 withAnimation(.easeIn(duration: 0.2)) { landed = true }
             } else {
-                withAnimation(.spring(duration: 0.35, bounce: 0.35)) { landed = true }
-                withAnimation(.easeOut(duration: 0.9).delay(0.18)) { burst = true }
+                withAnimation(.spring(duration: 0.35 * Pace.slow, bounce: 0.35)) { landed = true }
+                withAnimation(.easeOut(duration: 0.9 * Pace.slow).delay(0.18 * Pace.slow)) { burst = true }
             }
         }
         .allowsHitTesting(false)

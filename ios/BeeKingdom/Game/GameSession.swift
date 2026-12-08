@@ -364,7 +364,7 @@ final class GameSession: Identifiable {
                 try? await Task.sleep(for: .milliseconds(self.pause(before: event)))
                 if Task.isCancelled { return }
                 let was = self.shownState
-                withAnimation(self.reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.45, bounce: 0.2)) {
+                withAnimation(self.reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.45 * Pace.slow, bounce: 0.2)) {
                     if var shown = self.shownState {
                         self.engine.replay(event, on: &shown)
                         self.shownState = shown
@@ -397,10 +397,10 @@ final class GameSession: Identifiable {
         let base: Int
         switch e {
         case .rolled, .rerolled: base = 450
-        case .acted, .swarmActed: base = 500
-        case .discarded, .swarmFizzled: base = 450
-        case .flew, .climbed, .pushed, .gained, .youLost: base = 250
-        case .claimed, .grew, .swarm: base = 450
+        case .acted, .swarmActed: base = Int(500 * Pace.slow)
+        case .discarded, .swarmFizzled: base = Int(450 * Pace.slow)
+        case .flew, .climbed, .pushed, .gained, .youLost: base = Int(250 * Pace.slow)
+        case .claimed, .grew, .swarm: base = Int(450 * Pace.slow)
         }
         return reduceMotion ? base / 2 : base
     }

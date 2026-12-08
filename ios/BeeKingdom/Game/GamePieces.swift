@@ -92,17 +92,21 @@ struct ResourceTrack: View {
     @ScaledMetric(relativeTo: .body) private var pip: CGFloat = 17
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<max, id: \.self) { i in
-                ResourcePip(resource: resource, filled: i < amount, size: min(pip, 28))
-                    .scaleEffect(i < amount ? 1 : 0.85)
+        // The pips fill or empty one at a time with the count.
+        Counting(value: amount) { n, changing in
+            HStack(spacing: 4) {
+                ForEach(0..<max, id: \.self) { i in
+                    ResourcePip(resource: resource, filled: i < n, size: min(pip, 28))
+                        .scaleEffect(i < n ? 1 : 0.85)
+                }
+                Text("\(n)")
+                    .contentTransition(.numericText(value: Double(n)))
+                    .font(.custom(Fell.smallCaps, size: 17, relativeTo: .body))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.ink)
+                    .frame(minWidth: 16)
+                    .scaleEffect(changing ? 2.1 : 1, anchor: .leading)
             }
-            Text("\(amount)")
-                .contentTransition(.numericText(value: Double(amount)))
-                .font(.custom(Fell.smallCaps, size: 17, relativeTo: .body))
-                .monospacedDigit()
-                .foregroundStyle(Theme.ink)
-                .frame(minWidth: 16)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(amount) \(resource == .nectar ? "Nectar" : "Pollen") of \(max)")
@@ -353,5 +357,85 @@ extension View {
                       confirm: String, cancel: String = "Keep playing", onConfirm: @escaping () -> Void) -> some View {
         modifier(PaperConfirm(isPresented: isPresented, title: title, message: message,
                               confirmLabel: confirm, cancelLabel: cancel, onConfirm: onConfirm))
+    }
+}
+
+/// Shows a number that steps to a new value instead of jumping: when `value` changes, the number
+/// swells, counts up or down one at a time (so a steal of 2 Pollen reads 3, 2, 1), then settles.
+/// A change made while the number is scrolled out of sight (the meadows are in view while a bee
+/// flies) waits to count until it's back on screen.
+/// `content` draws the number as it is shown, and whether it's in the middle of changing.
+struct Counting<Content: View>: View {
+    let value: Int
+    @ViewBuilder let content: (_ shown: Int, _ changing: Bool) -> Content
+    @State private var shown: Int?
+    @State private var changing = false
+    @State private var run = 0
+    @State private var onScreen = true
+    /// A change seen while off screen: the number to count from.
+    @State private var waitingFrom: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        content(shown ?? value, changing)
+            .onScrollVisibilityChange(threshold: 0.6) { visible in
+                onScreen = visible
+                if visible, let from = waitingFrom {
+                    waitingFrom = nil
+                    count(from: from)
+                }
+            }
+            .onChange(of: value) { old, _ in
+                run += 1
+                guard !reduceMotion else { shown = nil; changing = false; waitingFrom = nil; return }
+                // A change while still counting carries on from the number on screen.
+                let from = waitingFrom ?? shown ?? old
+                shown = from
+                if onScreen { waitingFrom = nil; count(from: from) } else { waitingFrom = from }
+            }
+    }
+
+    private func count(from: Int) {
+        let mine = run
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.15))
+            guard mine == run else { return }
+            withAnimation(.spring(duration: 0.3, bounce: 0.4)) { changing = true }
+            try? await Task.sleep(for: .seconds(0.3))
+            let new = value
+            let steps = abs(new - from)
+            let each = steps > 0 ? min(0.25, 1.2 / Double(steps)) : 0
+            var n = from
+            while n != new {
+                guard mine == run else { return }
+                n += new > n ? 1 : -1
+                withAnimation(.snappy(duration: 0.15)) { shown = n }
+                try? await Task.sleep(for: .seconds(each))
+            }
+            // Held at full size a moment on the new number, then back down.
+            try? await Task.sleep(for: .seconds(0.05))
+            guard mine == run else { return }
+            withAnimation(.spring(duration: 0.35)) { changing = false }
+            shown = nil
+        }
+    }
+}
+
+/// A score or a store's amount that swells and counts to its new value (see `Counting`).
+struct CountingNumber: View {
+    let value: Int
+    /// Which side stays put as it swells: the trailing edge for a number at the end of a row.
+    var anchor: UnitPoint = .center
+    var grow: CGFloat = 2.1
+
+    var body: some View {
+        Counting(value: value) { n, changing in
+            Text("\(n)")
+                .contentTransition(.numericText(value: Double(n)))
+                .monospacedDigit()
+                .scaleEffect(changing ? grow : 1, anchor: anchor)
+                .zIndex(changing ? 1 : 0)
+        }
+        .accessibilityLabel("\(value)")
     }
 }

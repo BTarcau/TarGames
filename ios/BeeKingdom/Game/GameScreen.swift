@@ -532,7 +532,7 @@ struct GameScreen: View {
             AccessibilityNotification.Announcement("\(session.names[claim.seat]) claimed \(session.engine.meadow(claim.meadow).name)").post()
         }
         Task {
-            try? await Task.sleep(for: .seconds(reduceMotion ? 1.4 : 1.8))
+            try? await Task.sleep(for: .seconds(reduceMotion ? 1.4 : 1.8 * Pace.slow))
             if stamp?.id == id { withAnimation(.easeIn(duration: 0.35)) { stamp = nil } }
         }
     }
@@ -978,7 +978,7 @@ struct GameScreen: View {
     private func perform(_ action: Action, die i: Int) {
         pickingDie = nil
         closeDeck()
-        let settle: Animation? = reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.2)
+        let settle: Animation? = reduceMotion ? nil : .spring(duration: 0.45 * Pace.slow, bounce: 0.2)
         guard !reduceMotion, case .useDie(_, .fly(let bee, let to, _)) = action, let m = target(of: action), state.table.contains(m) else {
             scrollTarget = "top"
             commit(action, settle)
@@ -1008,17 +1008,17 @@ struct GameScreen: View {
             flight = BeeFlight(from: start, to: end, color: session.color(viewer))
             Sound.buzz.play()
             try? await Task.sleep(for: .seconds(BeeFlight.duration))
-            commit(action, settle, hold: 2.8)
+            commit(action, settle, hold: 2.8 * Pace.slow)
             flight = nil
             // Then back to your hive, where what the move brought in shows.
-            try? await Task.sleep(for: .seconds(0.8))
+            try? await Task.sleep(for: .seconds(0.8 * Pace.slow))
             scrollTarget = "top"
         }
     }
 
     /// Makes the move. When it hands the phone on (the others may follow), the table stays up a
     /// moment first, so whoever moved sees what it brought in.
-    private func commit(_ action: Action, _ animation: Animation?, hold: Double = 1.8) {
+    private func commit(_ action: Action, _ animation: Animation?, hold: Double = 1.8 * Pace.slow) {
         let me = viewer
         withAnimation(animation) { session.apply(action, by: me) }
         guard session.needsHandoff, session.state.result == nil else { return }
@@ -1293,17 +1293,16 @@ struct ScoreChip: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                 Spacer(minLength: 2)
-                Text("\(points)")
-                    .contentTransition(.numericText(value: Double(points)))
+                CountingNumber(value: points, anchor: .trailing, grow: 2.2)
                     .font(.fellCaps(22, .title3))
                     .monospacedDigit()
                     .foregroundStyle(Theme.ink)
             }
             HStack(spacing: 8) {
                 Label("\(session.describer.levelName(seat: seat))", systemImage: "crown")
-                HStack(spacing: 2) { ResourceIcon(resource: .nectar, size: sign); Text("\(p.nectar)").contentTransition(.numericText(value: Double(p.nectar))) }
-                HStack(spacing: 2) { ResourceIcon(resource: .pollen, size: sign); Text("\(p.pollen)").contentTransition(.numericText(value: Double(p.pollen))) }
-                HStack(spacing: 2) { Image(systemName: "seal"); Text("\(p.claimed.count)") }
+                HStack(spacing: 2) { ResourceIcon(resource: .nectar, size: sign); CountingNumber(value: p.nectar, grow: 2.4) }
+                HStack(spacing: 2) { ResourceIcon(resource: .pollen, size: sign); CountingNumber(value: p.pollen, grow: 2.4) }
+                HStack(spacing: 2) { Image(systemName: "seal"); CountingNumber(value: p.claimed.count, grow: 2.4) }
             }
             .labelStyle(TightLabel())
             .imageScale(.small)

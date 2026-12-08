@@ -3,7 +3,9 @@
 
     python3 design/make-sounds.py
 
-die    one die knocking on a wooden table (played once per hit, louder for harder hits)
+The dice are real recordings instead (die-1…die-6.wav): single clacks cut from Kenney's
+"Casino Audio" pack (kenney.nl, CC0), one played for each time a die hits the table.
+
 buzz   a bee flying to a meadow
 step   a bee stepping up a claim track
 claim  a seal pressed down, then a little bell
@@ -114,7 +116,6 @@ def turn():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    save("die", wood())
     save("buzz", buzz(), peak=0.5)
     save("step", step(), peak=0.6)
     save("claim", claim())

@@ -33,8 +33,7 @@ struct HiveMat: View {
                 Spacer(minLength: 4)
                 // Your points, as big as the nest's on its panel.
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text("\(points)").font(.fellCaps(30, .title)).monospacedDigit().foregroundStyle(Theme.ink)
-                        .contentTransition(.numericText(value: Double(points)))
+                    CountingNumber(value: points, anchor: .trailing).font(.fellCaps(30, .title)).foregroundStyle(Theme.ink)
                     Text("of \(session.cards.target)").font(.fellItalic(13, .caption)).foregroundStyle(Theme.muted)
                 }
                 .shadow(color: Theme.panel, radius: 3)
@@ -117,8 +116,8 @@ struct HiveMat: View {
         .background { HiveWatermark(hive: session.hive(seat).id).padding(-14) }
         .paperPanel(padding: 14)
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(session.color(seat).opacity(0.55), lineWidth: 1.5))
-        .animation(.spring(duration: 0.45, bounce: 0.2), value: p.bees)
-        .animation(.spring(duration: 0.45, bounce: 0.2), value: lastMove?.id)
+        .animation(.spring(duration: 0.45 * Pace.slow, bounce: 0.2), value: p.bees)
+        .animation(.spring(duration: 0.45 * Pace.slow, bounce: 0.2), value: lastMove?.id)
     }
 
     /// One source of points: "Cell hive +1".
@@ -273,9 +272,9 @@ private struct GainRow: View {
             change = new - old
             tick += 1
             let mine = tick
-            withAnimation(.spring(duration: 0.4, bounce: 0.35)) { showing = true }
+            withAnimation(.spring(duration: 0.4 * Pace.slow, bounce: 0.35)) { showing = true }
             Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2.2))
+                try? await Task.sleep(for: .seconds(2.2 * Pace.slow))
                 if mine == tick { withAnimation(.easeOut(duration: 0.4)) { showing = false } }
             }
         }

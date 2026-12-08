@@ -29,8 +29,7 @@ struct NestPanel: View {
                     }
                     Spacer(minLength: 4)
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text("\(points)").font(.fellCaps(30, .title)).monospacedDigit().foregroundStyle(Theme.ink)
-                            .contentTransition(.numericText())
+                        CountingNumber(value: points, anchor: .trailing).font(.fellCaps(30, .title)).foregroundStyle(Theme.ink)
                         Text("of \(session.cards.target)").font(.fellItalic(13, .caption)).foregroundStyle(Theme.muted)
                     }
                     Button("How the wasps play", systemImage: "info.circle") { showRules = true }
@@ -115,7 +114,7 @@ struct NestPanel: View {
             .frame(maxWidth: .infinity, minHeight: 42)
             .background(Color(hex: 0x8c2f1c), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
-        .animation(.spring(duration: 0.5), value: level)
+        .animation(.spring(duration: 0.5 * Pace.slow), value: level)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Nest track: \(d.nestLevelName(level)), level \(level + 1) of \(strength.levels.count), worth \(strength.levels[level].points) points. Past the last level the wasps win.")
     }

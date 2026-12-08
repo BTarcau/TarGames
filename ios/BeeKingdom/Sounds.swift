@@ -1,7 +1,8 @@
 import AVFoundation
 import SwiftUI
 
-/// Bee Kingdom's sounds (made by design/make-sounds.py). They play as "ambient" audio: quiet
+/// Bee Kingdom's sounds (made by design/make-sounds.py; the dice are real clacks recorded by
+/// Kenney, kenney.nl, CC0). They play as "ambient" audio: quiet
 /// when the ring switch is on silent, and mixed with any music playing. Off with the Sound switch
 /// in the game menu (`Sound.isOn`).
 @MainActor
@@ -21,9 +22,11 @@ enum Sound: String, CaseIterable {
         ready = true
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
         for sound in allCases {
-            guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav") else { continue }
-            players[sound] = (0..<(sound == .die ? 6 : 2)).compactMap {
-                _ in let p = try? AVAudioPlayer(contentsOf: url); p?.prepareToPlay(); return p
+            // A die has six recorded clacks, so the hits of one throw don't all sound alike.
+            let names = sound == .die ? (1...6).map { "die-\($0)" } : [sound.rawValue, sound.rawValue]
+            players[sound] = names.compactMap { name in
+                guard let url = Bundle.main.url(forResource: name, withExtension: "wav") else { return nil }
+                let p = try? AVAudioPlayer(contentsOf: url); p?.prepareToPlay(); return p
             }
         }
     }
@@ -32,8 +35,11 @@ enum Sound: String, CaseIterable {
         guard Sound.isOn else { return }
         Sound.prepare()
         guard let list = Sound.players[self], !list.isEmpty else { return }
-        let k = (Sound.next[self] ?? 0) % list.count
-        Sound.next[self] = k + 1
+        // Dice take a clack at random (not the one just played); the others take turns.
+        let k = self == .die && list.count > 1
+            ? ((Sound.next[self] ?? 0) + Int.random(in: 1..<list.count)) % list.count
+            : (Sound.next[self] ?? 0) % list.count
+        Sound.next[self] = self == .die ? k : k + 1
         let p = list[k]
         p.volume = Float(max(0, min(1, volume)))
         p.currentTime = 0
