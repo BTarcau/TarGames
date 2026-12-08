@@ -116,17 +116,25 @@ final class OnlineGame: Identifiable {
     /// Applies the watch changes the others sent while this phone holds the game. Returns
     /// whether there's anything to save (new changes, or old ones still to mark done).
     private func absorbSideMoves(_ r: MatchRecord) -> Bool {
-        guard r.isLocalTurn, let m = match, !r.sideMoves.isEmpty else { return !sideMovesToResolve.isEmpty }
+        guard r.isLocalTurn, let m = match else { return false }
         var host = OnlineHost(engine: engine, match: m)
-        for side in r.sideMoves {
+        var fresh = false
+        for side in r.sideMoves where !sideMovesSeen.contains(side.id) {
+            // Each one is tidied up with the transport once per session: the game itself keeps
+            // the ids it applied, so one left behind is never applied twice.
+            sideMovesSeen.insert(side.id)
             sideMovesToResolve.insert(side.id)
+            fresh = true
             guard let move = try? JSONDecoder().decode(SeatMove.self, from: side.data) else { continue }
             // One that can't be applied (the game ended, say) is marked done all the same.
             _ = try? host.receiveSide(move, from: side.seat ?? move.seat, id: side.id, now: .now)
         }
         if host.match != m { match = host.match }
-        return !sideMovesToResolve.isEmpty
+        return fresh
     }
+
+    /// Side moves already picked up on this phone.
+    private var sideMovesSeen: Set<String> = []
 
     /// From a phone not holding the game: sends a watch change to the one that is. It shows here
     /// at once and comes back in the game once that phone has applied it.
@@ -263,10 +271,17 @@ final class OnlineGame: Identifiable {
     private func send(_ m: OnlineMatch) async throws {
         let data = try m.encoded()
         // Watch changes from the others, applied here: saved and marked done first.
+        // Marking them done is only tidying up: if Game Center refuses, the move still goes.
         if !sideMovesToResolve.isEmpty {
-            sendStep = "applying watch changes"
-            let done = try await transport.resolveSideMoves(Array(sideMovesToResolve), data: data, in: id)
-            sideMovesToResolve.subtract(done)
+            let ids = sideMovesToResolve
+            sideMovesToResolve = []
+            do {
+                let done = try await transport.resolveSideMoves(Array(ids), data: data, in: id)
+                // Ones Game Center hasn't completed yet: tried again with the next save.
+                sideMovesToResolve = ids.subtracting(done)
+            } catch {
+                print("Watch changes not marked done: \(error)")
+            }
         }
         if m.isEndedEarly {
             // No winner: every seat counts as tied with Game Center. Then it comes off

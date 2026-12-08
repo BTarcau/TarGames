@@ -145,7 +145,7 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
             let mine = ex.recipients.contains { $0.player?.gamePlayerID == me }
             let answered = ex.replies?.contains { $0.recipient.player?.gamePlayerID == me } == true
             if mine && !answered {
-                try await ex.reply(withLocalizableMessageKey: "WATCH_APPLIED", arguments: [], data: Data())
+                try await ex.reply(withLocalizableMessageKey: "WATCH_APPLIED", arguments: [], data: Data([1]))
                 replied = true
             }
         }
