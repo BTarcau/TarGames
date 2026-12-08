@@ -96,6 +96,16 @@ extension Engine {
         return watchOptions(for: seat, in: s).contains(w)
     }
 
+    /// Whether `w` would go off for `seat` if another hive used its face now: they have the Pollen
+    /// to pay, and what it does can be done once they've paid. The app grays out the options that
+    /// wouldn't (no Pollen, a grow they can't afford yet).
+    public func watchCanGoOff(_ w: Watch, seat: Int, in s: GameState) -> Bool {
+        guard s.players.indices.contains(seat) else { return false }
+        let cost = rules.followCost
+        return s.players[seat].pollen >= cost && stillAimed(w, seat: seat, in: s)
+            && followEffects(w.face, seat: seat, cost: cost, in: s).contains(w.effect)
+    }
+
     /// A climb watch only goes off while its bee is still on the meadow it was set for.
     func stillAimed(_ w: Watch, seat: Int, in s: GameState) -> Bool {
         guard case .advance(let b) = w.effect, let m = w.meadow else { return true }

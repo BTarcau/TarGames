@@ -22,8 +22,11 @@ struct WatchSheet: View {
     private static let order: [Face] = [.dance, .buzz, .garden, .nectar, .pollen, .fly]
 
     /// The options grouped by face. Options that read the same (two bees at home) are one row.
+    /// Only watches that could go off now are listed (none without Pollen, no grow they can't
+    /// afford), so the list never offers a move that couldn't happen.
     private var groups: [(face: Face, rows: [Row])] {
         let options = session.engine.watchOptions(for: seat, in: session.state)
+            .filter { session.engine.watchCanGoOff($0, seat: seat, in: session.state) }
         return Self.order.compactMap { face in
             var seen = Set<String>()
             let rows = options.filter { $0.face == face }.compactMap { w -> Row? in
@@ -108,6 +111,7 @@ struct WatchSheet: View {
         let cost = session.engine.rules.followCost
         let pollen = session.state.players[seat].pollen
         var text = "Goes off by itself every time another hive uses this face, for \(cost) Pollen each time (you have \(pollen)). It stays set until you change it."
+        if pollen < cost { text += " With no Pollen, no watch can go off: gather some first." }
         if seat != session.state.active {
             text += " A change counts at once, even in the middle of \(session.names[session.state.active])'s turn."
         }

@@ -167,3 +167,22 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     // The turn and its clock carry on.
     #expect(host.match.state.decider == 0 && host.match.since == match.since)
 }
+
+@Test func watchesThatCantGoOffAreMarked() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try startedWatching(engine)
+    let pollen = Watch(face: .pollen, effect: .gather)
+    s.players[1].pollen = 1
+    #expect(engine.watchCanGoOff(pollen, seat: 1, in: s))
+    // No Pollen: nothing can go off.
+    s.players[1].pollen = 0
+    #expect(engine.watchOptions(for: 1, in: s).allSatisfy { !engine.watchCanGoOff($0, seat: 1, in: s) })
+    // A grow they can't afford is offered but can't go off.
+    s.players[1].pollen = 1
+    s.players[1].nectar = 0
+    let grow = Watch(face: .garden, effect: .grow(pay: .nectar))
+    #expect(engine.watchOptions(for: 1, in: s).contains(grow))
+    #expect(!engine.watchCanGoOff(grow, seat: 1, in: s))
+    s.players[1].nectar = try #require(engine.growCost(1, s))
+    #expect(engine.watchCanGoOff(grow, seat: 1, in: s))
+}
