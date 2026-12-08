@@ -55,7 +55,7 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
     func loadMatches() async throws -> [MatchRecord] {
         try requireSignIn()
         let found = try await GKTurnBasedMatch.loadMatches()
-        for m in found { matches[m.matchID] = m }
+        for m in found { matches[m.matchID] = m; answerLeftovers(m) }
         return found.map(record)
     }
 
@@ -63,6 +63,7 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
         try requireSignIn()
         let m = try await GKTurnBasedMatch.load(withID: id)
         matches[id] = m
+        answerLeftovers(m)
         return record(m)
     }
 
@@ -138,16 +139,11 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
     /// has answered that Game Center hasn't marked complete yet waits for the next save.
     func resolveSideMoves(_ ids: [String], data: Data, in id: String) async throws -> Set<String> {
         var m = try await matchToWrite(id)
-        let me = GKLocalPlayer.local.gamePlayerID
         // Exchanges sent to this phone need its reply before they count as complete.
         var replied = false
-        for ex in m.activeExchanges ?? [] where ids.contains(ex.exchangeID) {
-            let mine = ex.recipients.contains { $0.player?.gamePlayerID == me }
-            let answered = ex.replies?.contains { $0.recipient.player?.gamePlayerID == me } == true
-            if mine && !answered {
-                try await ex.reply(withLocalizableMessageKey: "WATCH_APPLIED", arguments: [], data: Data([1]))
-                replied = true
-            }
+        for ex in m.activeExchanges ?? [] where ids.contains(ex.exchangeID) && awaitsMyReply(ex) {
+            try await answer(ex)
+            replied = true
         }
         if replied { m = try await matchToWrite(id) }
         let done = (m.completedExchanges ?? []).filter { ids.contains($0.exchangeID) }
@@ -157,9 +153,54 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
         return Set(ids).subtracting(waiting)
     }
 
-    /// How long a side move waits for the phone holding the game before Game Center drops it.
-    /// The new holder still finds it among the completed ones and applies it.
-    static let sideMoveTimeout: TimeInterval = 10 * 60
+    /// Side moves never expire. Game Center records a reply to an exchange that has already
+    /// timed out, then rejects every later save of that match ("Invalid log state. Unrecognized
+    /// reply", status 5001), which leaves the game stuck for good. Without a timeout every reply
+    /// is to an exchange still open.
+    static let sideMoveTimeout: TimeInterval = GKExchangeTimeoutNone
+
+    /// Exchanges this phone has answered (or is answering), so it never answers one twice before
+    /// Game Center's copy shows the reply.
+    private var answered: Set<String> = []
+
+    private func answer(_ ex: GKTurnBasedExchange) async throws {
+        answered.insert(ex.exchangeID)
+        do {
+            try await ex.reply(withLocalizableMessageKey: "WATCH_APPLIED", arguments: [], data: Data([1]))
+        } catch {
+            // Not sent: it can be tried again.
+            answered.remove(ex.exchangeID)
+            throw error
+        }
+    }
+
+    /// An exchange still open, sent to this phone, that it hasn't answered.
+    private func awaitsMyReply(_ ex: GKTurnBasedExchange) -> Bool {
+        let me = GKLocalPlayer.local.gamePlayerID
+        return ex.status == .active && !answered.contains(ex.exchangeID)
+            && ex.recipients.contains { $0.player?.gamePlayerID == me }
+            && ex.replies?.contains { $0.recipient.player?.gamePlayerID == me } != true
+    }
+
+    /// Side moves sent to this phone while it held the game, still unanswered after it passed
+    /// the turn on (the app closed first, say): answered now, so they complete and the phone
+    /// holding the game picks them up from the completed ones. This phone can't apply them.
+    private func answerLeftovers(_ m: GKTurnBasedMatch) {
+        guard m.status != .ended, m.currentParticipant?.player?.gamePlayerID != GKLocalPlayer.local.gamePlayerID else { return }
+        let open = (m.activeExchanges ?? []).filter(awaitsMyReply)
+        guard !open.isEmpty else { return }
+        for ex in open { answered.insert(ex.exchangeID) }
+        Task {
+            for ex in open {
+                answered.remove(ex.exchangeID)
+                do {
+                    try await answer(ex)
+                } catch {
+                    print("Couldn't answer a watch change: \(error)")
+                }
+            }
+        }
+    }
 
     func remind(seat: Int, in id: String) async throws {
         let m = try await match(id)
