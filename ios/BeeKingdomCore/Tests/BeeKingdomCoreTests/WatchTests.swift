@@ -186,3 +186,17 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     s.players[1].nectar = try #require(engine.growCost(1, s))
     #expect(engine.watchCanGoOff(grow, seat: 1, in: s))
 }
+
+@Test func beeMovesListBeesAtHomeFirstAndOnTracksLast() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try startedWatching(engine)
+    let m = s.table
+    s.players[1].bees = [.track(m[0], step: 0), .flower(m[1]), .home, .track(m[2], step: 0)]
+    func from(_ e: Effect) -> Int? { if case .fly(let b, _, _) = e { b } else { nil } }
+    var seen: [Int] = []
+    for b in engine.effects(for: .fly, seat: 1, in: s).compactMap(from) where seen.last != b { seen.append(b) }
+    #expect(seen == [2, 1, 0, 3], "home, then flower, then tracks")
+    var watched: [Int] = []
+    for b in engine.watchOptions(for: 1, in: s).map(\.effect).compactMap(from) where watched.last != b { watched.append(b) }
+    #expect(watched == [2, 1, 0, 3])
+}

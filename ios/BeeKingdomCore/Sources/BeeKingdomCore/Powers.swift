@@ -186,8 +186,9 @@ extension Engine {
         case .flyTwo(let cost):
             guard afford(cost) else { return [] }
             var out: [PowerTarget] = []
-            for a in me.bees.indices {
-                for b in me.bees.indices where b > a {
+            let order = beesHomeFirst(me)
+            for (i, a) in order.enumerated() {
+                for b in order[(i + 1)...] {
                     // One bee per track and per flower, judged on where the bees end up: the others
                     // (not these two) hold their places, and the two can't both go to the same one.
                     let held = Set(me.bees.indices.compactMap { i -> Int? in

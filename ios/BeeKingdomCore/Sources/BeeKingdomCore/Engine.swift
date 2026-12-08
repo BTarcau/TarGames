@@ -181,7 +181,7 @@ public struct Engine: Sendable {
         switch face {
         case .fly:
             var out: [Effect] = []
-            for (b, spot) in p.bees.enumerated() {
+            for b in beesHomeFirst(p) {
                 for dest in destinations(for: b, of: p, in: s) {
                     out.append(.fly(bee: b, to: dest, power: nil))
                     if case .flower(let m) = dest, usable(m, ctx, s) != nil {
@@ -229,6 +229,19 @@ public struct Engine: Sendable {
             out.append(.track(m))
         }
         return out
+    }
+
+    /// A hive's bees in the order their moves are offered: those at home first, then those on a
+    /// flower, then those on a track.
+    func beesHomeFirst(_ p: PlayerState) -> [Int] {
+        func rank(_ spot: Spot) -> Int {
+            switch spot {
+            case .home: 0
+            case .flower: 1
+            case .track: 2
+            }
+        }
+        return p.bees.indices.sorted { (rank(p.bees[$0]), $0) < (rank(p.bees[$1]), $1) }
     }
 
     func beesOnTracks(of kind: ClaimTrack?, player p: PlayerState) -> [Int] {
