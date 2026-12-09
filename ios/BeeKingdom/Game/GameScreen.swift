@@ -432,13 +432,13 @@ struct GameScreen: View {
     private func padMoves(_ page: DeckPage, stacked: Bool) -> some View {
         if let i = aiming, state.dice.indices.contains(i) {
             PageMoves(choices: page.choices, face: state.dice[i].face, describer: d, stacked: stacked, session: session,
-                      slot: page.meadow.flatMap { m in meadowFrames[m].map { (m, $0) } }, slotCompact: true, onFlew: { beeFlew = true },
+                      slot: page.meadow.map { m in (m, { meadowFrames[m] }) }, slotCompact: true, onFlew: { beeFlew = true },
                       onPick: { use($0, die: i) },
                       onList: { pickingDie = DiePick(index: i, page: page.id) })
                 .id(page.choices.map(\.id))
         } else if let seat = session.decider, let face = state.followingFace {
             PageMoves(choices: page.choices, face: face, describer: d, stacked: stacked, session: session,
-                      slot: page.meadow.flatMap { m in meadowFrames[m].map { (m, $0) } }, slotCompact: true,
+                      slot: page.meadow.map { m in (m, { meadowFrames[m] }) }, slotCompact: true,
                       onPick: { session.apply($0, by: seat) },
                       onList: { followAsList = true })
                 .id(page.choices.map(\.id))

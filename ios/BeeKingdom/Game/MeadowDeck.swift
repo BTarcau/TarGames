@@ -34,7 +34,9 @@ struct MeadowDeck: View {
     var onFlew: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Each big card with its track, on screen: where a picked bee flies to.
-    @State private var slotFrames: [Int: CGRect] = [:]
+    /// Where each big card is on screen, for a bee to land on. Not view state: it changes every
+    /// frame while the deck opens, and redrawing the deck for it made the deck slow to appear.
+    @State private var slotFrames = FrameStore()
 
     private var d: Describer { session.describer }
 
@@ -143,7 +145,7 @@ struct MeadowDeck: View {
         VStack(spacing: 10) {
             if let m = p.meadow {
                 MeadowSlot(session: session, meadow: m, width: width, compact: false)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slotFrames[m] = $0 }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slotFrames.rects[m] = $0 }
                 whoIsHere(m)
             } else if let face {
                 dieCard(face, width: width, nothing: p.choices.isEmpty)
@@ -212,7 +214,7 @@ struct MeadowDeck: View {
 
     private func moves(_ p: DeckPage) -> some View {
         PageMoves(choices: p.choices, face: face, describer: d, session: session,
-                  slot: p.meadow.flatMap { m in slotFrames[m].map { (m, $0) } }, onFlew: onFlew, onPick: onPick, onList: { onList(p) })
+                  slot: p.meadow.map { m in (m, { [slotFrames] in slotFrames.rects[m] }) }, onFlew: onFlew, onPick: onPick, onList: { onList(p) })
             .id(p.choices.map(\.id))
     }
 }
@@ -228,7 +230,7 @@ struct PageMoves: View {
     /// For showing which bee as cards: the meadows the bees are on, and the hive.
     var session: GameSession? = nil
     /// The card these moves are for and where it is on screen, for a picked bee to fly to.
-    var slot: (meadow: Int, frame: CGRect)? = nil
+    var slot: (meadow: Int, frame: () -> CGRect?)? = nil
     var slotCompact = false
     var onFlew: () -> Void = {}
     let onPick: (Action) -> Void
@@ -426,7 +428,7 @@ struct PageMoves: View {
     /// Where the bee picked with `key` lands on this card, and how big it is there; nil when it
     /// goes somewhere else (home, another card), so it doesn't fly.
     private func landing(after key: String) -> (point: CGPoint, size: CGFloat)? {
-        guard let slot else { return nil }
+        guard let slot, let frame = slot.frame() else { return nil }
         let path = prefix + [key]
         let open = choices.indices.filter { Array(paths[$0].prefix(path.count)) == path }.map { choices[$0] }
         let places = Set(open.compactMap { c -> Destination? in
@@ -437,9 +439,9 @@ struct PageMoves: View {
         let length = session.engine.length(slot.meadow)
         switch to {
         case .flower(let m) where m == slot.meadow:
-            return MeadowSlot.landing(on: .flower(m), meadow: m, in: slot.frame, length: length, compact: slotCompact, state: session.shown)
+            return MeadowSlot.landing(on: .flower(m), meadow: m, in: frame, length: length, compact: slotCompact, state: session.shown)
         case .track(let m) where m == slot.meadow:
-            return MeadowSlot.landing(on: .track(m, step: 0), meadow: m, in: slot.frame, length: length, compact: slotCompact, state: session.shown)
+            return MeadowSlot.landing(on: .track(m, step: 0), meadow: m, in: frame, length: length, compact: slotCompact, state: session.shown)
         default:
             return nil
         }
@@ -716,4 +718,9 @@ private struct FlightPath: ViewModifier, @MainActor Animatable {
             .shadow(color: .black.opacity(0.25 * sin(CGFloat.pi * t)), radius: 8 * sin(CGFloat.pi * t), y: 10 * sin(CGFloat.pi * t))
             .position(x: x, y: y)
     }
+}
+
+/// Screen frames kept outside view state, so recording them doesn't redraw anything.
+final class FrameStore {
+    var rects: [Int: CGRect] = [:]
 }
