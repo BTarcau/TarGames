@@ -45,7 +45,7 @@ struct CardsScreen: View {
                         LazyVGrid(columns: Array(repeating: GridItem(.fixed(cardWidth), spacing: spacing), count: across), spacing: spacing) {
                             ForEach(cards) { card in
                                 Button { open = card } label: {
-                                    CollectionCardView(card: card, start: data.cards.start, width: cardWidth, compact: cardWidth < 220)
+                                    CollectionCardView(card: card, start: data.cards.start, startBees: data.cards.levels[0].bees, width: cardWidth, compact: cardWidth < 220)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -66,7 +66,7 @@ struct CardsScreen: View {
             }
         }
         .fullScreenCover(item: $open) { m in
-            CardViewer(cards: cards, start: data.cards.start, opened: m) { open = nil }
+            CardViewer(cards: cards, start: data.cards.start, startBees: data.cards.levels[0].bees, opened: m) { open = nil }
         }
     }
 }
@@ -77,6 +77,7 @@ struct CardsScreen: View {
 private struct CardViewer: View {
     let cards: [CollectionCard]
     let start: Start
+    let startBees: Int
     let opened: CollectionCard
     let close: () -> Void
     @State private var front: String?
@@ -90,7 +91,7 @@ private struct CardViewer: View {
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 10) {
                             ForEach(cards) { card in
-                                CollectionCardView(card: card, start: start, width: width, compact: false)
+                                CollectionCardView(card: card, start: start, startBees: startBees, width: width, compact: false)
                                     .scrollTransition(.interactive, axis: .horizontal) { content, phase in
                                         content
                                             .scaleEffect(phase.isIdentity ? 1 : 0.9)
@@ -133,7 +134,7 @@ private struct CardViewer: View {
                 .labelStyle(.iconOnly)
                 .font(.system(size: 30))
                 .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 48, height: 48)
+                .frame(width: 44, height: 44)
                 .padding(.trailing, 8)
         }
         .presentationBackground(.clear)
@@ -159,12 +160,14 @@ enum CollectionCard: Identifiable, Hashable {
 private struct CollectionCardView: View {
     let card: CollectionCard
     let start: Start
+    /// The bees a hive starts with (its first level's).
+    let startBees: Int
     let width: CGFloat
     let compact: Bool
 
     var body: some View {
         switch card {
-        case .hive(let h): HiveCardView(hive: h, start: start, width: width, compact: compact)
+        case .hive(let h): HiveCardView(hive: h, start: start, startBees: startBees, width: width, compact: compact)
         case .nest(let n): HiveCardView(nest: n, width: width, compact: compact)
         case .meadow(let m): MeadowCardView(meadow: m, width: width, compact: compact)
         }

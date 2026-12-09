@@ -47,16 +47,18 @@ struct OnlineLobbyView: View {
                         .foregroundStyle(Theme.muted)
                 }
                 .padding(16)
-                .disabled(working)
+                // Busy with the server: taps wait (`run` turns away a second one) without greying the page.
+                .allowsHitTesting(!working)
             }
             .background(Theme.background)
             .navigationTitle("Play online")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close", action: onClose) }
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(placement: .topBarLeading) {
                     if working || hub.loading { ProgressView() }
                 }
+                // Nothing here is a form to abandon: games start or join as their buttons are tapped.
+                ToolbarItem(placement: .confirmationAction) { Button("Done", action: onClose) }
             }
             .refreshable { await hub.refresh() }
             .task { await hub.refresh() }
@@ -156,22 +158,25 @@ struct OnlineLobbyView: View {
             .frame(minHeight: 44)
             HivePicker(cards: cards, hive: $hive)
             followChoice
-            Button {
-                Task {
-                    await run {
-                        var new = BeeServer.NewGame(players: players, followEachDie: followEachDie, watches: watches, name: cleanName, hive: hive)
-                        #if DEBUG
-                        if ProcessInfo.processInfo.arguments.contains("-shortLimits") { new.followSeconds = 20; new.turnSeconds = 45 }
-                        #endif
-                        try await hub.start(new)
+            if cleanName.isEmpty {
+                formHint("Type your name above to start a game.")
+            } else {
+                Button {
+                    Task {
+                        await run {
+                            var new = BeeServer.NewGame(players: players, followEachDie: followEachDie, watches: watches, name: cleanName, hive: hive)
+                            #if DEBUG
+                            if ProcessInfo.processInfo.arguments.contains("-shortLimits") { new.followSeconds = 20; new.turnSeconds = 45 }
+                            #endif
+                            try await hub.start(new)
+                        }
                     }
+                } label: {
+                    Label("Start a game", systemImage: "plus.circle").frame(maxWidth: .infinity)
                 }
-            } label: {
-                Label("Start a game", systemImage: "plus.circle").frame(maxWidth: .infinity)
+                .buttonStyle(PaperButtonStyle(kind: .primary))
+                .accessibilityHint("Makes a code for the others to join with")
             }
-            .buttonStyle(PaperButtonStyle(kind: .primary))
-            .disabled(cleanName.isEmpty)
-            .accessibilityHint("Makes a code for the others to join with")
         }
         .paperPanel()
     }
@@ -193,7 +198,7 @@ struct OnlineLobbyView: View {
             Text(watches
                  ? "Nobody waits: each hive sets a watch, and it goes off by itself whenever someone uses that face. Change yours any time."
                  : followEachDie
-                 ? "As at the table: the others decide after every die you use. More waiting between phones."
+                 ? "As at the table: the others decide after every die you use. More waiting between players."
                  : "Quicker online: you play your whole turn, then the others decide on all your dice at once.")
                 .font(.fellItalic(15, .footnote))
                 .foregroundStyle(Theme.muted)
@@ -215,6 +220,8 @@ struct OnlineLobbyView: View {
                 .onChange(of: codeText) { found = nil }
             if let found {
                 foundGame(found)
+            } else if JoinCode.parse(codeText) == nil {
+                formHint("Type the 6-digit code the others sent you.")
             } else {
                 Button {
                     Task { await run { try await lookUp() } }
@@ -222,31 +229,43 @@ struct OnlineLobbyView: View {
                     Text("Find the game").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PaperButtonStyle(kind: .primary))
-                .disabled(JoinCode.parse(codeText) == nil)
             }
         }
         .paperPanel()
     }
 
-    /// Who's in the game found, and a hive that's still free.
+    /// Who's in the game found (and in which hive), and the hives still free to pick. A full game
+    /// says so in its heading and offers nothing to pick.
     @ViewBuilder private func foundGame(_ g: BeeServer.Game) -> some View {
         let taken = Set(g.seats.map(\.hive))
         let free = cards.hives.filter { !taken.contains($0.id) }
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(ListFormatter.localizedString(byJoining: g.seats.map(\.name)))'s game · \(g.players) players")
+            Text("\(ListFormatter.localizedString(byJoining: g.seats.map(\.name)))'s game · \(g.players) players" + (g.openSeats == 0 ? " · full" : ""))
                 .font(.fell(18)).foregroundStyle(Theme.ink)
-            if g.openSeats == 0 {
-                Text("That game is full.").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted)
-            } else {
+            // Who's in already, as information: their hives aren't offered below.
+            ForEach(Array(g.seats.enumerated()), id: \.offset) { _, seat in
+                let color = cards.hives.first { $0.id == seat.hive }.map { Color(hexString: $0.color) } ?? Theme.muted
+                let hiveName = cards.hives.first { $0.id == seat.hive }?.name ?? seat.hive
+                HStack(spacing: 8) {
+                    BeeToken(color: color, size: 20)
+                    Text("\(seat.name) · \(hiveName)").font(.fell(16, .subheadline)).foregroundStyle(Theme.muted)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(seat.name), \(hiveName) hive")
+            }
+            if g.openSeats > 0, !free.isEmpty {
                 Text("Pick your hive").font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.muted)
                 HivePicker(cards: cards, hive: $joinHive, only: free.map(\.id))
-                Button {
-                    Task { await run { try await hub.join(code: g.code, name: cleanName, hive: joinHive) } }
-                } label: {
-                    Text("Join the game").frame(maxWidth: .infinity)
+                if cleanName.isEmpty {
+                    formHint("Type your name above to join.")
+                } else if free.map(\.id).contains(joinHive) {
+                    Button {
+                        Task { await run { try await hub.join(code: g.code, name: cleanName, hive: joinHive) } }
+                    } label: {
+                        Text("Join the game").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PaperButtonStyle(kind: .primary))
                 }
-                .buttonStyle(PaperButtonStyle(kind: .primary))
-                .disabled(cleanName.isEmpty || !free.map(\.id).contains(joinHive))
             }
         }
         .onAppear { if !free.map(\.id).contains(joinHive) { joinHive = free.first { $0.id == hive }?.id ?? free.first?.id ?? "" } }
@@ -257,7 +276,16 @@ struct OnlineLobbyView: View {
         found = try await hub.lookUp(code)
     }
 
+    /// In place of a button that can't be used until the form is filled in.
+    private func formHint(_ text: String) -> some View {
+        Text(text)
+            .font(.fellItalic(16, .subheadline))
+            .foregroundStyle(Theme.muted)
+            .frame(maxWidth: .infinity, minHeight: 46)
+    }
+
     private func run(_ work: () async throws -> Void) async {
+        guard !working else { return }
         working = true
         defer { working = false }
         OnlineName.current = cleanName
@@ -357,17 +385,23 @@ struct OnlineBar: View {
                     .accessibilityElement(children: .combine)
                     Spacer(minLength: 0)
                     if !game.openSeats.contains(seat) {
-                        let done = reminded.contains(seat)
-                        Button {
-                            Task { if await game.remind(seat) { reminded.insert(seat) } }
-                        } label: {
-                            RoundIcon(systemImage: done ? "checkmark" : "bell")
+                        // Once reminded, the bell goes: a plain tick says it's sent.
+                        if reminded.contains(seat) {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(Theme.muted)
+                                .frame(width: 44, height: 44)
+                                .accessibilityLabel("Reminded")
+                        } else {
+                            Button {
+                                Task { if await game.remind(seat) { reminded.insert(seat) } }
+                            } label: {
+                                RoundIcon(systemImage: "bell")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remind")
+                            .accessibilityHint("Sends \(name) a notification that the game is waiting")
                         }
-                        .buttonStyle(.plain)
-                        .disabled(done)
-                        .opacity(done ? 0.5 : 1)
-                        .accessibilityLabel(done ? "Reminded" : "Remind")
-                        .accessibilityHint("Sends \(name) a notification that the game is waiting")
                         ShareLink(item: "\(name), it's your go in Bee Kingdom!") {
                             RoundIcon(systemImage: "message")
                         }
@@ -419,7 +453,7 @@ struct OnlineBar: View {
         let asker = vote.proposer == game.localSeat ? "You" : names[vote.proposer]
         VStack(alignment: .leading, spacing: 8) {
             if game.endVoteWaitsOnMe {
-                Label("\(asker) asked to end this game. If everyone agrees, it closes on every phone.", systemImage: "flag.slash")
+                Label("\(asker) asked to end this game. If everyone agrees, it closes for everyone.", systemImage: "flag.slash")
                     .font(.fell(17, .body))
                 HStack(spacing: 8) {
                     Button("Agree to end", systemImage: "checkmark") { game.answerEnd(agree: true) }
@@ -480,7 +514,7 @@ struct Countdown: View {
     }
 }
 
-/// Online, while the others pick their missions (each picks on their own phone).
+/// Online, while the others pick their missions (each picks on their own device).
 struct OnlineWaitingView: View {
     let game: OnlineGame
     let onLeave: () -> Void
@@ -532,8 +566,9 @@ struct OnlineWaitingView: View {
 
 
 /// Game Center friends to invite to a game that still has open seats. Each gets a notification
-/// that opens the lobby with this game, ready to pick a hive. Only friends whose phone has the
-/// app (and allowed notifications) can be invited; the others are shown greyed.
+/// that opens the lobby with this game, ready to pick a hive. Only people who can be invited are
+/// listed: friends whose device has the app (and allowed notifications), not already in the game.
+/// Those already invited are named above the list, not offered again.
 struct FriendInviteView: View {
     let game: OnlineGame
     @Environment(\.dismiss) private var dismiss
@@ -541,7 +576,7 @@ struct FriendInviteView: View {
     @State private var friends: [GKPlayer] = []
     @State private var reachable: Set<String> = []
     @State private var picked: Set<String> = []
-    @State private var invited: Set<String> = []
+    @State private var invited: [String: String] = [:]
     @State private var problem: String?
     @State private var loading = true
     @State private var sending = false
@@ -557,20 +592,37 @@ struct FriendInviteView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Theme.honey.opacity(0.3), in: RoundedRectangle(cornerRadius: 12))
                     }
-                    if !recent.isEmpty {
-                        SectionLabel(title: "Played with before")
-                        ForEach(recent) { p in row(id: p.player, name: p.name, photo: nil) }
-                        if !friends.isEmpty { SectionLabel(title: "Game Center friends").padding(.top, 8) }
+                    if !invited.isEmpty {
+                        Label("Invited: " + ListFormatter.localizedString(byJoining: invited.values.sorted()), systemImage: "checkmark.circle.fill")
+                            .font(.fell(16, .subheadline))
+                            .foregroundStyle(Theme.muted)
                     }
                     if loading {
                         ProgressView().frame(maxWidth: .infinity).padding(30)
-                    } else if friends.isEmpty, recent.isEmpty, problem == nil {
-                        Text("No friends to show yet. Game Center lists a friend here once they've opened Play online in this version of Bee Kingdom and allowed it to see their Game Center friends. Until then, send them the join code.")
-                            .font(.fellItalic(17, .body)).foregroundStyle(Theme.muted)
-                    }
-                    ForEach(friends, id: \.teamPlayerID) { friend in row(id: friend.teamPlayerID, name: friend.displayName, photo: friend) }
-                    if !friends.isEmpty || !recent.isEmpty {
-                        Text("Friends missing? Game Center only lists those who've opened Play online in this version and allowed it to see their friends. Anyone can be invited once they've allowed notifications too. Seats go to whoever joins first.")
+                    } else if invitableFriends.isEmpty, recent.isEmpty {
+                        if problem == nil {
+                            Text(invited.isEmpty ? "None of your friends can be invited from here yet. Send them the join code instead."
+                                 : "Nobody else to invite from here. Send the join code to anyone else.")
+                                .font(.fellItalic(17, .body)).foregroundStyle(Theme.muted)
+                        }
+                        if let code = game.joinCode {
+                            ShareLink(item: "Join my Bee Kingdom game: open Play online, tap Join with a code, and type \(code).") {
+                                Label("Send the code", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(PaperButtonStyle(kind: .honey))
+                        }
+                    } else {
+                        if picked.isEmpty {
+                            Text("Tap the people to invite, then Invite.")
+                                .font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted)
+                        }
+                        if !recent.isEmpty {
+                            SectionLabel(title: "Played with before")
+                            ForEach(recent) { p in row(id: p.player, name: p.name, photo: nil) }
+                            if !invitableFriends.isEmpty { SectionLabel(title: "Game Center friends").padding(.top, 8) }
+                        }
+                        ForEach(invitableFriends, id: \.teamPlayerID) { friend in row(id: friend.teamPlayerID, name: friend.displayName, photo: friend) }
+                        Text("Friends missing? Game Center only lists those who've opened Play online in this version and allowed it to see their friends, and they need to have allowed notifications. Seats go to whoever joins first.")
                             .font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
                     }
                 }
@@ -581,11 +633,18 @@ struct FriendInviteView: View {
             .navigationTitle("Invite friends")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    if sending { ProgressView() } else if !friends.isEmpty || !recent.isEmpty {
-                        Button("Invite\(picked.isEmpty ? "" : " \(picked.count)")") { Task { await send() } }
-                            .disabled(picked.isEmpty)
+                // Cancel drops the people picked; once invites have gone and nothing more is picked,
+                // there's nothing to drop and the sheet closes with Done.
+                ToolbarItem(placement: .cancellationAction) {
+                    if !picked.isEmpty || invited.isEmpty { Button("Cancel") { dismiss() } }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if sending {
+                        ProgressView()
+                    } else if !picked.isEmpty {
+                        Button("Invite \(picked.count)") { Task { await send() } }
+                    } else if !invited.isEmpty {
+                        Button("Done") { dismiss() }
                     }
                 }
             }
@@ -597,46 +656,42 @@ struct FriendInviteView: View {
     /// Players already in this game.
     private var seated: Set<String> { Set(game.game.seats.compactMap(\.player)) }
 
-    /// People played with before who aren't Game Center friends (they're listed there) or in
-    /// this game already.
-    private var recent: [RecentPlayer] {
-        let friendIDs = Set(friends.map(\.teamPlayerID))
-        return hub.recentPlayers.filter { !friendIDs.contains($0.player) && !seated.contains($0.player) }
+    /// Whether this person can be invited now: their device can take it, they're not in the game
+    /// and haven't been invited from here already.
+    private func invitable(_ id: String) -> Bool {
+        reachable.contains(id) && !seated.contains(id) && invited[id] == nil
     }
 
+    private var invitableFriends: [GKPlayer] { friends.filter { invitable($0.teamPlayerID) } }
+
+    /// People played with before who can be invited and aren't Game Center friends (they're listed there).
+    private var recent: [RecentPlayer] {
+        let friendIDs = Set(friends.map(\.teamPlayerID))
+        return candidates.filter { !friendIDs.contains($0.player) && invitable($0.player) }
+    }
+
+    /// Everyone played with before who isn't in this game: whose devices to ask the server about.
+    private var candidates: [RecentPlayer] { hub.recentPlayers.filter { !seated.contains($0.player) } }
+
     private func row(id: String, name: String, photo: GKPlayer?) -> some View {
-        let here = seated.contains(id)
-        let can = reachable.contains(id) && !here
-        let done = invited.contains(id)
         let on = picked.contains(id)
         return Button {
             if on { picked.remove(id) } else { picked.insert(id) }
         } label: {
             HStack(spacing: 12) {
                 FriendPhoto(name: name, player: photo)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.fell(18, .body))
-                    if here {
-                        Text("In this game").font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
-                    } else if done {
-                        Text("Invited").font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
-                    } else if !can {
-                        Text("Hasn't opened the new Bee Kingdom yet").font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
-                    }
-                }
+                Text(name).font(.fell(18, .body))
                 Spacer(minLength: 0)
-                Image(systemName: done || here || on ? "checkmark.circle.fill" : "circle")
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
-                    .foregroundStyle(done || here ? Theme.muted : on ? Theme.accent : Theme.line)
+                    .foregroundStyle(on ? Theme.accent : Theme.line)
             }
             .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!can || done)
-        .opacity(can || done || here ? 1 : 0.5)
         .accessibilityLabel(name)
-        .accessibilityValue(here ? "In this game" : done ? "Invited" : !can ? "Can't be invited yet" : on ? "Picked" : "")
+        .accessibilityValue(on ? "Picked" : "")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -657,11 +712,17 @@ struct FriendInviteView: View {
                 problem = "Couldn't load your Game Center friends: \(error.localizedDescription)"
             }
         }
-        let ids = friends.map(\.teamPlayerID) + recent.map(\.player)
+        let friendIDs = Set(friends.map(\.teamPlayerID))
+        let ids = friends.map(\.teamPlayerID) + candidates.map(\.player).filter { !friendIDs.contains($0) }
         guard !ids.isEmpty else { return }
         do { reachable = try await BeeServer.reachable(ids) } catch {
             problem = "Couldn't reach the game server: \(error.localizedDescription)"
         }
+    }
+
+    /// The name shown for someone picked, for the "Invited" line.
+    private func name(of id: String) -> String {
+        friends.first { $0.teamPlayerID == id }?.displayName ?? hub.recentPlayers.first { $0.player == id }?.name ?? ""
     }
 
     private func send() async {
@@ -669,7 +730,7 @@ struct FriendInviteView: View {
         defer { sending = false }
         do {
             let sent = Set(try await BeeServer.invite(game.seat, players: Array(picked)))
-            invited.formUnion(sent)
+            for id in sent { invited[id] = name(of: id) }
             let missed = picked.subtracting(sent)
             picked = []
             problem = missed.isEmpty ? nil : "Some invites couldn't be sent. Send them the join code instead."

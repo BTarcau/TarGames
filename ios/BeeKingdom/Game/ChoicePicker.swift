@@ -49,10 +49,12 @@ struct ChoicePicker<Header: View>: View {
     let onPick: (Action) -> Void
     var onPass: (() -> Void)?
     var onCancel: (() -> Void)?
-    /// Who's choosing: their Nectar and Pollen show when a choice is about either.
+    /// Who's choosing: what they have (Nectar, Pollen, bees at home) stays in sight at the top.
     var player: PlayerState? = nil
     /// For showing which bee as the cards the bees are on.
     var session: GameSession? = nil
+    /// Why there's nothing to do, when there isn't (`Describer.whyNothing`).
+    var nothingNote: String? = nil
     @ViewBuilder var header: () -> Header
 
     @State private var prefix: [String] = []
@@ -66,9 +68,12 @@ struct ChoicePicker<Header: View>: View {
         var id: String { key }
     }
 
+    /// The choices that would change something: a gather that brings in nothing isn't offered.
+    private var live: [Choice] { choices.filter(\.doesSomething) }
+
     private var options: [Option] {
         let k = prefix.count
-        let matching = choices.filter { $0.path.count > k && Array($0.path.prefix(k)) == prefix }
+        let matching = live.filter { $0.path.count > k && Array($0.path.prefix(k)) == prefix }
         var order: [String] = []
         var groups: [String: [Choice]] = [:]
         for c in matching {
@@ -89,12 +94,13 @@ struct ChoicePicker<Header: View>: View {
                 header()
                 Spacer(minLength: 8)
                 if let onCancel {
-                    Button("Close", systemImage: "xmark", action: onCancel)
-                        .labelStyle(.iconOnly)
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(Theme.muted)
+                    CloseButton(hint: "Puts the die back", action: onCancel)
                 }
+            }
+
+            if let player, !player.isNest {
+                HoldingsStrip(player: player, session: session, size: 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if !prefix.isEmpty {
@@ -130,18 +136,13 @@ struct ChoicePicker<Header: View>: View {
                             .foregroundStyle(Theme.muted)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    if let player, !player.isNest, ![.dieRow, .faceRow].contains(Step.kind(of: options.map(\.key))),
-                       YouHave.matters(options.map { Step.words($0.key) } + options.compactMap { $0.leaf?.outcome }) {
-                        YouHave(player: player, size: 16)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
                     switch Step.kind(of: options.map(\.key)) {
                     case .beeRow where session != nil:
-                        BeePicker(keys: options.map(\.key), session: session!) { key, _ in options.first { $0.key == key }.map(choose) }
+                        BeePicker(keys: options.map(\.key), session: session!, flying: flying) { key, _ in options.first { $0.key == key }.map(choose) }
                     case .dieRow, .faceRow:
-                        DieStepRow(keys: options.map(\.key)) { key in options.first { $0.key == key }.map(choose) }
+                        DieStepRow(keys: options.map(\.key), describer: session?.describer) { key in options.first { $0.key == key }.map(choose) }
                     case .diceSet:
-                        DiceSetPicker(keys: options.map(\.key)) { key in options.first { $0.key == key }.map(choose) }
+                        DiceSetPicker(keys: options.map(\.key), describer: session?.describer) { key in options.first { $0.key == key }.map(choose) }
                     case .amount:
                         AmountPicker(keys: options.map(\.key)) { key in options.first { $0.key == key }.map(choose) }
                     case .words, .beeRow:
@@ -178,7 +179,7 @@ struct ChoicePicker<Header: View>: View {
                     }
                     }
                     if options.isEmpty {
-                        Text("Nothing this die can do right now. You can reroll it, put it in the Honey Press, or leave it.")
+                        Text(nothingNote ?? "Nothing this die can do right now.")
                             .font(.fellItalic(16))
                             .foregroundStyle(Theme.muted)
                     }
@@ -194,6 +195,12 @@ struct ChoicePicker<Header: View>: View {
         .background(Theme.panel.ignoresSafeArea())
         .onAppear(perform: skipSingleSteps)
         .onChange(of: prefix) { skipSingleSteps() }
+    }
+
+    /// Every move still open sends a bee somewhere, so picking a bee means it leaves.
+    private var flying: Bool {
+        let open = live.filter { Array($0.path.prefix(prefix.count)) == prefix }
+        return !open.isEmpty && open.allSatisfy(\.flies)
     }
 
     private func choose(_ option: Option) {

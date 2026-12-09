@@ -114,13 +114,13 @@ struct Walkthrough: View {
                  text: "On your turn, tap the dice or shake the \(Device.name). You start with \(first.dice) dice. Each one is a thing you can do, in any order you like.",
                  picture: AnyView(RollPicture(count: first.dice, moving: !reduceMotion))),
             Page(title: "Send a bee out",
-                 text: "A \(face(.fly)) die sends a bee to a meadow. Land it on the flower to use the meadow's power and gather there, or put it on the claim track under the card to start claiming it.",
+                 text: "A \(face(.fly)) die sends a bee to a meadow. Land it on the flower to use the meadow's power, or put it on the claim track under the card to start claiming it. Either way it gathers there.",
                  picture: AnyView(FlyPicture(meadow: cards.meadows.first { $0.num == 2 } ?? cards.meadows[0], color: hive, moving: !reduceMotion))),
             Page(title: "Climb and claim",
                  text: "A \(face(.dance)) or \(face(.buzz)) die moves your bee one box up a track with the same sign. On the last box the meadow is yours: you score its points and keep its power.",
                  picture: AnyView(ClaimPicture(color: hive, moving: !reduceMotion))),
             Page(title: "Gather and grow",
-                 text: "\(face(.nectar)) and \(face(.pollen)) fill your stores, one for each bee in the right place. A \(face(.garden)) die and \(second.cost ?? 2) Nectar or Pollen grow your hive: more dice, more bees, more points.",
+                 text: "\(face(.nectar)) and \(face(.pollen)) fill your stores, one for each bee at a meadow of that kind, on the flower or the track. A \(face(.garden)) die and \(second.cost ?? 2) Nectar or Pollen grow your hive: more dice, more bees, more points.",
                  picture: AnyView(GrowPicture(from: first, to: second))),
             Page(title: "Follow the others",
                  text: "When another hive uses a die, you may pay \(rules.followCost) Pollen to copy it for your own hive. They can copy yours too, so watch what you hand them.",
@@ -137,13 +137,17 @@ struct Walkthrough: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                Button("Skip", action: onDone)
-                    .font(.fellCaps(18))
-                    .foregroundStyle(Theme.muted)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .opacity(last ? 0 : 1)
-                    .disabled(last)
-                    .accessibilityHint("Goes straight to the game")
+                // Gone on the last page, where the button below does the same; the space stays so
+                // the pages don't shift.
+                if last {
+                    Color.clear.frame(width: 44, height: 44)
+                } else {
+                    Button("Skip", action: onDone)
+                        .font(.fellCaps(18))
+                        .foregroundStyle(Theme.muted)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityHint("Goes straight to the game")
+                }
             }
             .padding(.horizontal, 16)
 
@@ -478,7 +482,7 @@ struct RulesScreen: View {
                         TrackPicture(isDance: true, climbs: 3, bee: 1, color: hive)
                         rule("Each meadow has a **flower** (the card) and a **claim track** (the boxes under it). A \(name(.fly)) die moves one bee to either, on any meadow, or back home.")
                         rule("**On the flower** you may use the meadow's power as you land. While the bee stays, it gathers there: Nectar on a Nectar meadow, Pollen on a Pollen meadow.")
-                        rule("**On the claim track** the bee starts in the first box. Each \(name(.dance)) or \(name(.buzz)) die, whichever the track shows, moves it up one. Bees on tracks don't gather.")
+                        rule("**On the claim track** the bee starts in the first box. Each \(name(.dance)) or \(name(.buzz)) die, whichever the track shows, moves it up one. While it climbs, it gathers there too, just as on the flower.")
                         rule("When it steps onto the last box, **the meadow is yours**: you score its points and keep its power. Every bee at that meadow flies home, and a new meadow is dealt.")
                         rule("You can have one bee on a meadow's flower and one on its track. Other hives' bees can share them. A flying bee must change meadows: it can't hop between a meadow's flower and its own track.")
                         rule("A claimed meadow's power is used with a \(name(.garden)) die, unless the card says it's always on.")
@@ -491,8 +495,8 @@ struct RulesScreen: View {
                         }
                         .foregroundStyle(Theme.ink)
                         .accessibilityElement(children: .combine)
-                        rule("**\(name(.nectar))** gives 1 Nectar for each of your bees on a Nectar flower, and 1 for each bee at home.")
-                        rule("**\(name(.pollen))** gives 1 Pollen for each of your bees on a Pollen flower.")
+                        rule("**\(name(.nectar))** gives 1 Nectar for each of your bees at a Nectar meadow, on its flower or its claim track, and 1 for each bee at home.")
+                        rule("**\(name(.pollen))** gives 1 Pollen for each of your bees at a Pollen meadow, on its flower or its claim track.")
                         rule("Nectar pays for rerolls, Pollen pays for following, and either one grows your hive.")
                     }
 

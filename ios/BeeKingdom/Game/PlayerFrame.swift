@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A fine line in the player's hive color just inside the edge of the screen, following its
-/// rounded corners, with a soft halo inward: whose phone this is (or, passing one phone, who's
+/// A bold line in the player's hive color just inside the edge of the screen, following its
+/// rounded corners, with a strong glow inward: whose phone this is (or, passing one phone, who's
 /// holding it) at a glance.
 struct PlayerFrame: View {
     let color: Color
@@ -11,9 +11,9 @@ struct PlayerFrame: View {
             let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
                 .inset(by: Self.inset)
             shape
-                .strokeBorder(color, lineWidth: 1.5)
-                .shadow(color: color.opacity(0.4), radius: 3)
-                .shadow(color: color.opacity(0.6), radius: 10)
+                .strokeBorder(color, lineWidth: 4)
+                .shadow(color: color.opacity(0.6), radius: 5)
+                .shadow(color: color.opacity(0.7), radius: 14)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)

@@ -27,6 +27,8 @@ struct TurnTray: View {
     var sideWidth: CGFloat? = nil
     /// iPad: what the die in hand can do that isn't about a meadow, shown under the dice.
     var inHand: AnyView? = nil
+    /// A die that can do nothing was tapped: the table puts any die in hand back.
+    var onIdle: () -> Void = {}
 
     /// The dice's size in the tray: as big as 52 points, smaller when there are many to fit across.
     static func dieSize(count: Int, across width: CGFloat? = nil) -> CGFloat {
@@ -41,6 +43,14 @@ struct TurnTray: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The turn a die was first picked in: the dice legend is put away from then on.
     @State private var pickedTurn: Int?
+    /// The die that can do nothing that was tapped last: the prompt says why.
+    @State private var idleTap: IdleTap?
+
+    private struct IdleTap: Equatable {
+        let die: Int
+        let face: Face
+        let turn: Int
+    }
 
     private var state: GameState { session.state }
     private var legal: [Action] { session.legal(for: seat) }
@@ -49,15 +59,18 @@ struct TurnTray: View {
     static let inset: CGFloat = 8
 
     var body: some View {
+        // Worked out once for everything below: the engine lists every move each time.
+        let legal = self.legal
+        let usable = session.usableFaces(in: legal)
         VStack(alignment: .leading, spacing: 10) {
             if needsThrow && !side { throwHint }
-            prompt
-            diceRow
+            prompt(legal: legal, usable: usable)
+            diceRow(usable: usable)
             if let inHand, aiming != nil { inHand }
             // On the phone, with a die in hand the cards need the room.
             if !needsThrow && (aiming == nil || side) {
                 comb
-                buttons
+                buttons(legal: legal)
             }
         }
         .padding(.horizontal, 16)
@@ -87,9 +100,9 @@ struct TurnTray: View {
         }
         // What each face of the die is for floats above the tray until a die is picked.
         .overlay(alignment: .top) {
-            // On the iPad it would cover the scores, so it's only up for everyone's first turn
-            // (the die in hand says what it does there anyway).
-            if showsLegend && needsThrow && !deckOpen && (!side || state.turn <= state.players.count) {
+            // Only for everyone's first turn: after that it would cover the table every turn, and
+            // How to play (in the game menu) and the die in hand say what each face does.
+            if showsLegend && needsThrow && !deckOpen && state.turn <= state.players.count {
                 DiceLegend(describer: session.describer)
                     .padding(.horizontal, side ? 0 : 12)
                     .fixedSize(horizontal: false, vertical: true)
@@ -108,18 +121,43 @@ struct TurnTray: View {
 
     // MARK: dice
 
-    private var diceRow: some View {
+    /// A die with no move now: it never opens the deck, and tapping it says why in the prompt.
+    private func isIdle(_ i: Int, usable: Set<Face>) -> Bool {
+        !needsThrow && state.dice.indices.contains(i) && !usable.contains(state.dice[i].face)
+    }
+
+    private func diceRow(usable: Set<Face>) -> some View {
         // One snapshot of the dice, as in the comb.
         let dice = state.dice
         let unused = dice.indices.filter { !dice[$0].used }
         return HStack(spacing: Self.spacing) {
             ForEach(unused, id: \.self) { i in
+                let idle = isIdle(i, usable: usable)
                 Button {
-                    if needsThrow { onThrow() } else { pickedTurn = state.turn; onPick(i) }
+                    if needsThrow {
+                        onThrow()
+                    } else if idle {
+                        idleTap = IdleTap(die: i, face: dice[i].face, turn: state.turn)
+                        onIdle()
+                        if UIAccessibility.isVoiceOverRunning {
+                            AccessibilityNotification.Announcement(session.idleReason(dice[i].face, seat: seat)).post()
+                        }
+                    } else {
+                        idleTap = nil
+                        pickedTurn = state.turn
+                        onPick(i)
+                    }
                 } label: {
                     Group {
                         if needsThrow {
                             BlankDie(size: size, index: i, wobble: !reduceMotion)
+                        } else if idle {
+                            // Resting: no bob, faded, with a small mark in the corner.
+                            DieView(face: dice[i].face, size: size)
+                                .saturation(0.3)
+                                .opacity(0.55)
+                                .overlay(alignment: .topTrailing) { IdleMark(size: size * 0.36).offset(x: 4, y: -4) }
+                                .matchedGeometryEffect(id: i, in: diceSpace)
                         } else {
                             DieView(face: dice[i].face, size: size, highlighted: aiming == i)
                                 .modifier(Bob(index: i, on: !reduceMotion && aiming == nil))
@@ -134,9 +172,11 @@ struct TurnTray: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slots[i] = $0 }
                 }
                 .buttonStyle(.plain)
+                // Only while the dice are in the air (and not drawn here).
                 .disabled(!inTheAir.isEmpty)
-                .accessibilityLabel(needsThrow ? "Roll the dice" : "Die: \(session.describer.faceName(dice[i].face))")
-                .accessibilityHint(needsThrow ? (side ? "" : "Or shake the phone") : session.describer.faceText(dice[i].face))
+                .accessibilityLabel(needsThrow ? "Roll the dice" : "Die: \(session.describer.faceName(dice[i].face))\(idle ? ", can't be used now" : "")")
+                .accessibilityHint(needsThrow ? (side ? "" : "Or shake the \(Device.name)")
+                                   : idle ? session.idleReason(dice[i].face, seat: seat) : session.describer.faceText(dice[i].face))
             }
             Spacer(minLength: 0)
             if unused.isEmpty {
@@ -150,15 +190,29 @@ struct TurnTray: View {
         .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.3), value: aiming)
     }
 
+    /// Why the die tapped last can't be used, while it's still there showing the same face.
+    private func idleNote(usable: Set<Face>) -> String? {
+        guard let tap = idleTap, aiming == nil, tap.turn == state.turn, state.dice.indices.contains(tap.die),
+              !state.dice[tap.die].used, state.dice[tap.die].face == tap.face, !usable.contains(tap.face) else { return nil }
+        return "\(session.describer.faceName(tap.face)): \(session.describer.lowerFirst(session.idleReason(tap.face, seat: seat)))"
+    }
+
     /// One line saying what to do next.
-    private var prompt: some View {
-        let canUse = legal.contains { if case .useDie = $0 { true } else { false } }
+    private func prompt(legal: [Action], usable: Set<Face>) -> some View {
+        let canUse = !usable.isEmpty
         let diceLeft = state.dice.contains { !$0.used }
-        let text = if needsThrow { side ? "Tap the dice to roll" : "Tap the dice, or shake the phone, to roll" }
+        let canReroll = legal.contains { if case .reroll = $0 { true } else { false } }
+        let canPress = legal.contains { if case .press = $0 { true } else { false } }
+        // Only what can be done now: no reroll without the Nectar for it, no press once it's used.
+        let others = (canReroll ? ["reroll"] : []) + (canPress ? ["press"] : [])
+        let stuck = others.isEmpty ? "These dice can't do anything now: end your turn"
+            : "These dice can't do anything now: \(others.joined(separator: ", ")), or end your turn"
+        let text = if needsThrow { side ? "Tap the dice to roll" : "Tap the dice, or shake the \(Device.name), to roll" }
             else if aiming != nil { side ? "Choose what it does under a meadow or below, or tap the die again to put it back"
                                          : "Choose what it does on a card above, or tap the die again to put it back" }
+            else if let note = idleNote(usable: usable) { note }
             else if canUse { "Tap a die to see what it can do" }
-            else if diceLeft { "These dice can't do anything now: reroll, press, or end your turn" }
+            else if diceLeft { stuck }
             else { "All done: end your turn" }
         return Text(text)
             .font(.fellItalic(15, .subheadline))
@@ -211,10 +265,10 @@ struct TurnTray: View {
 
     // MARK: buttons
 
-    private var buttons: some View {
+    /// Reroll and Press only when they can be used now; End turn always.
+    private func buttons(legal: [Action]) -> some View {
         let canReroll = legal.contains { if case .reroll = $0 { true } else { false } }
         let canPress = legal.contains { if case .press = $0 { true } else { false } }
-        let diceLeft = state.dice.contains { !$0.used }
         // Nothing left to do with the dice: End turn is the next step.
         let done = !legal.contains { if case .useDie = $0 { true } else { false } }
         // The iPad's column is narrow: End turn gets a row to itself.
@@ -223,21 +277,18 @@ struct TurnTray: View {
         let row = stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return row {
           HStack(spacing: 8) {
-            if diceLeft {
-                let free = session.engine.rerollPrice(state) == 0
-                Button(free ? "Reroll · free" : "Reroll", action: onReroll)
+            if canReroll {
+                let price = session.engine.rerollPrice(state)
+                Button(price == 0 ? "Reroll · free" : "Reroll", action: onReroll)
                     .buttonStyle(PaperButtonStyle(kind: .outline))
-                    .disabled(!canReroll)
-                    .opacity(canReroll ? 1 : 0.4)
-                    .accessibilityHint(free ? "Roll some of your dice again. Your first reroll each turn is free"
-                                            : canReroll ? "Pay 1 Nectar to roll some of your dice again"
-                                            : "You've had this turn's free reroll, and another costs 1 Nectar")
+                    .accessibilityHint(price == 0 ? "Roll some of your dice again. Your first reroll each turn is free"
+                                                  : "Pay \(price) Nectar to roll some of your dice again")
+            }
+            if canPress {
+                // "Honey Press" doesn't fit beside Reroll and End turn on a small phone.
                 Button("Press", action: onPress)
                     .buttonStyle(PaperButtonStyle(kind: .honey))
-                    .disabled(!canPress)
-                    .opacity(canPress ? 1 : 0.4)
-                    .accessibilityLabel("Honey Press")
-                    .accessibilityHint("Put two dice in to set a third to any face")
+                    .accessibilityHint("The Honey Press: put two dice in to set a third to any face")
             }
             if session.undoState != nil {
                 Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward") }
@@ -249,11 +300,25 @@ struct TurnTray: View {
           }
             Button(action: onEnd) { Text("End turn").frame(maxWidth: stacked ? .infinity : nil) }
                 .buttonStyle(PaperButtonStyle(kind: done ? .primary : .outline))
-                .opacity(done ? 1 : 0.7)
                 .modifier(Pulse(on: done && !reduceMotion))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+    }
+}
+
+/// The mark on a die that can do nothing now: a small resting moon.
+private struct IdleMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: "moon.zzz.fill")
+            .font(.system(size: size * 0.6, weight: .semibold))
+            .foregroundStyle(Theme.muted)
+            .frame(width: size, height: size)
+            .background(Theme.panel, in: Circle())
+            .overlay(Circle().strokeBorder(Theme.line))
+            .accessibilityHidden(true)
     }
 }
 

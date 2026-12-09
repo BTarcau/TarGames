@@ -167,9 +167,13 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
 @Test func watchesThatCantGoOffAreMarked() throws {
     let engine = Engine(cards: cardSet)
     var s = try startedWatching(engine)
+    // Sip Nectar brings something (bees at home); Dust Pollen with no bee at a Pollen meadow
+    // would only cost the Pollen, so it can't go off.
+    let nectar = Watch(face: .nectar, effect: .gather)
     let pollen = Watch(face: .pollen, effect: .gather)
     s.players[1].pollen = 1
-    #expect(engine.watchCanGoOff(pollen, seat: 1, in: s))
+    #expect(engine.watchCanGoOff(nectar, seat: 1, in: s))
+    #expect(!engine.watchCanGoOff(pollen, seat: 1, in: s))
     // No Pollen: nothing can go off.
     s.players[1].pollen = 0
     #expect(engine.watchOptions(for: 1, in: s).allSatisfy { !engine.watchCanGoOff($0, seat: 1, in: s) })

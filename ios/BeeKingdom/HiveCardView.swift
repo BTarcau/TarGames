@@ -14,19 +14,23 @@ struct HiveCardView: View {
     let color: Color?
     /// What each hive starts with; nil for the Paper Nest.
     let start: Start?
+    /// The bees a hive starts with at home: its first level's bees, as the game deals them.
+    /// (`Start.bees` in the card data is a different, larger number.) Nil shows `start.bees`.
+    let startBees: Int?
     var width: CGFloat = 240
     var compact = false
 
-    init(hive: Hive, start: Start, width: CGFloat = 240, compact: Bool = false) {
+    init(hive: Hive, start: Start, startBees: Int? = nil, width: CGFloat = 240, compact: Bool = false) {
         name = hive.name; text = hive.text; picture = hive.id
         color = Color(hexString: hive.color)
         self.start = start
+        self.startBees = startBees
         self.width = width; self.compact = compact
     }
 
     init(nest: PaperNest, width: CGFloat = 240, compact: Bool = false) {
         name = nest.name; text = nest.text; picture = "paper-nest"
-        color = nil; start = nil
+        color = nil; start = nil; startBees = nil
         self.width = width; self.compact = compact
     }
 
@@ -55,7 +59,7 @@ struct HiveCardView: View {
                     .padding(.horizontal, 1.2 * u)
                     .padding(.top, 0.7 * u)
                 HStack(spacing: 1.1 * u) {
-                    startItem(start.bees) { BeeToken(color: color ?? Theme.Card.honeyLine, size: 1.25 * u) }
+                    startItem(startBees ?? start.bees) { BeeToken(color: color ?? Theme.Card.honeyLine, size: 1.25 * u) }
                     startItem(start.nectar) { ResourceIcon(resource: .nectar, size: 1.0 * u) }
                     startItem(start.pollen) { ResourceIcon(resource: .pollen, size: 1.0 * u) }
                 }
@@ -76,7 +80,7 @@ struct HiveCardView: View {
         .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.35), radius: 0.8 * u, y: 0.6 * u)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name). \(text)")
-        .accessibilityValue(start.map { "Starts with \($0.bees) bees, \($0.nectar) Nectar and \($0.pollen) Pollen" } ?? "")
+        .accessibilityValue(start.map { "Starts with \(startBees ?? $0.bees) bees, \($0.nectar) Nectar and \($0.pollen) Pollen" } ?? "")
     }
 
     /// The painting, square across the top. Its paper is whitened like the meadows', so multiplying

@@ -425,8 +425,13 @@ public struct Engine: Sendable {
         var paid = s
         paid.players[seat].pollen -= cost
         let ctx = PowerContext(seat: seat, die: nil, depth: 0)
-        // Paying to follow and getting back only what was paid (1 Pollen for 1 Pollen) is no move.
-        return effects(for: face, ctx: ctx, in: paid).filter { changes($0, face: face, ctx: ctx, from: paid, comparedTo: s) }
+        // Paying to follow and getting back only what was paid (1 Pollen for 1 Pollen) is no move,
+        // and neither is paying for something that does nothing (Dust Pollen with no bee at a
+        // Pollen meadow): a hive with only such follows isn't asked at all.
+        return effects(for: face, ctx: ctx, in: paid).filter {
+            changes($0, face: face, ctx: ctx, from: paid, comparedTo: paid)
+                && changes($0, face: face, ctx: ctx, from: paid, comparedTo: s)
+        }
     }
 
     /// What a die can do for its owner on their turn, leaving out moves that change nothing
@@ -504,7 +509,8 @@ public struct Engine: Sendable {
         case .gather:
             let r: Resource = face == .nectar ? .nectar : .pollen
             let p = s.players[seat]
-            var n = p.bees.filter { if case .flower(let m) = $0 { meadow(m).res == r } else { false } }.count
+            // As in the rulebook: a bee at a meadow gathers there, on its flower or on its claim track.
+            var n = p.bees.filter { $0.meadow.map { meadow($0).res == r } ?? false }.count
             if r == .nectar { n += p.bees.filter { $0 == .home }.count }
             gain(n, r, seat: seat, in: &s)
         case .advance(let bee):
@@ -560,10 +566,11 @@ public struct Engine: Sendable {
         var winners = s.players.indices.filter { scores[$0] == top }
         var tiebreak = false
         if winners.count > 1 {
-            // Tiebreaker: most meadows claimed, then most Nectar and Pollen left.
+            // Tiebreaker, as in the rulebook: most meadows claimed, then the highest hive level,
+            // then most Nectar and Pollen left.
             tiebreak = true
             let players = s.players
-            let key = { (i: Int) in (players[i].claimed.count, players[i].nectar + players[i].pollen) }
+            let key = { (i: Int) in (players[i].claimed.count, players[i].level, players[i].nectar + players[i].pollen) }
             let best = winners.map(key).max { $0 < $1 }!
             winners = winners.filter { key($0) == best }
         }

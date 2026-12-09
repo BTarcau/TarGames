@@ -40,18 +40,46 @@ struct MeadowDeck: View {
 
     private var d: Describer { session.describer }
 
+    /// The cards worth showing: a move that would change nothing (a gather that brings in
+    /// nothing) isn't offered, and a card left with no moves isn't dealt.
+    private var shownPages: [DeckPage] {
+        guard face != nil else { return pages }
+        let kept = pages.compactMap { p -> DeckPage? in
+            guard !p.choices.isEmpty else { return p }
+            var q = p
+            q.choices = p.choices.filter(\.doesSomething)
+            return q.choices.isEmpty ? nil : q
+        }
+        return kept.isEmpty ? [DeckPage(id: "die", meadow: nil, choices: [])] : kept
+    }
+
+    /// Who is choosing, for what they have.
+    private var holder: PlayerState? {
+        let players = session.shown.players
+        guard players.indices.contains(seat), !players[seat].isNest else { return nil }
+        return players[seat]
+    }
+
     var body: some View {
+        let shown = shownPages
+        ScrollViewReader { proxy in
         VStack(spacing: 6) {
             if showsHeader { header }
+            // With a die in hand (or one being copied) the deck covers the table: what you have
+            // stays in sight here.
+            if face != nil, let me = holder {
+                HoldingsStrip(player: me, session: session, size: 15)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+            }
             GeometryReader { geo in
                 // The card takes what's left once its track, who's there and the buttons have room.
                 // Looking around there are no move buttons, so the card can be bigger still.
                 let below: CGFloat = face == nil ? 128 : 236
                 let width = max(170, min(geo.size.width - (face == nil ? 52 : 84), (geo.size.height - below) * 5 / 7))
-                ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: face == nil ? 10 : 16) {
-                        ForEach(pages) { p in
+                        ForEach(shown) { p in
                             // A card with more moves than fit scrolls, resting on its last button.
                             ScrollView(.vertical) {
                                 pageView(p, width: width)
@@ -80,16 +108,16 @@ struct MeadowDeck: View {
                 .scrollPosition(id: $page)
                 .scrollIndicators(.hidden)
                 // Opened on a card that isn't the first: bring it to the front.
-                .onAppear { if let page, page != pages.first?.id { proxy.scrollTo(page, anchor: .center) } }
-                }
+                .onAppear { if let page, page != shown.first?.id { proxy.scrollTo(page, anchor: .center) } }
             }
-            if pages.count > 1 { dots }
+            if shown.count > 1 { chips(shown, proxy: proxy) }
         }
         .padding(.bottom, 6)
         .background(Theme.background.ignoresSafeArea())
+        }
     }
 
-    // MARK: header and dots
+    // MARK: header and chips
 
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -113,29 +141,79 @@ struct MeadowDeck: View {
                 }
             }
             Spacer(minLength: 4)
-            Button("Close", systemImage: "xmark.circle.fill", action: onClose)
-                .labelStyle(.iconOnly)
-                .font(.system(size: 28))
-                .foregroundStyle(Theme.muted)
-                .frame(width: 44, height: 44)
-                .accessibilityHint(face == nil ? "Back to the table" : "Puts the die back")
+            CloseButton(hint: face == nil ? "Back to the table" : "Puts the die back", action: onClose)
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
     }
 
-    private var dots: some View {
+    /// One small chip per card, to see them all at once and bring one to the front: a meadow's
+    /// points, what it gathers and its track; the die for moves that aren't on a meadow.
+    private func chips(_ shown: [DeckPage], proxy: ScrollViewProxy) -> some View {
         // Before any swipe the first card is in front.
-        let front = page ?? pages.first?.id
-        return HStack(spacing: 7) {
-            ForEach(pages) { p in
-                Circle()
-                    .fill(p.id == front ? Theme.accent : Theme.line)
-                    .frame(width: p.id == front ? 9 : 7, height: p.id == front ? 9 : 7)
+        let front = shown.contains { $0.id == page } ? page : shown.first?.id
+        let row = HStack(spacing: 4) {
+            ForEach(shown) { p in
+                Button {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+                        page = p.id
+                        proxy.scrollTo(p.id, anchor: .center)
+                    }
+                } label: {
+                    chip(p, front: p.id == front)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(chipLabel(p))
+                .accessibilityHint("Brings this card to the front")
+                .accessibilityAddTraits(p.id == front ? .isSelected : [])
             }
         }
+        // Six fit across a phone; more scroll.
+        return ViewThatFits(in: .horizontal) {
+            row.padding(.horizontal, 16)
+            ScrollView(.horizontal) { row.padding(.horizontal, 16) }
+                .scrollIndicators(.hidden)
+        }
         .animation(.easeOut(duration: 0.15), value: page)
-        .accessibilityHidden(true)
+    }
+
+    private func chip(_ p: DeckPage, front: Bool) -> some View {
+        chipFace(p)
+            .frame(width: 50, height: 46)
+            .background(front ? Theme.panel : Theme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(front ? Theme.accent : Theme.line, lineWidth: front ? 2 : 1))
+            .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func chipFace(_ p: DeckPage) -> some View {
+        if let m = p.meadow {
+            let meadow = session.engine.meadow(m)
+            VStack(spacing: 2) {
+                ZStack {
+                    Hexagon().fill(Theme.Card.honey)
+                    Hexagon().stroke(Theme.Card.honeyLine, lineWidth: 1)
+                    Text("\(session.engine.value(m))")
+                        .font(.custom(Fell.roman, fixedSize: 12))
+                        .foregroundStyle(Theme.Card.ink)
+                }
+                .frame(width: 18, height: 20)
+                HStack(spacing: 3) {
+                    ResourceIcon(resource: meadow.res, size: 12)
+                    TrackIcon(isDance: meadow.track == .waggleDance, size: 14)
+                }
+            }
+            .accessibilityHidden(true)
+        } else if let face {
+            DieView(face: face, size: 26)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func chipLabel(_ p: DeckPage) -> String {
+        if let m = p.meadow { return d.meadowName(m) }
+        return face.map(d.faceName) ?? "Card"
     }
 
     // MARK: a card and what can be done there
@@ -198,8 +276,7 @@ struct MeadowDeck: View {
         VStack(spacing: 14) {
             DieView(face: face, size: width * 0.36)
             Text(d.faceName(face)).font(.fellCaps(26, .title2)).foregroundStyle(Theme.Card.ink)
-            Text(nothing ? "Nothing this die can do right now. You can reroll it, put it in the Honey Press, or leave it."
-                         : d.faceText(face))
+            Text(nothing ? d.whyNothing(face, seat: seat) : d.faceText(face))
                 .font(.fell(17))
                 .foregroundStyle(Theme.Card.soft)
                 .multilineTextAlignment(.center)
@@ -223,6 +300,8 @@ struct MeadowDeck: View {
 /// then, only if there's more to decide, which bee and whether to use the power.
 struct PageMoves: View {
     let choices: [Choice]
+    /// The moves worth offering: a gather that brings in nothing isn't one.
+    private var live: [Choice] { choices.filter(\.doesSomething) }
     let face: Face?
     let describer: Describer
     /// iPad, under a small card on the table: small buttons one above the other, four at most.
@@ -257,7 +336,7 @@ struct PageMoves: View {
         var id: String { key }
     }
 
-    private var paths: [[String]] { choices.map { MoveWords.steps(for: $0, alone: choices.count == 1) } }
+    private var paths: [[String]] { live.map { MoveWords.steps(for: $0, alone: live.count == 1) } }
 
     private var options: [Option] {
         let k = prefix.count
@@ -272,7 +351,7 @@ struct PageMoves: View {
         return order.map { key in
             let g = groups[key]!
             // One move left this way: it's made on this tap, with no more to ask.
-            return Option(key: key, leaf: g.count == 1 ? choices[g[0]] : nil)
+            return Option(key: key, leaf: g.count == 1 ? live[g[0]] : nil)
         }
     }
 
@@ -327,21 +406,15 @@ struct PageMoves: View {
                     .font(.fellItalic(stacked ? 13 : 15, .subheadline))
                     .foregroundStyle(Theme.muted)
             }
-            // Dice rows name the Nectar and Pollen faces: no stores in sight for those.
-            if kind != .dieRow, kind != .faceRow,
-               let me = describer.state.decider.map({ describer.state.players[$0] }), !me.isNest,
-               YouHave.matters(options.map { Step.words($0.key) }) {
-                YouHave(player: me, size: stacked ? 13 : 15)
-            }
             if kind == .beeRow, session != nil {
                 // Which bee: the cards they're on, in a sheet (opened by itself on this step).
                 Button { openBees() } label: { Text("Choose the bee").frame(maxWidth: .infinity) }
                     .buttonStyle(PaperButtonStyle(kind: .primary, corner: stacked ? 12 : nil, fontSize: stacked ? 15 : 18))
             } else if kind == .dieRow || kind == .faceRow {
                 // Which die, then which face: the dice themselves to tap.
-                DieStepRow(keys: options.map(\.key), size: stacked ? 34 : 44) { key in options.first { $0.key == key }.map(choose) }
+                DieStepRow(keys: options.map(\.key), size: stacked ? 34 : 44, describer: describer) { key in options.first { $0.key == key }.map(choose) }
             } else if kind == .diceSet {
-                DiceSetPicker(keys: options.map(\.key), size: stacked ? 34 : 44) { key in options.first { $0.key == key }.map(choose) }
+                DiceSetPicker(keys: options.map(\.key), size: stacked ? 34 : 44, describer: describer) { key in options.first { $0.key == key }.map(choose) }
             } else if kind == .amount {
                 AmountPicker(keys: options.map(\.key), compact: stacked) { key in options.first { $0.key == key }.map(choose) }
             } else if options.count > (stacked ? 4 : 3) {
@@ -392,7 +465,7 @@ struct PageMoves: View {
     /// Where the bee is going, when every move here goes to the same place: "Land on the Lavender Rows flower".
     private var destination: String? {
         // The moves still open after the steps picked so far.
-        let open = choices.indices.filter { Array(paths[$0].prefix(prefix.count)) == prefix }.map { choices[$0] }
+        let open = live.indices.filter { Array(paths[$0].prefix(prefix.count)) == prefix }.map { live[$0] }
         let places = Set(open.compactMap { c -> String? in
             if case .fly(_, let to, _) = MoveWords.effect(c.action) { return describer.destination(to) }
             return nil
@@ -410,7 +483,7 @@ struct PageMoves: View {
         if let session {
             let options = options
             BeeFlightLayer(title: destination, keys: options.map(\.key), session: session,
-                           landing: landing(after:)) { key, flew in
+                           landing: landing(after:), meadow: slot?.meadow, flying: flying) { key, flew in
                 // Gone at once (it faded out itself), then the move is made.
                 var quiet = Transaction()
                 quiet.disablesAnimations = true
@@ -430,7 +503,7 @@ struct PageMoves: View {
     private func landing(after key: String) -> (point: CGPoint, size: CGFloat)? {
         guard let slot, let frame = slot.frame() else { return nil }
         let path = prefix + [key]
-        let open = choices.indices.filter { Array(paths[$0].prefix(path.count)) == path }.map { choices[$0] }
+        let open = live.indices.filter { Array(paths[$0].prefix(path.count)) == path }.map { live[$0] }
         let places = Set(open.compactMap { c -> Destination? in
             if case .fly(_, let to, _) = MoveWords.effect(c.action) { return to }
             return nil
@@ -458,7 +531,7 @@ struct PageMoves: View {
                         .font(.fellItalic(compact ? 12 : 14, .footnote))
                         .opacity(0.85)
                 } else {
-                    Text("then choose which").font(.fellItalic(compact ? 12 : 14, .footnote)).opacity(0.85)
+                    Text(brings(option)).font(.fellItalic(compact ? 12 : 14, .footnote)).opacity(0.85)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -467,6 +540,40 @@ struct PageMoves: View {
         .buttonStyle(PaperButtonStyle(kind: primary ? .primary : .outline, corner: 12, fontSize: compact ? 15 : 18))
         .accessibilityLabel(Step.words(option.key))
         .accessibilityHint(option.leaf == nil ? "More to choose" : "Does it now")
+    }
+
+    /// Every move still open sends a bee somewhere, so picking a bee means it leaves.
+    private var flying: Bool {
+        let open = live.indices.filter { Array(paths[$0].prefix(prefix.count)) == prefix }.map { live[$0] }
+        return !open.isEmpty && open.allSatisfy(\.flies)
+    }
+
+    /// Under an option with more to choose: what it brings. Landing gathers that meadow's kind;
+    /// joining the track gathers too and climbs towards claiming it; otherwise the outcome every
+    /// way on shares, if they share one.
+    private func brings(_ option: Option) -> String {
+        let path = prefix + [option.key]
+        let open = live.indices.filter { Array(paths[$0].prefix(path.count)) == path }.map { live[$0] }
+        if option.key == "Land on the flower" || option.key == "Join the claim track" {
+            let places = Set(open.compactMap { c -> Destination? in
+                if case .fly(_, let to, _) = MoveWords.effect(c.action) { return to }
+                return nil
+            })
+            if places.count == 1, let to = places.first {
+                let e = describer.engine
+                switch to {
+                case .flower(let m):
+                    return "gathers \(describer.resourceName(e.meadow(m).res)) here"
+                case .track(let m):
+                    return "gathers \(describer.resourceName(e.meadow(m).res)) · \(describer.count(e.length(m), "climb")) to claim · worth \(e.value(m))"
+                case .home:
+                    break
+                }
+            }
+        }
+        let outcomes = Set(open.map(\.outcome))
+        if outcomes.count == 1, let only = outcomes.first, !only.isEmpty { return only }
+        return "then choose which"
     }
 
     /// The landed bee still belongs to the steps picked so far.
@@ -484,7 +591,7 @@ struct PageMoves: View {
 
     /// The only move on the card says all of what it does; otherwise the step is the label.
     private func label(_ option: Option) -> String {
-        if choices.count == 1, let only = choices.first, option.leaf != nil {
+        if live.count == 1, let only = live.first, option.leaf != nil {
             return MoveWords.labels(for: [only], face: face, describer: describer)[0]
         }
         let shared = sharedStart
@@ -592,6 +699,10 @@ struct BeeFlightLayer: View {
     let session: GameSession
     /// Where the bee picked lands (on screen) and its size there; nil: no flight.
     let landing: (String) -> (point: CGPoint, size: CGFloat)?
+    /// The meadow the bee goes to: the panel covers the lower half of its card, so it's said here.
+    var meadow: Int? = nil
+    /// The bee picked flies off, so each bee's card says what leaving costs.
+    var flying = false
     /// The key picked (nil for Cancel), and whether its bee flew; called once it has landed.
     let onDone: (String?, Bool) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -640,21 +751,37 @@ struct BeeFlightLayer: View {
             ZStack {
                 Text("Which bee?").font(.fellCaps(20, .headline)).foregroundStyle(Theme.ink)
                 HStack {
-                    Button("Cancel", action: cancel)
-                        .font(.fell(17))
-                        .foregroundStyle(Theme.accent)
-                        .frame(minHeight: 44)
                     Spacer()
+                    CloseButton(hint: "Back to the card", action: cancel)
                 }
             }
             if let title {
                 Text(title).font(.fell(19, .body)).foregroundStyle(Theme.ink)
             }
+            if flying, let about {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(about.line)
+                        .font(.fellItalic(15, .subheadline))
+                        .foregroundStyle(Theme.ink)
+                    if let power = about.power {
+                        Text(power)
+                            .font(.fell(14, .footnote))
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(3)
+                            .minimumScaleFactor(0.85)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            }
+            if let me = holder {
+                HoldingsStrip(player: me, session: session, size: 15)
+            }
             Text("Tap the bee to send")
                 .font(.fellItalic(15, .subheadline))
                 .foregroundStyle(Theme.muted)
             ScrollView {
-                BeePicker(keys: keys, session: session, onPick: pick)
+                BeePicker(keys: keys, session: session, flying: flying, onPick: pick)
                     .padding(.bottom, 30)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -667,6 +794,24 @@ struct BeeFlightLayer: View {
         .shadow(color: .black.opacity(0.18), radius: 12, y: 2)
         .padding(.horizontal, 6)
         .padding(.bottom, 6)
+    }
+
+    /// What the meadow the bee goes to is: "Nectar meadow · Buzz track, 2 climbs · worth 3 points",
+    /// and its power, if it has one.
+    private var about: (line: String, power: String?)? {
+        guard let meadow else { return nil }
+        let card = session.engine.meadow(meadow)
+        let d = session.describer
+        let line = "\(d.resourceName(card.res)) meadow · \(card.track.name) track, \(d.count(session.engine.length(meadow), "climb"))"
+            + " · worth \(d.count(session.engine.value(meadow), "point"))"
+        return (line, card.power)
+    }
+
+    /// Who is choosing, for what they have.
+    private var holder: PlayerState? {
+        let s = session.shown
+        guard let seat = s.decider, s.players.indices.contains(seat), !s.players[seat].isNest else { return nil }
+        return s.players[seat]
     }
 
     private func pick(_ key: String, from start: CGPoint?) {

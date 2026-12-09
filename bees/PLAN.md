@@ -58,7 +58,9 @@ Rule choices to check against the rulebook (each is one number or line in `Rules
 - A hive has at most one bee on each flower and one on each claim track (settled 2026-12-03, as in the rulebook); other hives' bees can share them, and one bee on a meadow's flower plus one on its track is fine.
 - A flying bee must change meadows (as in the rulebook, 2026-12-03): it can't fly from a meadow's flower up onto that meadow's claim track, or from the track down to its flower. It can fly straight to any other meadow's flower or track, or home; it doesn't have to go home first. When more than one bee could make a move, the app always asks which.
 - Meadows on the table: number of players + 2.
-- Sip Nectar counts bees landed on Nectar flowers plus bees at home. Bees on claim tracks don't gather.
+- Sip Nectar counts bees at Nectar meadows, on the flower or on the claim track, plus bees at home; Dust Pollen counts bees at Pollen meadows the same way (settled 2026-12-09, as in the rulebook: "on, or orbiting"). Before that, bees on claim tracks didn't gather.
+- A bee may join a claim track and climb it later in the same turn (checked against the rulebook 2026-12-09: no limit).
+- Ties: most meadows claimed, then the highest hive level, then the most Nectar and Pollen left, then a shared win (hive level added 2026-12-09, as in the rulebook).
 - A bee joining a claim track starts on step 0 and claims the meadow when it moves past the last step. Claiming sends every bee at that meadow home, everyone's.
 - Growing the hive takes a Tend the Garden die (settled 2026-12-03, as in the rulebook; it was a free action before): the die either grows the hive or uses a claimed meadow's power. Others may follow it to grow their own hive. It's paid all in Nectar or all in Pollen, adds bees at once and dice from your next turn.
 - Followers decide one at a time in seat order after the active player.
@@ -122,7 +124,7 @@ Setup is a two-player game (number of players + 2 = 4 meadows on the table), wit
 **The wasps' turn.** The nest rolls as many dice as its level shows, **one at a time**, and each die does its wasp action straight away:
 - **Fly:** one wasp leaves the nest for the bottom step of the claim track of the first meadow on the table (in table order) that has no wasp on it. Wasps never land on flowers.
 - **Waggle Dance / Buzz:** every wasp on a track of that kind climbs a step. A wasp climbing off the top claims the meadow for the nest, as a bee would: everyone at that meadow goes home and a new meadow is dealt.
-- **Sip Nectar / Dust Pollen:** the nest gains 1 of it for each wasp at the nest. (The nest makes both, unlike a hive, which only sips Nectar at home.)
+- **Sip Nectar / Dust Pollen:** the nest gains 1 of it for each wasp at the nest. (The nest makes both, unlike a hive, which only sips Nectar at home.) Wasps out on claim tracks don't gather: the solo rules say the rival gathers "just as if it were a player", but Ben chose on 2026-12-09 to keep the wasps as they are, though bees on tracks now gather.
 - **Tend the Garden: a raid**, which depends on the nest's level (table below).
 - A die that would do nothing (Fly with no wasp at home or no free meadow, a climb with no wasp on that kind of track, a gather with the store full or every wasp out, a raid with nothing to take) is **put aside**: it does nothing and can't be followed.
 

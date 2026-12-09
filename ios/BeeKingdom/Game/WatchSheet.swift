@@ -60,9 +60,14 @@ struct WatchSheet: View {
                             .font(.fellItalic(16, .footnote))
                             .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
+                        // A watch is paid in Pollen and some go off on what's at home.
+                        HoldingsStrip(player: session.state.players[seat], session: session)
                     }
                     .padding(.vertical, 4)
                     .listRowBackground(Theme.panel)
+                    // With no watch that could go off, there's nothing to turn on: the switch
+                    // only shows to take a watch away.
+                    if !groups.isEmpty || current != nil {
                     Toggle(isOn: Binding(get: { on }, set: { want in
                         watching = want
                         // Off takes the watch away at once; on waits for a move to be picked.
@@ -72,10 +77,11 @@ struct WatchSheet: View {
                     }
                     .tint(Theme.accent)
                     .listRowBackground(Theme.panel)
+                    }
                 }
                 if on {
                     if groups.isEmpty {
-                        Text("No watch could go off right now.")
+                        Text("No other watch could go off right now.")
                             .font(.fellItalic(16))
                             .foregroundStyle(Theme.muted)
                             .listRowBackground(Theme.panel)
@@ -146,8 +152,8 @@ struct WatchSheet: View {
     private var explainer: String {
         let cost = session.engine.rules.followCost
         let pollen = session.state.players[seat].pollen
-        var text = "Goes off by itself every time another hive uses this face, for \(cost) Pollen each time (you have \(pollen)). It stays set until you change it."
-        if pollen < cost { text += " With no Pollen, no watch can go off: gather some first." }
+        var text = "Goes off by itself every time another hive uses this face, for \(cost) Pollen each time. It stays set until you change it."
+        if pollen < cost { text += " Without \(cost) Pollen no watch can go off: gather some first." }
         if seat != session.state.active {
             text += " A change counts at once, even in the middle of \(session.names[session.state.active])'s turn."
         }

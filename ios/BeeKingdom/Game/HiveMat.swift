@@ -6,6 +6,10 @@ struct HiveMat: View {
     @Bindable var session: GameSession
     let seat: Int
     @Binding var missionShown: Bool
+    /// Opens a meadow big, from the row of a bee out on it.
+    var onMeadow: ((Int) -> Void)? = nil
+    /// Opens this hive's watch, in a watch game where it can be changed from here.
+    var onWatch: (() -> Void)? = nil
 
     var body: some View {
         let s = session.shown
@@ -19,14 +23,14 @@ struct HiveMat: View {
         let meadowPoints = points - levelPoints
         let beesSpoken = "\(p.bees.count) bees: \(home) at home" + out.map { ", one " + d.spot($0) }.joined()
 
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 BeeToken(color: session.color(seat), size: 34)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(session.names[seat])'s \(session.hive(seat).name)")
                         .font(.fellCaps(22, .title3))
                         .foregroundStyle(Theme.ink)
-                    Text("\(d.levelName(p.level)) · level \(p.level + 1) of \(levels.count) · \(levels[p.level].dice) dice")
+                    Text(d.stage(seat: seat, full: true))
                         .font(.fellItalic(15, .subheadline))
                         .foregroundStyle(Theme.muted)
                 }
@@ -40,16 +44,16 @@ struct HiveMat: View {
                 .shadow(color: Theme.panel, radius: 5)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(session.names[seat])'s \(session.hive(seat).name): \(points) of \(session.cards.target) points. \(d.levelName(p.level)), level \(p.level + 1) of \(levels.count), \(levels[p.level].dice) dice")
+            .accessibilityLabel("\(session.names[seat])'s \(session.hive(seat).name): \(points) of \(session.cards.target) points. \(d.stage(seat: seat, full: true)), \(levels[p.level].dice) dice")
 
             // Where the points come from: the hive's stage and the meadows claimed.
             HStack(spacing: 8) {
-                pointsPart("\(levelPoints)", "\(d.levelName(p.level)) hive", symbol: "crown")
+                pointsPart("\(levelPoints)", "Hive", symbol: "crown")
                 pointsPart("\(meadowPoints)", p.claimed.count == 1 ? "1 meadow" : "\(p.claimed.count) meadows", symbol: "seal")
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(levelPoints) points from the \(d.levelName(p.level)) hive, \(meadowPoints) from \(p.claimed.count) meadows claimed. The mission is added at the end.")
+            .accessibilityLabel("\(levelPoints) points from the hive, \(meadowPoints) from \(p.claimed.count) meadows claimed. The mission is added at the end.")
 
             if let line = lastMove {
                 // The last thing this hive did, so a move's result is in front of you.
@@ -65,33 +69,34 @@ struct HiveMat: View {
                     .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Bees").font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.muted)
+            VStack(alignment: .leading, spacing: 2) {
                 // Each bee and where it is: at home, on a flower, or partway up a claim track.
                 HStack(spacing: 4) {
+                    Text("Bees").font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.muted).padding(.trailing, 4)
                     ForEach(0..<home, id: \.self) { _ in
-                        BeeToken(color: session.color(seat), size: 24)
+                        BeeToken(color: session.color(seat), size: 22)
                     }
-                    Text(home == 0 ? "None at home" : "\(home) at home")
+                    Text(home == 0 ? "none at home" : "\(home) at home")
                         .font(.fell(15, .subheadline))
                         .foregroundStyle(Theme.ink)
-                        .padding(.leading, 4)
+                        .padding(.leading, 2)
                 }
+                .frame(minHeight: 28)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(beesSpoken)
                 ForEach(Array(out.enumerated()), id: \.offset) { _, spot in
-                    HStack(spacing: 6) {
-                        BeeToken(color: session.color(seat), size: 20)
-                        Text("Out \(d.spot(spot))")
-                            .font(.fell(15, .subheadline))
-                            .foregroundStyle(Theme.ink)
-                    }
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    beeRow(spot)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
                 }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(beesSpoken)
 
-            GainRow(resource: .nectar, amount: p.nectar, max: session.cards.maxResource)
-            GainRow(resource: .pollen, amount: p.pollen, max: session.cards.maxResource)
+            // Side by side when they fit, else one above the other.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 34) { stores(p) }
+                VStack(alignment: .leading, spacing: 6) { stores(p) }
+            }
+
+            if s.usesWatches { watchRow(s) }
 
             if !p.claimed.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -120,7 +125,82 @@ struct HiveMat: View {
         .animation(.spring(duration: 0.45 * Pace.slow, bounce: 0.2), value: lastMove?.id)
     }
 
-    /// One source of points: "Cell hive +1".
+    @ViewBuilder
+    private func stores(_ p: PlayerState) -> some View {
+        GainRow(resource: .nectar, amount: p.nectar, max: session.cards.maxResource)
+        GainRow(resource: .pollen, amount: p.pollen, max: session.cards.maxResource)
+    }
+
+    /// A bee out on a meadow: the meadow's Nectar drop or Pollen grain (it gathers there, on the
+    /// flower or the track), the track's sign and climbs for a bee on a track. Tapping it opens
+    /// the meadow big.
+    @ViewBuilder
+    private func beeRow(_ spot: Spot) -> some View {
+        let d = session.describer
+        let m = spot.meadow
+        let meadow = m.map { session.engine.meadow($0) }
+        let row = HStack(spacing: 6) {
+            BeeToken(color: session.color(seat), size: 20)
+            if let meadow {
+                ResourceIcon(resource: meadow.res, size: 14)
+                if case .track = spot { TrackIcon(isDance: meadow.track == .waggleDance, size: 18).accessibilityHidden(true) }
+            }
+            Text("Out \(d.spot(spot))")
+                .font(.fell(15, .subheadline))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if onMeadow != nil, m != nil {
+                Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Theme.muted).accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 30)
+        .contentShape(Rectangle())
+        let spoken = "Bee \(d.spot(spot))" + (meadow.map { ", \(d.resourceName($0.res)) meadow" } ?? "")
+        if let m, let onMeadow {
+            Button { onMeadow(m) } label: { row }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken)
+                .accessibilityHint("Shows the card")
+                .accessibilityAddTraits(.isButton)
+        } else {
+            row
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken)
+        }
+    }
+
+    /// The hive's watch, in a watch game: what it's set to, and a tap to change it.
+    @ViewBuilder
+    private func watchRow(_ s: GameState) -> some View {
+        let d = session.describer
+        let w = s.watch(of: seat)
+        let row = HStack(spacing: 6) {
+            Image(systemName: w == nil ? "eye.slash" : "eye").accessibilityHidden(true)
+            Text(w.map { "Watch: " + d.watchText($0, seat: seat) } ?? (onWatch != nil ? "No watch · tap to set one" : "No watch"))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if onWatch != nil { Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true) }
+        }
+        .font(.fellItalic(15, .subheadline))
+        .foregroundStyle(w == nil ? Theme.muted : Theme.ink)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        let spoken = w.map { "Watching \(d.watchText($0, seat: seat))" } ?? "No watch set"
+        if let onWatch {
+            Button(action: onWatch) { row }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken)
+                .accessibilityHint("Sets this hive's watch")
+                .accessibilityAddTraits(.isButton)
+        } else {
+            row.accessibilityElement(children: .ignore).accessibilityLabel(spoken)
+        }
+    }
+
+    /// One source of points: "Hive +1".
     private func pointsPart(_ points: String, _ what: String, symbol: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol).font(.footnote).foregroundStyle(Theme.Card.honeyLine).accessibilityHidden(true)
@@ -257,16 +337,29 @@ private struct GainRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            Text(resource == .nectar ? "Nectar" : "Pollen")
+                .font(.fellCaps(16, .subheadline))
+                .foregroundStyle(Theme.muted)
+                .accessibilityHidden(true)
             ResourceTrack(resource: resource, amount: amount, max: max)
                 .scaleEffect(showing && !reduceMotion ? 1.06 : 1, anchor: .leading)
-            if showing {
-                Text("\(change > 0 ? "+" : "−")\(abs(change))")
-                    .font(.fellCaps(20, .headline))
-                    .foregroundStyle(change > 0 ? Theme.Card.buzz : Theme.Card.pollenBottom)
-                    .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
-                    .accessibilityHidden(true)
+        }
+        // The gain floats just past the row's end, so the row keeps its width (and Nectar and
+        // Pollen stay side by side) while it shows.
+        .overlay(alignment: .trailing) {
+            // A zero-width post at the row's end; the gain hangs off its right side, clear of
+            // the count while the row swells.
+            Color.clear.frame(width: 0).overlay(alignment: .leading) {
+                if showing {
+                    Text("\(change > 0 ? "+" : "−")\(abs(change))")
+                        .font(.fellCaps(20, .headline))
+                        .foregroundStyle(change > 0 ? Theme.Card.buzz : Theme.Card.pollenBottom)
+                        .fixedSize()
+                        .padding(.leading, 26)
+                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                        .accessibilityHidden(true)
+                }
             }
-            Spacer(minLength: 0)
         }
         .onChange(of: amount) { old, new in
             change = new - old
@@ -307,7 +400,7 @@ struct RerollSheet: View {
     let seat: Int
     let onDone: () -> Void
     @State private var picked: Set<Int> = []
-    /// The faces as they were when Roll was tapped: the sheet keeps showing them while it slides
+    /// The faces as they were when Reroll was tapped: the sheet keeps showing them while it slides
     /// away, so the new roll isn't seen until the dice are thrown.
     @State private var before: [Face]?
 
@@ -315,37 +408,58 @@ struct RerollSheet: View {
         let s = session.state
         let unused = s.dice.indices.filter { !s.dice[$0].used }
         let faces = before ?? s.dice.map(\.face)
-        let action = Action.reroll(picked.sorted())
-        let legal = !picked.isEmpty && session.engine.isLegal(action, in: s, for: seat)
-        let cost = legal ? session.preview(action, by: seat).map { s.players[seat].nectar - $0.players[seat].nectar } : nil
+        // With no die picked the button rolls them all: one tap for the usual case. A lone die
+        // needs no picking at all.
+        let rolling = picked.isEmpty ? unused : picked.sorted()
+        let all = rolling.count == unused.count
+        let action = Action.reroll(rolling)
+        let legal = !rolling.isEmpty && session.engine.isLegal(action, in: s, for: seat)
+        let price = session.engine.rerollPrice(s)
         VStack(alignment: .leading, spacing: 14) {
-            Text("Reroll").font(.fellCaps(26, .title2)).foregroundStyle(Theme.ink)
-            Text("Tap the dice to roll again.").font(.fell(17)).foregroundStyle(Theme.muted)
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Reroll").font(.fellCaps(26, .title2)).foregroundStyle(Theme.ink)
+                    Text(price == 0 ? "Your first reroll this turn is free." : "This reroll costs \(price) Nectar.")
+                        .font(.fell(17)).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 8)
+                CloseButton(hint: "Keeps the dice as they are", action: onDone)
+                    .padding(.top, -8)
+                    .padding(.trailing, -10)
+            }
+            HoldingsStrip(player: s.players[seat], session: session)
             HStack(spacing: 8) {
                 ForEach(unused, id: \.self) { i in
                     Button {
                         if picked.contains(i) { picked.remove(i) } else { picked.insert(i) }
                     } label: {
-                        DieView(face: faces[i], size: 52, highlighted: picked.contains(i))
+                        DieView(face: faces[i], size: 52, highlighted: picked.contains(i) || unused.count == 1)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Die: \(session.describer.faceName(faces[i]))")
-                    .accessibilityAddTraits(picked.contains(i) ? .isSelected : [])
+                    .accessibilityAddTraits(picked.contains(i) || unused.count == 1 ? .isSelected : [])
+                    .allowsHitTesting(unused.count > 1)
                 }
+                Spacer(minLength: 0)
             }
-            HStack {
-                Button("All") { picked = Set(unused) }.buttonStyle(PaperButtonStyle(kind: .quiet))
-                Spacer()
-                Button("Cancel", action: onDone).buttonStyle(PaperButtonStyle(kind: .outline))
+            if unused.count > 1 {
+                Text(picked.isEmpty ? "Tap dice to roll only those." : "Rolling the \(session.describer.count(picked.count, "die", "dice")) picked.")
+                    .font(.fellItalic(16))
+                    .foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 0)
+            if legal {
                 Button {
                     before = s.dice.map(\.face)
                     session.apply(action, by: seat)
                     onDone()
                 } label: {
-                    Text(cost.map { $0 > 0 ? "Roll · \($0) Nectar" : "Roll · free" } ?? "Roll")
+                    let what = unused.count == 1 ? "Reroll" : all ? "Roll all" : "Roll \(picked.count)"
+                    Text(price > 0 ? "\(what) · \(price) Nectar" : "\(what) · free").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PaperButtonStyle(kind: .primary))
-                .disabled(!legal)
+                .transition(.opacity)
             }
         }
         .padding(20)
@@ -353,7 +467,9 @@ struct RerollSheet: View {
     }
 }
 
-/// The Honey Press: two dice in, a third set to any face.
+/// The Honey Press: two dice in, a third set to any face. Step by step, each step showing once the
+/// one before is done, and only what leads somewhere: a die is offered to turn only if some new
+/// face would give it a move now, and only those faces are offered.
 struct PressSheet: View {
     @Bindable var session: GameSession
     let seat: Int
@@ -362,57 +478,154 @@ struct PressSheet: View {
     @State private var target: Int?
     @State private var face: Face?
 
+    /// A face die `t` could be turned to, and what it would do then, in a few words.
+    private struct Option: Hashable {
+        let face: Face
+        let note: String
+    }
+
     var body: some View {
         let s = session.state
         let d = session.describer
         let unused = s.dice.indices.filter { !s.dice[$0].used }
+        let ready = spend.count == 2
+        // Worked out once the two dice are in: which dice could be turned, and to what.
+        let options: [Int: [Option]] = ready ? Dictionary(uniqueKeysWithValues: unused.filter { !spend.contains($0) }.map { ($0, faces(for: $0)) }) : [:]
+        let targets = unused.filter { !spend.contains($0) && !(options[$0] ?? []).isEmpty }
         let action = target.flatMap { t in face.map { Action.press(spend: spend, die: t, face: $0) } }
         let legal = action.map { session.engine.isLegal($0, in: s, for: seat) } ?? false
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Honey Press").font(.fellCaps(26, .title2)).foregroundStyle(Theme.ink)
-                Text("Once a turn: put two dice in the press to turn a third to any face.")
-                    .font(.fell(17)).foregroundStyle(Theme.muted)
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        // The tray's button says Press; the sheet is named the same way.
+                        Text("Press").font(.fellCaps(26, .title2)).foregroundStyle(Theme.ink)
+                        Text("The Honey Press, once a turn: put two dice in to turn a third to any face.")
+                            .font(.fell(17)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    CloseButton(hint: "Leaves the dice as they are", action: onDone)
+                        .padding(.top, -8)
+                        .padding(.trailing, -10)
+                }
+                HoldingsStrip(player: s.players[seat], session: session)
 
                 Text("1. Two dice to put in").font(.fellCaps(18)).foregroundStyle(Theme.ink)
                 diceRow(unused, selected: Set(spend)) { i in
                     if let k = spend.firstIndex(of: i) { spend.remove(at: k) }
                     else if spend.count < 2 { spend.append(i) }
-                    if target == i { target = nil }
+                    target = nil
+                    face = nil
                 }
 
-                Text("2. The die to turn").font(.fellCaps(18)).foregroundStyle(Theme.ink)
-                diceRow(unused.filter { !spend.contains($0) }, selected: target.map { [$0] } ?? []) { i in target = i }
-
-                Text("3. Its new face").font(.fellCaps(18)).foregroundStyle(Theme.ink)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 8) {
-                    ForEach(Face.allCases, id: \.self) { f in
-                        Button { face = f } label: {
-                            VStack(spacing: 4) {
-                                DieView(face: f, size: 44, highlighted: face == f)
-                                Text(d.faceName(f)).font(.fell(14, .footnote)).foregroundStyle(Theme.ink)
-                            }
-                            .frame(minWidth: 44, minHeight: 44)
+                if ready {
+                    Text("2. The die to turn").font(.fellCaps(18)).foregroundStyle(Theme.ink)
+                    if targets.isEmpty {
+                        Text("No die left could be turned to a face it can use now. Put two others in.")
+                            .font(.fellItalic(16)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        diceRow(targets, selected: target.map { [$0] } ?? []) { i in
+                            target = i
+                            face = nil
                         }
-                        .buttonStyle(.plain)
-                        .disabled(target.map { s.dice[$0].face == f } ?? false)
-                        .accessibilityLabel(d.faceName(f))
-                        .accessibilityAddTraits(face == f ? .isSelected : [])
                     }
                 }
 
-                HStack {
-                    Spacer()
-                    Button("Cancel", action: onDone).buttonStyle(PaperButtonStyle(kind: .outline))
-                    Button("Press") {
-                        if let action { session.apply(action, by: seat) }
+                if ready, let t = target, let choices = options[t], !choices.isEmpty {
+                    Text("3. Its new face").font(.fellCaps(18)).foregroundStyle(Theme.ink)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), alignment: .top)], spacing: 10) {
+                        ForEach(choices, id: \.self) { option in
+                            let f = option.face
+                            Button { face = f } label: {
+                                VStack(spacing: 3) {
+                                    DieView(face: f, size: 44, highlighted: face == f)
+                                    Text(d.faceName(f)).font(.fell(14, .footnote)).foregroundStyle(Theme.ink)
+                                    if !option.note.isEmpty {
+                                        Text(option.note)
+                                            .font(.fellItalic(13, .caption))
+                                            .foregroundStyle(Theme.muted)
+                                            .multilineTextAlignment(.center)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(d.faceName(f) + (option.note.isEmpty ? "" : ": " + option.note))
+                            .accessibilityAddTraits(face == f ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+                        }
+                    }
+                }
+
+                // Until the three steps are done there's nothing to press: a hint, not a dead button.
+                if legal, let action {
+                    Button {
+                        session.apply(action, by: seat)
                         onDone()
+                    } label: {
+                        Text("Press").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(PaperButtonStyle(kind: .honey))
-                    .disabled(!legal)
+                    .accessibilityLabel("Press the dice")
+                    .padding(.top, 4)
+                } else if !ready || !targets.isEmpty {
+                    Text(!ready ? "Pick two dice to put in." : target == nil ? "Pick the die to turn." : "Pick its new face.")
+                        .font(.fellItalic(17))
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity, minHeight: 46)
                 }
             }
             .padding(20)
+            .animation(.easeOut(duration: 0.2), value: spend)
+            .animation(.easeOut(duration: 0.2), value: target)
+        }
+    }
+
+    /// The faces die `t` could be pressed to (never the one it shows) that would give it a move
+    /// right after the press, each with what it would do, if that's quick to say.
+    private func faces(for t: Int) -> [Option] {
+        let s = session.state
+        guard spend.count == 2, s.dice.indices.contains(t) else { return [] }
+        return Face.allCases.compactMap { f -> Option? in
+            guard f != s.dice[t].face,
+                  let after = session.preview(.press(spend: spend, die: t, face: f), by: seat) else { return nil }
+            let moves = session.engine.legalActions(in: after, for: seat).compactMap { a -> Effect? in
+                if case .useDie(let j, let e) = a, after.dice.indices.contains(j), after.dice[j].face == f { return e }
+                return nil
+            }
+            guard !moves.isEmpty else { return nil }
+            return Option(face: f, note: note(f, moves: moves, after: after))
+        }
+    }
+
+    /// A few words on what a die pressed to `f` could do: "+2 Nectar", "Claim Thyme Rockery",
+    /// "Grow"; nothing when there's no short way to say it.
+    private func note(_ f: Face, moves: [Effect], after: GameState) -> String {
+        let p = after.players[seat]
+        switch f {
+        case .nectar, .pollen:
+            let r: Resource = f == .nectar ? .nectar : .pollen
+            guard let i = after.dice.indices.first(where: { !after.dice[$0].used && after.dice[$0].face == f }),
+                  let gathered = try? session.engine.apply(.useDie(i, .gather), by: seat, to: after) else { return "" }
+            let n = gathered.players[seat].resource(r) - p.resource(r)
+            return n > 0 ? "+\(n) \(r == .nectar ? "Nectar" : "Pollen")" : ""
+        case .dance, .buzz:
+            let claims = moves.compactMap { e -> Int? in
+                guard case .advance(let b) = e, p.bees.indices.contains(b), case .track(let m, let step) = p.bees[b],
+                      step + 1 >= session.engine.length(m) else { return nil }
+                return m
+            }
+            if let m = claims.first { return "Claim \(session.engine.meadow(m).name)" }
+            return moves.count == 1 ? "Climb a step" : "Climb a track"
+        case .garden:
+            if moves.contains(where: { if case .grow = $0 { true } else { false } }) { return "Grow your hive" }
+            return "Use a meadow's power"
+        case .fly:
+            return ""
         }
     }
 
@@ -421,6 +634,7 @@ struct PressSheet: View {
             ForEach(dice, id: \.self) { i in
                 Button { tap(i) } label: {
                     DieView(face: session.state.dice[i].face, size: 48, highlighted: selected.contains(i))
+                        .frame(minWidth: 44, minHeight: 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Die: \(session.describer.faceName(session.state.dice[i].face))")

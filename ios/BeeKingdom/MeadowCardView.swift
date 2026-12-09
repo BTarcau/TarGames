@@ -2,7 +2,8 @@ import SwiftUI
 import BeeKingdomCore
 
 /// A painted meadow card, matching bees/meadow-card.css: the painting across the card on faded ivory
-/// paper, points / resource / number down the left, the claim track down the right, name at the bottom.
+/// paper, points and resource down the left, the claim track down the right, name at the bottom with
+/// the Latin name and the card's catalogue number ("No. 8") under it.
 /// Everything scales with `width` (one unit `u` is a twentieth of the card's width, like the web's 1em).
 /// `compact` hides the power and flavor text for small cards on the table.
 struct MeadowCardView: View {
@@ -73,7 +74,7 @@ struct MeadowCardView: View {
         }
     }
 
-    // MARK: left: points, what the meadow gives, card number
+    // MARK: left: points, what the meadow gives
 
     private var leftColumn: some View {
         VStack(spacing: 0.45 * u) {
@@ -99,15 +100,14 @@ struct MeadowCardView: View {
                 .frame(width: 0.95 * u, height: 0.95 * u)
             }
             .frame(width: 1.65 * u, height: 1.65 * u)
-
-            Text(String(format: "%02d", meadow.num))
-                .font(.custom(Fell.smallCaps, fixedSize: 2.1 * u))
-                .foregroundStyle(Theme.Card.soft)
-                .paperPatch(u)
         }
     }
 
     // MARK: right: claim track, read from the bottom up to the dance at the top
+
+    /// A hexagon per climb, as on the table, with the start below them: a small honey dot, like
+    /// the honey start box the table draws before the climbs. The table's boxes and these marks
+    /// count the same (start + climbs).
 
     private var rightColumn: some View {
         let isDance = meadow.track == .waggleDance
@@ -126,6 +126,11 @@ struct MeadowCardView: View {
                 }
                 .frame(width: 1.05 * u, height: 1.2 * u)
             }
+            ZStack {
+                Circle().fill(Theme.Card.honey)
+                Circle().strokeBorder(Theme.Card.honeyLine, lineWidth: 0.08 * u)
+            }
+            .frame(width: 0.7 * u, height: 0.7 * u)
 
             SidewaysText(text: meadow.track.name, size: 1.3 * u)
                 .padding(.top, 0.2 * u)
@@ -142,7 +147,8 @@ struct MeadowCardView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
-            Text(meadow.latin)
+            // The card's number is a catalogue mark, not a stat: small and quiet, after the Latin name.
+            Text("\(meadow.latin) · No. \(meadow.num)")
                 .font(.custom(Fell.italic, fixedSize: 0.72 * u))
                 .foregroundStyle(Theme.Card.soft)
                 .padding(.top, 0.1 * u)

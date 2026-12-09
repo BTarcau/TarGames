@@ -189,9 +189,10 @@ final class GameSession: Identifiable {
             if p.resource(r) >= engine.maxResource(of: p) {
                 return "Your \(d.resourceName(r)) is already full, so \(d.faceName(face)) won't get you any more."
             }
+            // A bee gathers on its meadow's flower or its claim track.
             return r == .nectar
-                ? "None of your bees are at home or on a Nectar flower, so Sip Nectar won't get you any Nectar."
-                : "None of your bees are on a Pollen flower, so Dust Pollen won't get you any Pollen."
+                ? "None of your bees are at home or at a Nectar meadow, so Sip Nectar won't get you any Nectar."
+                : "None of your bees are at a Pollen meadow, so Dust Pollen won't get you any Pollen."
         }
         // Another die turned, rerolled or set aside is a change (Goldenrod Ditch, Cosmos Garden).
         let otherDice = { (g: GameState) in g.dice.indices.filter { $0 != i }.map { g.dice[$0] } }
@@ -201,6 +202,29 @@ final class GameSession: Identifiable {
         for k in before.players.indices where after.players.indices.contains(k) { before.players[k].stats = after.players[k].stats }
         guard before.players == after.players, before.table == state.table, after.table == state.table else { return nil }
         return "Using \(d.faceName(face)) this way won't change anything."
+    }
+
+    /// The follows open to `seat` that bring something besides paying for them. The engine
+    /// already leaves out follows that change nothing; this also leaves out any whose only change
+    /// is the Pollen paid, so a follow is never offered for nothing.
+    func usefulFollows(for seat: Int) -> [Action] {
+        legal(for: seat).filter { a in
+            guard case .follow = a else { return false }
+            guard let after = preview(a, by: seat) else { return true }
+            return !onlyPays(after, seat: seat)
+        }
+    }
+
+    /// Whether `after` differs from now only in `seat`'s Pollen (and the tallies).
+    private func onlyPays(_ after: GameState, seat: Int) -> Bool {
+        guard after.players.count == state.players.count, after.table == state.table, after.deck == state.deck,
+              after.dice.map(\.face) == state.dice.map(\.face) else { return false }
+        var mine = after.players
+        for k in mine.indices {
+            mine[k].stats = state.players[k].stats
+            if k == seat { mine[k].pollen = state.players[k].pollen }
+        }
+        return mine == state.players
     }
 
     /// The state `action` would lead to, without making the move (for previews).
@@ -222,7 +246,34 @@ final class GameSession: Identifiable {
             awaitingThrow = Set(dice)
             rerollTick += 1
         }
+        if made { endTurnIfNothingLeft(after: seat) }
         return made
+    }
+
+    /// Sharing one device: once the player whose turn it is has nothing left to do (no die with a
+    /// move, no reroll they can pay for, no press), the turn ends by itself and the hand-over
+    /// screen for the next player comes up. After their own move there's a short pause first, so
+    /// the move is seen; after someone else's follow or pass it's at once, so the device isn't
+    /// handed back just to be handed on.
+    private func endTurnIfNothingLeft(after seat: Int) {
+        guard sharesDevice, nothingLeftToDo else { return }
+        if seat != state.active { _ = make(.endTurn, by: state.active); return }
+        let turn = state.turn
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            guard let self, self.state.turn == turn, self.nothingLeftToDo else { return }
+            _ = self.make(.endTurn, by: self.state.active)
+        }
+    }
+
+    private var nothingLeftToDo: Bool {
+        guard state.result == nil, state.phase == .playing else { return false }
+        let moves = legal(for: state.active)
+        return moves.contains(.endTurn) && !moves.contains { a in
+            switch a {
+            case .useDie, .reroll, .press, .grow: true
+            default: false
+            }
+        }
     }
 
     private func make(_ action: Action, by seat: Int) -> Bool {

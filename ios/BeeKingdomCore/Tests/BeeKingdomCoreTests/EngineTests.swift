@@ -169,7 +169,7 @@ func meadowsWorth(_ total: Int, in s: GameState) -> [Int] {
     #expect(s.players[1].bees == [.home, .home])
 }
 
-@Test func gatheringCountsBeesOnMatchingFlowersAndNectarAtHome() throws {
+@Test func gatheringCountsBeesAtMatchingMeadowsAndNectarAtHome() throws {
     let engine = Engine(cards: cardSet)
     var s = try started(engine, players: 1)
     s.table = [1, 21]          // 1 = Nectar, 21 = Pollen
@@ -178,7 +178,7 @@ func meadowsWorth(_ total: Int, in s: GameState) -> [Int] {
     s.players[0].pollen = 0
     s = withDice(s, [.nectar, .pollen])
     s = try engine.apply(.useDie(0, .gather), by: 0, to: s)
-    #expect(s.players[0].nectar == 2)   // one on the Nectar flower, one at home
+    #expect(s.players[0].nectar == 3)   // one on the Nectar flower, one on its claim track, one at home
     s = try engine.apply(.useDie(1, .gather), by: 0, to: s)
     #expect(s.players[0].pollen == 1)
 }
@@ -335,6 +335,18 @@ func meadowsWorth(_ total: Int, in s: GameState) -> [Int] {
     s.players[0].bees[0] = .track(m, step: 0)
     s = try engine.apply(.useDie(0, .advance(bee: 0)), by: 0, to: s)
     #expect(s.phase == .playing)   // seat 1 has no bee on a Waggle Dance track
+}
+
+@Test func followersWhoWouldOnlyPayAreSkipped() throws {
+    let engine = Engine(cards: cardSet)
+    var s = withDice(try started(engine), [.pollen])
+    let m = try #require(s.table.first { engine.meadow($0).res == .pollen } ?? cardSet.meadows.first { $0.res == .pollen }?.num)
+    if !s.table.contains(m) { s.table[0] = m }
+    s.players[0].bees[0] = .flower(m)
+    // Seat 1 has Pollen to pay but no bee at a Pollen meadow: copying Dust Pollen would bring nothing.
+    #expect(s.players[1].pollen >= 1 && s.players[1].bees.allSatisfy { $0 == .home })
+    s = try engine.apply(.useDie(0, .gather), by: 0, to: s)
+    #expect(s.phase == .playing)
 }
 
 @Test func landingOnAFlowerMayUseItsPower() throws {

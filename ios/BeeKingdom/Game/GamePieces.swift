@@ -238,6 +238,15 @@ struct PaperButtonStyle: ButtonStyle {
     }
 }
 
+/// The app's close button (`CloseButton`, in ChoosingAids.swift) under the name the game's
+/// sheets were first given. (A sheet with a navigation bar has Cancel or Done in the bar instead.)
+struct PaperCloseButton: View {
+    var hint: String? = nil
+    let action: () -> Void
+
+    var body: some View { CloseButton(hint: hint, action: action) }
+}
+
 extension View {
     /// The paper panel used for sections of the game screen.
     func paperPanel(padding: CGFloat = 12) -> some View {

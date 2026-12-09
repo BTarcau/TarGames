@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The start screen: a new pass-and-play game, or carry on with the saved one.
-/// Joining online and solo games come in later phases, so those buttons stay off.
+/// The start screen: carry on with the saved game, play online, pass and play, or solo.
 struct PlayScreen: View {
     @Environment(GameData.self) private var data
     @Environment(OnlineHub.self) private var online
@@ -40,22 +39,22 @@ struct PlayScreen: View {
                     VStack(spacing: 10) {
                         if let saved, saved.state.result == nil {
                             BigButton(title: saved.isSolo ? "Carry on: \(saved.names[0]) vs. the wasps"
-                                      : "Carry on: " + ListFormatter.localizedString(byJoining: saved.names), style: .honey) {
+                                      : "Carry on: " + ListFormatter.localizedString(byJoining: saved.names), kind: .honey) {
                                 session = saved
                             }
                             .accessibilityHint("Turn \(saved.state.turn) of the saved game")
                         }
                         if let waiting = online.waitingOnMe {
-                            BigButton(title: "Your move: " + waiting.summary.title.lowercased(), style: .honey) {
+                            BigButton(title: "Your move: " + waiting.summary.title.lowercased(), kind: .honey) {
                                 online.open = waiting
                             }
                             .accessibilityHint("Opens the online game waiting on you")
                         }
-                        BigButton(title: Device.isPad ? "Play online · each on their own device" : "Play online · each on their phone", style: .primary) { showingOnline = true }
+                        BigButton(title: Device.isPad ? "Play online · each on their own device" : "Play online · each on their phone", kind: .primary) { showingOnline = true }
                             .accessibilityHint("Start a game and invite family, or join one")
                         HStack(spacing: 10) {
-                            BigButton(title: "Pass and play", style: .outline) { settingUp = true }
-                            BigButton(title: "Solo vs. wasps", style: .outline) { settingUpSolo = true }
+                            BigButton(title: "Pass and play", kind: .outline) { settingUp = true }
+                            BigButton(title: "Solo vs. wasps", kind: .outline) { settingUpSolo = true }
                         }
                     }
                     .padding(16)
@@ -81,9 +80,17 @@ struct PlayScreen: View {
             .navigationTitle("Bee Kingdom")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(action: home) { Label("TarGames", systemImage: "chevron.left").labelStyle(.titleAndIcon) }
-                        .tint(Theme.ink)
-                        .accessibilityLabel("Back to TarGames")
+                    // An HStack, not a Label: on iOS 26 a toolbar Label shows only its icon.
+                    Button(action: home) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left").fontWeight(.semibold)
+                            Text("TarGames").font(.fell(17, .body))
+                        }
+                        .foregroundStyle(Theme.ink)
+                        .frame(minHeight: 44)
+                    }
+                    .tint(Theme.ink)
+                    .accessibilityLabel("Back to TarGames")
                 }
             }
         }
@@ -184,29 +191,17 @@ struct PlayScreen: View {
     }
 }
 
+/// A full-width button in the game's `PaperButtonStyle`, so the Play screen's buttons match the table's.
 private struct BigButton: View {
-    enum Style { case primary, outline, honey }
     let title: String
-    let style: Style
-    var enabled = true
+    let kind: PaperButtonStyle.Kind
     var action: () -> Void = {}
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.custom(Fell.smallCaps, size: 19, relativeTo: .headline))
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .foregroundStyle(style == .primary ? Theme.onAccent : Theme.ink)
-                .background {
-                    switch style {
-                    case .primary: Capsule().fill(Theme.accent)
-                    case .honey: Capsule().fill(Theme.honey)
-                    case .outline: Capsule().strokeBorder(Theme.ink.opacity(0.7), lineWidth: 1.2)
-                    }
-                }
+            Text(title).frame(maxWidth: .infinity)
         }
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.55)
+        .buttonStyle(PaperButtonStyle(kind: kind, fontSize: 19))
     }
 }
 

@@ -78,6 +78,16 @@ private func at(hour: Int) -> Date { Calendar.current.date(bySettingHour: hour, 
     }
     #expect(tie.result!.winners == [1] && tie.result!.wonOnTiebreak)
     #expect(Awards.earned(in: tie, seat: 1, engine: engine, hour: 12).contains(Awards.byAWhisker))
+
+    // Same points and meadows claimed: the higher hive level wins before Nectar and Pollen count.
+    let levels = try finished { s in
+        s.players[0].level += 1
+        let gap = engine.score(s.players[0]) - engine.score(s.players[1])
+        s.players[0].claimed = [meadows(worth: 1)[0]]; s.players[1].claimed = [meadows(worth: 1 + gap)[0]]
+        s.players[0].nectar = 0; s.players[0].pollen = 0; s.players[1].nectar = 5
+    }
+    #expect(levels.result!.scores[0] == levels.result!.scores[1])
+    #expect(levels.result!.winners == [0] && levels.result!.wonOnTiebreak)
 }
 
 @Test func soloAndBigGameAwards() throws {

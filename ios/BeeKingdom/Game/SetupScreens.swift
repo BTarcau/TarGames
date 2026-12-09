@@ -11,6 +11,8 @@ struct NewGameView: View {
     @AppStorage("localWatches") private var watches = false
     @State private var count = 2
     @State private var names: [String] = ["", "", "", ""]
+    /// A hive for each of the four seats, always four different ones (picking one swaps it with
+    /// whoever had it, shown or not), so the players shown never clash.
     @State private var hives: [String] = []
 
     var body: some View {
@@ -40,7 +42,6 @@ struct NewGameView: View {
                         Text("Start the game").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(PaperButtonStyle(kind: .primary))
-                    .disabled(Set(hives.prefix(count)).count < count)
                 }
                 .padding(16)
             }
@@ -53,7 +54,7 @@ struct NewGameView: View {
         }
         .onAppear {
             if hives.isEmpty { hives = cards.hives.prefix(4).map(\.id) }
-            // The phone's owner is usually player 1.
+            // The device's owner is usually player 1.
             if names[0].isEmpty { names[0] = OwnerName.suggestion }
         }
     }
@@ -98,10 +99,12 @@ struct NewGameView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(cards.hives) { hive in
-                        let takenByOther = hives.prefix(count).enumerated().contains { $0.offset != seat && $0.element == hive.id }
+                        // Another player's hive can still be picked (the two swap), so it isn't
+                        // greyed: it says whose it is.
+                        let holder = hives.prefix(count).enumerated().first { $0.offset != seat && $0.element == hive.id }?.offset
                         let selected = hives[safe: seat] == hive.id
                         Button {
-                            if let other = hives.prefix(count).firstIndex(of: hive.id), other != seat {
+                            if let other = hives.firstIndex(of: hive.id), other != seat {
                                 hives[other] = hives[seat]   // swap with whoever had it
                             }
                             hives[seat] = hive.id
@@ -109,17 +112,19 @@ struct NewGameView: View {
                             HStack(spacing: 6) {
                                 BeeToken(color: Color(hexString: hive.color), size: 22)
                                 Text(hive.name).font(.fellCaps(16, .subheadline))
+                                if let holder {
+                                    Text(displayName(holder)).font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
+                                }
                             }
                             .padding(.horizontal, 10)
                             .frame(minHeight: 44)
                             .foregroundStyle(Theme.ink)
                             .background(selected ? Color(hexString: hive.color).opacity(0.18) : Theme.background, in: Capsule())
                             .overlay(Capsule().strokeBorder(selected ? Color(hexString: hive.color) : Theme.line, lineWidth: selected ? 2 : 1))
-                            .opacity(takenByOther ? 0.45 : 1)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(hive.name)
-                        .accessibilityValue(selected ? "chosen" : takenByOther ? "taken by another player" : "")
+                        .accessibilityValue(selected ? "chosen" : holder.map { "\(displayName($0))'s; picking it swaps" } ?? "")
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }

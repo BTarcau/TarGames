@@ -106,6 +106,8 @@ enum Step: Equatable {
 struct DieStepRow: View {
     let keys: [String]
     var size: CGFloat = 46
+    /// For the faces' full names ("Sip Nectar") when there's room for them.
+    var describer: Describer? = nil
     let onPick: (String) -> Void
 
     var body: some View {
@@ -117,11 +119,13 @@ struct DieStepRow: View {
                     VStack(spacing: 3) {
                         DieView(face: face(of: step), size: size)
                         if case .face(let f, _) = step {
-                            Text(Self.shortName(f))
+                            Text(name(f))
                                 .font(.fell(12, .caption))
                                 .foregroundStyle(Theme.ink)
-                                .lineLimit(1)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
                                 .minimumScaleFactor(0.7)
+                                .frame(maxWidth: keys.count > 3 ? nil : 96)
                         }
                     }
                     .frame(minWidth: 44, minHeight: 44)
@@ -133,6 +137,13 @@ struct DieStepRow: View {
         }
     }
 
+    /// The face's full name when three or fewer are side by side; the one-word name when more
+    /// must fit across a phone. VoiceOver always hears the step's full words.
+    private func name(_ f: Face) -> String {
+        if keys.count <= 3, let describer { return describer.faceName(f) }
+        return Self.shortName(f)
+    }
+
     private func face(of step: Step) -> Face {
         switch step {
         case .die(_, let f, _), .face(let f, _): f
@@ -140,7 +151,8 @@ struct DieStepRow: View {
         }
     }
 
-    /// One word under a face, so five fit across: "Nectar", "Dance".
+    /// One word under a face, so six fit across: "Nectar", "Dance". Only where six must fit: the
+    /// full name ("Sip Nectar", from `Describer.faceName`) everywhere else, and always for VoiceOver.
     static func shortName(_ f: Face) -> String {
         switch f {
         case .fly: "Fly"
@@ -158,6 +170,8 @@ struct DieStepRow: View {
 struct DiceSetPicker: View {
     let keys: [String]
     var size: CGFloat = 46
+    /// For the dice's full names, for VoiceOver.
+    var describer: Describer? = nil
     let onPick: (String) -> Void
     @State private var picked: Set<Int> = []
 
@@ -194,20 +208,26 @@ struct DiceSetPicker: View {
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(DieStepRow.shortName(d.face) + " die")
+                    .accessibilityLabel((describer?.faceName(d.face) ?? DieStepRow.shortName(d.face)) + " die")
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-            Button {
-                if let match { onPick(match.key) }
-            } label: {
-                Text(match?.words ?? (picked.isEmpty ? "Tap the dice to pick them" : "Those dice can't go together"))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
-                    .frame(maxWidth: .infinity)
+            // The button only once the dice picked are a move; until then, what to do.
+            if let match {
+                Button { onPick(match.key) } label: {
+                    Text(match.words)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PaperButtonStyle(kind: .primary, corner: 12, fontSize: 16))
+            } else {
+                Text(picked.isEmpty ? "Tap the dice to pick them" : "Those dice don't go together: tap another")
+                    .font(.fellItalic(15, .subheadline))
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 46)
             }
-            .buttonStyle(PaperButtonStyle(kind: .primary, corner: 12, fontSize: 16))
-            .disabled(match == nil)
         }
     }
 }
@@ -262,8 +282,10 @@ struct AmountPicker: View {
         .foregroundStyle(Theme.accent)
         .background(Theme.background, in: Circle())
         .overlay(Circle().strokeBorder(Theme.line))
+        // At the end of the range it isn't there (its place kept, so the number doesn't move).
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.35)
+        .opacity(enabled ? 1 : 0)
+        .accessibilityHidden(!enabled)
     }
 }
 
@@ -272,6 +294,8 @@ struct AmountPicker: View {
 struct BeePicker: View {
     let keys: [String]
     let session: GameSession
+    /// The bee picked flies off, so each card says what leaving costs.
+    var flying = false
     /// The key picked, and where on screen (global) its bee was.
     let onPick: (String, CGPoint?) -> Void
     @State private var frames: [String: CGRect] = [:]
@@ -324,12 +348,21 @@ struct BeePicker: View {
                             .lineLimit(2)
                             .minimumScaleFactor(0.8)
                             .fixedSize(horizontal: false, vertical: true)
+                        if let cost = leaving(o) {
+                            Text(cost)
+                                .font(.fellItalic(13, .caption))
+                                .foregroundStyle(Theme.muted)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(3)
+                                .minimumScaleFactor(0.8)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(o.words)
+                .accessibilityLabel(leaving(o).map { "\(o.words), \($0)" } ?? o.words)
                 .accessibilityAddTraits(.isButton)
             }
         }
@@ -362,6 +395,22 @@ struct BeePicker: View {
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
+    /// What a flying bee gives up where it is: "leaves a Nectar meadow", and on a track its
+    /// climbs too, "leaves a Pollen meadow · gives up 1 of 2 climbs". Bees on a flower or a track
+    /// both gather for their meadow. Nil for bees at home, or when the bee isn't leaving.
+    private func leaving(_ o: Option) -> String? {
+        guard flying else { return nil }
+        switch o.spot {
+        case .home:
+            return nil
+        case .flower(let m):
+            return "leaves a \(session.describer.resourceName(session.engine.meadow(m).res)) meadow"
+        case .track(let m, let step):
+            let kind = "leaves a \(session.describer.resourceName(session.engine.meadow(m).res)) meadow"
+            return step == 0 ? kind : kind + " · gives up " + session.describer.climbs(step, of: m)
+        }
+    }
+
     private func homeCount(_ seat: Int) -> Int {
         session.shown.players.indices.contains(seat) ? session.shown.players[seat].bees.filter { $0 == .home }.count : 1
     }
@@ -375,7 +424,7 @@ struct BeePicker: View {
         VStack(spacing: 4) {
             ZStack(alignment: .top) {
                 if let hive {
-                    HiveCardView(hive: hive, start: session.engine.cards.start, width: width, compact: true)
+                    HiveCardView(hive: hive, start: session.engine.cards.start, startBees: session.engine.cards.levels.first?.bees, width: width, compact: true)
                 } else {
                     RoundedRectangle(cornerRadius: width * 0.06, style: .continuous)
                         .fill(Theme.Card.paperMid)

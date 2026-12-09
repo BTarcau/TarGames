@@ -37,11 +37,27 @@ struct Describer {
         return names.indices.contains(level) ? names[level] : engine.cards.paperNest.topName
     }
 
+    /// A seat's hive stage, named the same way on every screen: "Cell", or with `full`,
+    /// "Cell, level 2 of 6". The Paper Nest's levels are named the same way.
+    func stage(seat: Int, full: Bool = false) -> String {
+        guard state.players.indices.contains(seat) else { return "" }
+        let p = state.players[seat]
+        let name = levelName(seat: seat)
+        guard full else { return name }
+        let count = p.isNest ? engine.cards.paperNest.levelNames.count : engine.cards.levels.count
+        return "\(name), level \(p.level + 1) of \(count)"
+    }
+
+    /// A number with its noun, one or many: "1 point", "3 points", "1 die", "2 dice".
+    func count(_ n: Int, _ one: String, _ many: String? = nil) -> String {
+        "\(n) \(abs(n) == 1 ? one : many ?? one + "s")"
+    }
+
     /// How far up a claim track a bee is: "at the start, 2 climbs to claim" or "1 of 2 climbs".
     /// A bee that joins a track stands at its start; it claims the meadow on its last climb.
     func climbs(_ step: Int, of m: Int) -> String {
         let n = engine.length(m)
-        return step == 0 ? "at the start, \(n) \(n == 1 ? "climb" : "climbs") to claim" : "\(step) of \(n) climbs"
+        return step == 0 ? "at the start, \(count(n, "climb")) to claim" : "\(step) of \(count(n, "climb"))"
     }
 
     /// Where a bee is, e.g. "at home", "on Lavender Rows' flower", "on the Lavender Rows track, 1 of 3 climbs".
@@ -76,6 +92,34 @@ struct Describer {
         }
     }
 
+    /// Why a die has nothing worth doing for `seat` right now, in one short line, e.g. "Nothing
+    /// this die can do right now: none of your bees is on a Buzz track." Says why, not what to do.
+    func whyNothing(_ f: Face, seat: Int) -> String {
+        let head = "Nothing this die can do right now"
+        guard state.players.indices.contains(seat) else { return head + "." }
+        let p = state.players[seat]
+        let why: String
+        switch f {
+        case .fly:
+            why = "none of your bees has anywhere new to fly"
+        case .nectar, .pollen:
+            // Bees on a flower or a track gather for their meadow; Nectar comes home too.
+            let r: Resource = f == .nectar ? .nectar : .pollen
+            let gatherers = p.bees.filter { spot in
+                if spot == .home { return r == .nectar }
+                return spot.meadow.map { engine.meadow($0).res == r } ?? false
+            }.count
+            why = gatherers == 0
+                ? (r == .nectar ? "no bee at home or on a Nectar meadow" : "no bee on a Pollen meadow")
+                : "your \(resourceName(r)) is full"
+        case .dance, .buzz:
+            why = "none of your bees is on a \(f == .dance ? ClaimTrack.waggleDance.name : ClaimTrack.buzz.name) track"
+        case .garden:
+            why = "not enough to grow the hive, and no claimed meadow's power to use"
+        }
+        return "\(head): \(why)."
+    }
+
     // MARK: watches
 
     /// A watch in words: "Waggle Dance: climb the Clover Patch track".
@@ -94,7 +138,7 @@ struct Describer {
             if let m = w.meadow { return "climb the \(meadowName(m)) track" }
             return lowerFirst(bee(b, of: seat, chooser: seat)) + " climbs"
         case .fly(let b, let to, _):
-            // Short, to fit under a score: "bee from home → Bluebell Wood track".
+            // Short, to fit under a score: "bee from home to Bluebell Wood track".
             func place(_ m: Int?, flower: Bool) -> String { m.map { "\(meadowName($0)) \(flower ? "flower" : "track")" } ?? "home" }
             let from: String = {
                 guard state.players.indices.contains(seat), state.players[seat].bees.indices.contains(b) else { return "a bee" }
@@ -114,9 +158,9 @@ struct Describer {
                 }
             }
             switch to {
-            case .home: return from + " → home"
-            case .flower(let m): return from + " → " + place(m, flower: true)
-            case .track(let m): return from + " → " + place(m, flower: false)
+            case .home: return from + " to home"
+            case .flower(let m): return from + " to " + place(m, flower: true)
+            case .track(let m): return from + " to " + place(m, flower: false)
             }
         case .grow(let r):
             return "grow the hive, paying \(resourceName(r))"
@@ -405,6 +449,11 @@ struct Describer {
 
     /// What changed for `seat` between two states, e.g. "+2 Nectar · claims Lavender Rows".
     func outcome(for seat: Int, from a: GameState, to b: GameState) -> String {
+        outcomeParts(for: seat, from: a, to: b).joined(separator: " · ")
+    }
+
+    /// The same, one change at a time.
+    func outcomeParts(for seat: Int, from a: GameState, to b: GameState) -> [String] {
         var parts: [String] = []
         let p = a.players[seat], q = b.players[seat]
         let dn = q.nectar - p.nectar, dp = q.pollen - p.pollen
@@ -413,7 +462,7 @@ struct Describer {
         if q.level > p.level { parts.append("grows to \(levelName(q.level))") }
         for m in q.claimed where !p.claimed.contains(m) { parts.append("claims \(meadowName(m))") }
         let ds = engine.score(q) - engine.score(p)
-        if ds != 0 { parts.append("\(ds > 0 ? "+" : "−")\(abs(ds)) points") }
+        if ds != 0 { parts.append("\(ds > 0 ? "+" : "−")\(count(abs(ds), "point"))") }
         for other in a.players.indices where other != seat {
             let lost = a.players[other].claimed.filter { !b.players[other].claimed.contains($0) }
             if !lost.isEmpty { parts.append("takes \(lost.map(meadowName).joined(separator: ", ")) from \(names[other])") }
@@ -422,49 +471,113 @@ struct Describer {
             if dn2 < 0 { parts.append("\(names[other]) −\(-dn2) Nectar") }
             if dp2 < 0 { parts.append("\(names[other]) −\(-dp2) Pollen") }
         }
-        return parts.joined(separator: " · ")
+        return parts
     }
 
-    /// "Fly" + " (bee at home → join the Thyme Rockery claim track)"; nothing for a plain Sip Nectar.
-    private func detail(_ effect: Effect, face: Face, seat: Int) -> String {
-        // A power in one phrase: "(Goldenrod Ditch: turn the Fly die to Buzz)".
-        if case .usePower(let m, let t) = effect {
+    /// Where a bee is, short, for the log: "home", "the Lavender Rows flower", "the Lavender Rows track".
+    private func place(_ s: Spot) -> String {
+        switch s {
+        case .home: "home"
+        case .flower(let m): "the \(meadowName(m)) flower"
+        case .track(let m, _): "the \(meadowName(m)) track"
+        }
+    }
+
+    private func place(_ d: Destination) -> String {
+        switch d {
+        case .home: "home"
+        case .flower(let m): "the \(meadowName(m)) flower"
+        case .track(let m): "the \(meadowName(m)) track"
+        }
+    }
+
+    /// A move as a plain sentence, without what it brought in: "Sam's bee flew from home to the
+    /// Bluebell Wood flower", "Sam grew the hive to Cell for 2 Nectar". `subject` and `whose` name
+    /// the mover ("Sam", "Sam's"; "they", "their" after "Sam followed with Fly;"). Also the parts
+    /// of the outcome the sentence already says, so they aren't said twice. Nil when the face says
+    /// it all (Sip Nectar).
+    private func sentence(_ effect: Effect, seat: Int, subject: String, whose: String,
+                          before: GameState, after: GameState) -> (text: String, said: [String])? {
+        let p = before.players.indices.contains(seat) ? before.players[seat] : nil
+        switch effect {
+        case .gather:
+            return nil
+        case .fly(let b, let to, let power):
+            let from = p.flatMap { $0.bees.indices.contains(b) ? $0.bees[b] : nil }
+            var text = "\(whose) bee flew"
+            switch (from, to) {
+            case (.home?, _), (nil, _): text += from == nil ? " to \(place(to))" : " from home to \(place(to))"
+            case (let f?, .home): text += " home from \(place(f))"
+            case (let f?, _): text += " from \(place(f)) to \(place(to))"
+            }
+            if let power {
+                let flower: Int? = if case .flower(let m) = to { m } else { nil }
+                let what = afterFlying(b, to: to, seat: seat).target(power, seat: seat, meadow: flower)
+                text += " and used its power" + (what == "Use it" ? "" : " (\(lowerFirst(what)))")
+            }
+            return (text, [])
+        case .advance(let b):
+            if let p, p.bees.indices.contains(b), case .track(let m, _) = p.bees[b] {
+                return ("\(whose) bee climbed the \(meadowName(m)) track", [])
+            }
+            return ("\(whose) bee climbed a step", [])
+        case .usePower(let m, let t):
             let what = target(t, seat: seat, meadow: m)
-            return " (\(meadowName(m))" + (what == "Use it" ? ")" : ": \(lowerFirst(what)))")
+            return ("\(subject) used \(meadowName(m))" + (what == "Use it" ? "" : " (\(lowerFirst(what)))"), [])
+        case .grow(let r):
+            return grew(r, seat: seat, subject: subject, before: before, after: after)
         }
-        let parts = steps(effect, face: face, seat: seat).map(Step.words).filter { $0 != "Don't use its power" && $0 != faceName(face) }
-        guard !parts.isEmpty else { return "" }
-        var lowered = parts.map(lowerFirst)
-        // A power's own choices read as one: "use its power: the Fly die, turn it to Buzz".
-        if let k = lowered.firstIndex(of: "use its power"), k + 1 < lowered.count {
-            lowered = Array(lowered[..<k]) + ["use its power: " + lowered[(k + 1)...].joined(separator: ", ")]
-        }
-        return " (" + lowered.joined(separator: " → ") + ")"
     }
 
-    /// One line for the log.
+    /// "Sam grew the hive to Cell for 2 Nectar", and the outcome parts that says.
+    private func grew(_ r: Resource, seat: Int, subject: String, before: GameState, after: GameState) -> (text: String, said: [String]) {
+        guard before.players.indices.contains(seat), after.players.indices.contains(seat) else { return ("\(subject) grew the hive", []) }
+        let p = before.players[seat], q = after.players[seat]
+        let paid = p.resource(r) - q.resource(r)
+        let stage = q.isNest ? nestLevelName(q.level) : levelName(q.level)
+        let cost = paid > 0 ? " for \(paid) \(resourceName(r))" : ""
+        return ("\(subject) grew the hive to \(stage)\(cost)", ["grows to \(levelName(q.level))", "−\(paid) \(resourceName(r))"])
+    }
+
+    /// ": +1 point." from what's left of the outcome, or "." when nothing is.
+    private func tail(_ parts: [String], leaving said: [String] = []) -> String {
+        var rest = parts
+        for s in said { if let k = rest.firstIndex(of: s) { rest.remove(at: k) } }
+        return rest.isEmpty ? "." : ": \(rest.joined(separator: " · "))."
+    }
+
+    /// One line for the log, as a plain sentence: "Sam grew the hive to Cell for 2 Nectar: +1 point."
     func logLine(_ action: Action, by seat: Int, before: GameState, after: GameState) -> String {
         let who = names[seat]
-        let result = outcome(for: seat, from: before, to: after)
-        let tail = result.isEmpty ? "." : ": \(result)."
+        let parts = outcomeParts(for: seat, from: before, to: after)
         switch action {
         case .keepMission:
             return "\(who) kept a mission."
         case .useDie(let i, let effect):
             let face = before.dice[i].face
-            return "\(who) used \(faceName(face))\(detail(effect, face: face, seat: seat))\(tail)"
-                + Describer(engine: engine, state: before, names: names).watchFires(before: before, after: after)
+            let line: String
+            if let s = sentence(effect, seat: seat, subject: who, whose: "\(who)'s", before: before, after: after) {
+                line = s.text + tail(parts, leaving: s.said)
+            } else {
+                line = "\(who) used \(faceName(face))" + tail(parts)
+            }
+            return line + Describer(engine: engine, state: before, names: names).watchFires(before: before, after: after)
         case .reroll(let dice):
-            return "\(who) rerolled \(dice.count) \(dice.count == 1 ? "die" : "dice")\(tail)"
+            return "\(who) rerolled \(count(dice.count, "die", "dice"))" + tail(parts)
         case .press(_, let die, let face):
             return "\(who) used the Honey Press: die \(die + 1) is now \(faceName(face))."
         case .grow(let r):
-            return "\(who) grew the hive, paying \(resourceName(r))\(tail)"
+            let s = grew(r, seat: seat, subject: who, before: before, after: after)
+            return s.text + tail(parts, leaving: s.said)
         case .endTurn:
             return "\(who) ended the turn."
         case .follow(let effect):
             let face = before.followingFace ?? .fly
-            return "\(who) followed with \(faceName(face))\(detail(effect, face: face, seat: seat))\(tail)"
+            let head = "\(who) followed with \(faceName(face))"
+            if let s = sentence(effect, seat: seat, subject: "they", whose: "their", before: before, after: after) {
+                return head + "; " + s.text + tail(parts, leaving: s.said)
+            }
+            return head + tail(parts)
         case .pass:
             return "\(who) passed."
         case .rerollWasp:

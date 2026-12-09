@@ -18,7 +18,7 @@ struct EndScreen: View {
                 VStack(spacing: 16) {
                     winnerBanner(result)
                     if !session.newAwards.isEmpty { newAwards }
-                    // One hive to a row on the phone; side by side where there's room.
+                    // One hive to a row on a phone; side by side where there's room.
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .top)], spacing: 16) {
                         ForEach(order, id: \.self) { seat in row(seat, result: result) }
                     }
@@ -81,7 +81,7 @@ struct EndScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The awards the phone's owner earned for the first time in this game.
+    /// The awards the device's owner earned for the first time in this game.
     private var newAwards: some View {
         let awards = session.newAwards.compactMap { id in session.cards.awards.first { $0.id == id } }
         return VStack(alignment: .leading, spacing: 10) {
@@ -127,9 +127,14 @@ struct EndScreen: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.ink)
             }
-            Text(p.isNest ? "Nest (\(session.describer.levelName(seat: seat))) \(levelPts) + meadows (\(p.claimed.count)) \(tablePts - levelPts)"
-                 : "Hive (\(session.describer.levelName(seat: seat))) \(levelPts) + meadows (\(p.claimed.count)) \(tablePts - levelPts) + mission \(missionPts)")
-                .font(.fell(15, .subheadline))
+            // Where the points came from, in labelled parts; the hive's stage is named once, below.
+            HStack(alignment: .top, spacing: 18) {
+                scorePart(p.isNest ? "Nest" : "Hive", levelPts)
+                scorePart("Meadows", tablePts - levelPts)
+                if !p.isNest { scorePart("Mission", missionPts) }
+            }
+            Text("\(session.describer.levelName(seat: seat)) · \(p.claimed.count == 1 ? "1 meadow" : "\(p.claimed.count) meadows") claimed")
+                .font(.fellItalic(15, .subheadline))
                 .foregroundStyle(Theme.muted)
             if let m = p.mission {
                 let mission = session.cards.missions[m]
@@ -140,7 +145,7 @@ struct EndScreen: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         let tied = met && session.engine.missionResult(m, by: seat, in: s) == .tied
-                Text("\(mission.name) — \(tied ? "tied for it" : met ? "met" : "not met")").font(.fellCaps(18))
+                        Text("\(mission.name) — \(tied ? "tied for it" : met ? "met" : "not met")").font(.fellCaps(18))
                         Text(mission.goal).font(.fell(15, .subheadline)).foregroundStyle(Theme.muted)
                     }
                 }
@@ -153,6 +158,15 @@ struct EndScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .paperPanel(padding: 14)
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(isWinner ? session.color(seat) : .clear, lineWidth: 2))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// One part of a score: its name in small caps over its points.
+    private func scorePart(_ label: String, _ points: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).font(.fellCaps(14, .caption)).foregroundStyle(Theme.muted)
+            Text("\(points)").font(.fell(20, .body)).monospacedDigit().foregroundStyle(Theme.ink)
+        }
         .accessibilityElement(children: .combine)
     }
 
@@ -171,8 +185,8 @@ struct EndScreen: View {
 
     private func tiebreakNote(_ result: GameResult) -> String {
         if result.winners.count > 1 {
-            return "Tied on points, meadows claimed, and Nectar and Pollen left, so the win is shared."
+            return "Tied on points, meadows claimed, hive level, and Nectar and Pollen left, so the win is shared."
         }
-        return "Tied on points: the tiebreaker went to \(session.names[result.winners[0]]), with the most meadows claimed (then the most Nectar and Pollen left)."
+        return "Tied on points: the tiebreaker went to \(session.names[result.winners[0]]), with the most meadows claimed (then the highest hive level, then the most Nectar and Pollen left)."
     }
 }

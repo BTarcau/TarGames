@@ -26,6 +26,14 @@ struct TarGamesApp: App {
         if let small = UIFont(name: Fell.smallCaps, size: 20) {
             bar.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: small), .foregroundColor: ink]
         }
+        // The Play, Cards and Awards tab labels in IM Fell too. Only Bee Kingdom has a tab bar (Sudoku
+        // and Trail have none, and the rules' page view shows no bar), so this reaches nothing else.
+        // Font only: the selected tab keeps its tint.
+        if let tab = UIFont(name: Fell.roman, size: 11) {
+            let font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: tab)
+            UITabBarItem.appearance().setTitleTextAttributes([.font: font], for: .normal)
+            UITabBarItem.appearance().setTitleTextAttributes([.font: font], for: .selected)
+        }
     }
 
     var body: some Scene {

@@ -2,7 +2,7 @@ import SwiftUI
 import GameKit
 import BeeKingdomCore
 
-/// Your stats over every Bee Kingdom game on this phone, then the 15 awards, earned ones first.
+/// Your stats over every Bee Kingdom game on this device, then the 15 awards, earned ones first.
 struct AwardsScreen: View {
     @Environment(GameData.self) private var data
     private var store: RecordStore { RecordStore.shared }
@@ -149,7 +149,7 @@ private struct AwardRow: View {
                     .font(.custom(Fell.smallCaps, size: 18, relativeTo: .headline))
                     .foregroundStyle(Theme.ink)
                 Text(award.desc)
-                    .font(.subheadline)
+                    .font(.fell(15, .subheadline))
                     .foregroundStyle(Theme.muted)
                 if let earnedOn {
                     Text("Earned \(earnedOn.formatted(date: .abbreviated, time: .omitted))")
