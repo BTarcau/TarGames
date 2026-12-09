@@ -666,8 +666,10 @@ struct BeeFlightLayer: View {
         .padding(.top, 8)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.background, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(0.18), radius: 12, y: -2)
+        .background(Theme.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 2)
+        .padding(.horizontal, 6)
+        .padding(.bottom, 6)
     }
 
     private func pick(_ key: String, from start: CGPoint?) {
