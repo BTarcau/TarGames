@@ -254,6 +254,8 @@ struct PageMoves: View {
     /// said once above the buttons so each button only has what tells it apart.
     private var sharedStart: [Substring] {
         let keys = options.map(\.key).filter { $0 != "Don't use its power" }
+        // Dice to tap have no words to share.
+        guard keys.allSatisfy({ if case .text = Step($0) { true } else { false } }) else { return [] }
         guard keys.count > 1, keys.contains(where: { $0.count > 30 }) else { return [] }
         let words = keys.map { $0.split(separator: " ") }
         let most = (words.map(\.count).min() ?? 1) - 1
@@ -274,7 +276,7 @@ struct PageMoves: View {
                     prefix.removeLast(); automatic.removeLast()
                     while automatic.last == true { prefix.removeLast(); automatic.removeLast() }
                 } label: {
-                    Label(prefix.enumerated().filter { !automatic[$0.offset] }.map(\.element).joined(separator: " · "), systemImage: "chevron.left")
+                    Label(prefix.enumerated().filter { !automatic[$0.offset] }.map { Step.words($0.element) }.joined(separator: " · "), systemImage: "chevron.left")
                         .font(.fellItalic(15, .subheadline))
                         .foregroundStyle(Theme.accent)
                         .lineLimit(1)
@@ -293,7 +295,20 @@ struct PageMoves: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityHidden(true)
             }
-            if options.count > (stacked ? 4 : 3) {
+            let kind = Step.kind(of: options.map(\.key))
+            if let prompt = Step.prompt(for: options.map(\.key)) {
+                Text(prompt)
+                    .font(.fellItalic(stacked ? 13 : 15, .subheadline))
+                    .foregroundStyle(Theme.muted)
+            }
+            if kind == .dieRow || kind == .faceRow {
+                // Which die, then which face: the dice themselves to tap.
+                DieStepRow(keys: options.map(\.key), size: stacked ? 34 : 44) { key in options.first { $0.key == key }.map(choose) }
+            } else if kind == .diceSet {
+                DiceSetPicker(keys: options.map(\.key), size: stacked ? 34 : 44) { key in options.first { $0.key == key }.map(choose) }
+            } else if kind == .amount {
+                AmountPicker(keys: options.map(\.key), compact: stacked) { key in options.first { $0.key == key }.map(choose) }
+            } else if options.count > (stacked ? 4 : 3) {
                 Button(action: onList) { Text("Choose how · \(options.count) ways").frame(maxWidth: .infinity) }
                     .buttonStyle(PaperButtonStyle(kind: .primary, corner: stacked ? 12 : nil, fontSize: stacked ? 15 : 18))
             } else if stacked {
@@ -322,7 +337,7 @@ struct PageMoves: View {
 
     private func optionButton(_ option: Option, primary: Bool, compact: Bool) -> some View {
         Button {
-            if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
+            choose(option)
         } label: {
             VStack(spacing: 1) {
                 Text(label(option)).lineLimit(3).minimumScaleFactor(0.75)
@@ -338,8 +353,12 @@ struct PageMoves: View {
             .padding(.vertical, stacked ? 3 : compact ? 6 : 3)
         }
         .buttonStyle(PaperButtonStyle(kind: primary ? .primary : .outline, corner: 12, fontSize: compact ? 15 : 18))
-        .accessibilityLabel(option.key)
+        .accessibilityLabel(Step.words(option.key))
         .accessibilityHint(option.leaf == nil ? "More to choose" : "Does it now")
+    }
+
+    private func choose(_ option: Option) {
+        if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
     }
 
     /// The only move on the card says all of what it does; otherwise the step is the label.
@@ -352,7 +371,7 @@ struct PageMoves: View {
             let own = option.key.split(separator: " ").dropFirst(shared.count).joined(separator: " ")
             return own.prefix(1).uppercased() + own.dropFirst()
         }
-        return option.key
+        return Step.words(option.key)
     }
 
     /// A step with only one way on (one bee that can go, say) is taken without asking.
@@ -430,7 +449,7 @@ enum MoveWords {
             var steps = paths.first ?? []
             if case .fly = choices.first.flatMap({ effect($0.action) }), steps.count > 1 { steps.removeFirst() }
             if case .usePower = choices.first.flatMap({ effect($0.action) }), steps.count > 1 { steps.removeFirst() }
-            return [steps.isEmpty ? (face.map(d.faceName) ?? "Do it") : steps.joined(separator: " · ")]
+            return [steps.isEmpty ? (face.map(d.faceName) ?? "Do it") : steps.map(Step.words).joined(separator: " · ")]
         }
         // Leave out the steps every choice shares.
         let longest = paths.map(\.count).max() ?? 0
@@ -439,7 +458,7 @@ enum MoveWords {
         }
         return paths.map { steps in
             let own = steps.indices.filter { !shared.contains($0) }.map { steps[$0] }
-            return own.isEmpty ? (steps.last ?? "Do it") : own.joined(separator: " · ")
+            return own.isEmpty ? (steps.last.map(Step.words) ?? "Do it") : own.map(Step.words).joined(separator: " · ")
         }
     }
 }

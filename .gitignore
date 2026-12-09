@@ -1,3 +1,4 @@
 # Xcode and SwiftPM build output
 build/
 ios/BeeKingdom.xcodeproj/-Xcc/
+.wrangler/

@@ -7,5 +7,10 @@
   "kv_namespaces": [
     { "binding": "SCORES", "id": "5e34d444fef647ea8cb1ea2689eecdef" }
   ],
+  // Bee Kingdom online games: one Durable Object per game (worker/bees.js).
+  "durable_objects": {
+    "bindings": [{ "name": "BEE_GAMES", "class_name": "BeeGame" }]
+  },
+  "migrations": [{ "tag": "bees-v1", "new_sqlite_classes": ["BeeGame"] }],
   "observability": { "enabled": true }
 }

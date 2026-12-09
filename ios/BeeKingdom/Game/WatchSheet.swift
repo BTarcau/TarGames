@@ -37,7 +37,15 @@ struct WatchSheet: View {
         }
     }
 
+    /// Whether a watch is wanted, and which face it's on, while the sheet is open. Nothing changes
+    /// until a move is picked, or the switch is turned off.
+    @State private var watching: Bool?
+    @State private var face: Face?
+
     var body: some View {
+        let groups = groups
+        let on = watching ?? (current != nil)
+        let shown = face ?? current?.face ?? groups.first?.face
         NavigationStack {
             List {
                 Section {
@@ -55,47 +63,75 @@ struct WatchSheet: View {
                     }
                     .padding(.vertical, 4)
                     .listRowBackground(Theme.panel)
-                    if current != nil {
-                        Button(role: .destructive) {
-                            session.setWatch(nil, for: seat)
-                            onDone()
-                        } label: {
-                            Label("Stop watching", systemImage: "eye.slash")
-                        }
-                        .font(.fell(17))
-                        .listRowBackground(Theme.panel)
+                    Toggle(isOn: Binding(get: { on }, set: { want in
+                        watching = want
+                        // Off takes the watch away at once; on waits for a move to be picked.
+                        if !want, current != nil { session.setWatch(nil, for: seat); onDone() }
+                    })) {
+                        Text("Keep a watch").font(.fell(17)).foregroundStyle(Theme.ink)
                     }
+                    .tint(Theme.accent)
+                    .listRowBackground(Theme.panel)
                 }
-                ForEach(groups, id: \.face) { group in
-                    Section {
-                        ForEach(group.rows) { row in
-                            Button {
-                                session.setWatch(row.watch, for: seat)
-                                onDone()
-                            } label: {
-                                HStack(spacing: 10) {
-                                    Text(upperFirst(row.text))
-                                        .font(.fell(17))
-                                        .foregroundStyle(Theme.ink)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    if row.watch == current {
-                                        Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                                    }
-                                }
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(row.watch == current ? .isSelected : [])
+                if on {
+                    if groups.isEmpty {
+                        Text("No watch could go off right now.")
+                            .font(.fellItalic(16))
+                            .foregroundStyle(Theme.muted)
                             .listRowBackground(Theme.panel)
+                    } else {
+                        Section {
+                            HStack(spacing: 6) {
+                                ForEach(groups, id: \.face) { g in
+                                    Button { face = g.face } label: {
+                                        VStack(spacing: 3) {
+                                            DieView(face: g.face, size: 40, highlighted: g.face == shown)
+                                            Text(DieStepRow.shortName(g.face))
+                                                .font(.fell(12, .caption))
+                                                .foregroundStyle(Theme.ink)
+                                                .lineLimit(1)
+                                                .minimumScaleFactor(0.7)
+                                        }
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(d.faceName(g.face))
+                                    .accessibilityAddTraits(g.face == shown ? .isSelected : [])
+                                }
+                            }
+                            .listRowBackground(Theme.panel)
+                        } header: {
+                            Text("The die to watch").font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.ink)
                         }
-                    } header: {
-                        HStack(spacing: 8) {
-                            DieView(face: group.face, size: 26)
-                            Text(d.faceName(group.face)).font(.fellCaps(16, .subheadline))
+                        if let g = groups.first(where: { $0.face == shown }) {
+                            Section {
+                                ForEach(g.rows) { row in
+                                    Button {
+                                        session.setWatch(row.watch, for: seat)
+                                        onDone()
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            Text(upperFirst(row.text))
+                                                .font(.fell(17))
+                                                .foregroundStyle(Theme.ink)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                            if row.watch == current {
+                                                Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+                                            }
+                                        }
+                                        .frame(minHeight: 44)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityAddTraits(row.watch == current ? .isSelected : [])
+                                    .listRowBackground(Theme.panel)
+                                }
+                            } header: {
+                                Text("When another hive uses \(d.faceName(g.face))")
+                                    .font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.ink)
+                            }
                         }
-                        .foregroundStyle(Theme.ink)
-                        .accessibilityElement(children: .combine)
                     }
                 }
             }

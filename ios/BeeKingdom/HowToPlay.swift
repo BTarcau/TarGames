@@ -88,7 +88,7 @@ struct Walkthrough: View {
     /// Runs made for testing (a demo game, autoplaying online players) go straight to the table.
     static var skippedForTesting: Bool {
         let args = ProcessInfo.processInfo.arguments
-        return ["-demo", "-onlineAutoplay", "-localOnline", "-describe-powers"].contains { args.contains($0) }
+        return ["-demo", "-onlineAutoplay", "-describe-powers"].contains { args.contains($0) }
     }
 
     @State private var page = 0
@@ -530,7 +530,7 @@ struct RulesScreen: View {
                     }
 
                     section("Playing online") {
-                        rule("Each player uses their own \(Device.name) and plays when it's their move; a notification says so. A turn waits \(hours(OnlineMatch.turnLimit)) and a follow \(hours(OnlineMatch.followLimit)); after that the game passes for that player and carries on.")
+                        rule("Each player uses their own \(Device.name) and plays when it's their move; a notification says so. A turn waits \(hours(OnlineSetup.turnLimit)) and a follow \(hours(OnlineSetup.followLimit)); after that the game plays for them and carries on.")
                     }
                 }
                 .padding(16)

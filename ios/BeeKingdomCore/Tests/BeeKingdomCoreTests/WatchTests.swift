@@ -144,28 +144,24 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     #expect(fired > 0, "no watch ever went off")
 }
 
-@Test func aWatchChangeFromAnotherPhoneIsAppliedOnce() throws {
+@Test func aWatchChangeFromAnotherPhoneCountsAtOnce() {
     let engine = Engine(cards: cardSet)
-    var match = OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(3)), names: ["A", "B", "C"],
-                                    seed: 3, followEachDie: false, watches: true, now: .now)
-    var host = OnlineHost(engine: engine, match: match)
-    for seat in 0..<3 { try host.receive(SeatMove(seat: seat, action: .keepMission(0), move: host.match.moves), from: seat, now: .now) }
-    match = host.match
-    #expect(match.state.active == 0)
+    var table = OnlineTable(engine: engine, setup: testSetup(seed: 3, watches: true))
+    var log = TestLog()
+    for seat in 0..<3 { table.apply(log.post(.action(.keepMission(0), at: table.decisions), by: seat)) }
+    #expect(table.state.active == 0)
+    let since = table.since
+    let decisions = table.decisions
     // Seat 2 changes its watch from its own phone in the middle of seat 0's turn.
     let w = Watch(face: .nectar, effect: .gather)
-    let side = SeatMove(seat: 2, action: .watch(w), move: 0)
-    #expect(try host.receiveSide(side, from: 2, id: "x1", now: .now))
-    #expect(host.match.state.watch(of: 2) == w)
-    #expect(host.match.moves == match.moves + 1 && host.match.recent.last?.action == .watch(w))
-    // The same exchange again: nothing happens.
-    #expect(try host.receiveSide(side, from: 2, id: "x1", now: .now) == false)
-    #expect(host.match.moves == match.moves + 1)
-    // Only watches come this way, and only for the sender's own seat.
-    #expect(throws: OnlineError.self) { _ = try host.receiveSide(SeatMove(seat: 2, action: .endTurn, move: 0), from: 2, id: "x2", now: .now) }
-    #expect(throws: OnlineError.self) { _ = try host.receiveSide(SeatMove(seat: 1, action: .watch(w), move: 0), from: 2, id: "x3", now: .now) }
+    log.now = log.now.addingTimeInterval(60)
+    do { let applied = table.apply(log.post(.action(.watch(w), at: 0), by: 2)); #expect(applied) }
+    #expect(table.state.watch(of: 2) == w)
+    #expect(table.recent.last?.action == .watch(w))
+    // It doesn't count as a decision, so seat 0's move made before it still fits.
+    #expect(table.decisions == decisions)
     // The turn and its clock carry on.
-    #expect(host.match.state.decider == 0 && host.match.since == match.since)
+    #expect(table.state.decider == 0 && table.since == since)
 }
 
 @Test func watchesThatCantGoOffAreMarked() throws {

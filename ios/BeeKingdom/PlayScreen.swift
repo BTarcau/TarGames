@@ -45,9 +45,9 @@ struct PlayScreen: View {
                             }
                             .accessibilityHint("Turn \(saved.state.turn) of the saved game")
                         }
-                        if let waiting = online.matches.first(where: { $0.isLocalTurn && !$0.isOver }) {
-                            BigButton(title: "Your move: " + online.summary(waiting).title.lowercased(), style: .honey) {
-                                online.open(waiting)
+                        if let waiting = online.waitingOnMe {
+                            BigButton(title: "Your move: " + waiting.summary.title.lowercased(), style: .honey) {
+                                online.open = waiting
                             }
                             .accessibilityHint("Opens the online game waiting on you")
                         }
@@ -171,6 +171,8 @@ struct PlayScreen: View {
             #if DEBUG
             case "crowd": s.autoplay(turns: 1); s.stageCrowd()
             case "callhome": s.autoplay(turns: 1); s.stageCallHome()
+            case "powers": s.autoplay(turns: 1); s.stagePowers()
+            case "follow": s.autoplay(turns: 1); s.stageFollowFlower()
             #endif
             default: break
             }

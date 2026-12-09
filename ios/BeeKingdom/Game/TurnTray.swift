@@ -109,7 +109,9 @@ struct TurnTray: View {
     // MARK: dice
 
     private var diceRow: some View {
-        let unused = state.dice.indices.filter { !state.dice[$0].used }
+        // One snapshot of the dice, as in the comb.
+        let dice = state.dice
+        let unused = dice.indices.filter { !dice[$0].used }
         return HStack(spacing: Self.spacing) {
             ForEach(unused, id: \.self) { i in
                 Button {
@@ -119,7 +121,7 @@ struct TurnTray: View {
                         if needsThrow {
                             BlankDie(size: size, index: i, wobble: !reduceMotion)
                         } else {
-                            DieView(face: state.dice[i].face, size: size, highlighted: aiming == i)
+                            DieView(face: dice[i].face, size: size, highlighted: aiming == i)
                                 .modifier(Bob(index: i, on: !reduceMotion && aiming == nil))
                                 .offset(y: aiming == i ? -10 : 0)
                                 .scaleEffect(aiming == i ? 1.08 : 1)
@@ -133,8 +135,8 @@ struct TurnTray: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!inTheAir.isEmpty)
-                .accessibilityLabel(needsThrow ? "Roll the dice" : "Die: \(session.describer.faceName(state.dice[i].face))")
-                .accessibilityHint(needsThrow ? (side ? "" : "Or shake the phone") : session.describer.faceText(state.dice[i].face))
+                .accessibilityLabel(needsThrow ? "Roll the dice" : "Die: \(session.describer.faceName(dice[i].face))")
+                .accessibilityHint(needsThrow ? (side ? "" : "Or shake the phone") : session.describer.faceText(dice[i].face))
             }
             Spacer(minLength: 0)
             if unused.isEmpty {
@@ -183,17 +185,20 @@ struct TurnTray: View {
 
     /// The comb: each used die drops into a honeycomb cell.
     private var comb: some View {
-        let used = state.dice.indices.filter { state.dice[$0].used }
+        // One snapshot of the dice: a row drawn while the dice change (a new turn with a different
+        // number of dice, online) must not read past the end.
+        let dice = state.dice
+        let used = dice.indices.filter { dice[$0].used }
+        let cells = used.map { (index: $0, die: dice[$0]) }
         return HStack(spacing: 3) {
-            ForEach(state.dice.indices, id: \.self) { k in
+            ForEach(0..<dice.count, id: \.self) { k in
                 ZStack {
-                    Hexagon().fill(k < used.count ? Theme.Card.honeyInner : Theme.background)
+                    Hexagon().fill(k < cells.count ? Theme.Card.honeyInner : Theme.background)
                     Hexagon().stroke(Theme.Card.honeyLine.opacity(0.7), lineWidth: 1.2)
-                    if k < used.count {
-                        let i = used[k]
-                        FaceIcon(face: state.dice[i].face, size: 18)
-                            .opacity(state.dice[i].spent ? 0.35 : 1)
-                            .matchedGeometryEffect(id: i, in: diceSpace)
+                    if k < cells.count {
+                        FaceIcon(face: cells[k].die.face, size: 18)
+                            .opacity(cells[k].die.spent ? 0.35 : 1)
+                            .matchedGeometryEffect(id: cells[k].index, in: diceSpace)
                     }
                 }
                 .frame(width: 30, height: 34)
@@ -201,7 +206,7 @@ struct TurnTray: View {
             Spacer()
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(used.isEmpty ? "The comb is empty" : "Used this turn: " + used.map { session.describer.faceName(state.dice[$0].face) }.joined(separator: ", "))
+        .accessibilityLabel(used.isEmpty ? "The comb is empty" : "Used this turn: " + cells.map { session.describer.faceName($0.die.face) }.joined(separator: ", "))
     }
 
     // MARK: buttons

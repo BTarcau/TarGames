@@ -162,15 +162,17 @@ In the app: Play → **Solo vs. wasps** (name, hive, nest strength) → keep a m
 
 ## Phase 4 — Online play, each player on their own iPhone
 
-Recommended: **Game Center** (Apple's GameKit). It needs no server of our own: you invite family from the app or through Messages, and it handles matchmaking and sending moves between phones.
+**Rebuilt 2026-12-08: our own server, no Game Center.** Game Center's turn-based matches let only the phone "holding the turn" write the game, so watch changes from the other phones had to go as exchanges, which got stuck in several ways (see the commits before Build 7). Online play now goes through the family leaderboard Worker instead (Game Center stays for achievements and leaderboards only):
 
-- One phone (the host) runs the rules engine and rolls the dice; the others send their choices and get the new game state back.
-- Each phone only gets its own missions.
-- Following across phones: after each die, the others get the follow sheet with a timer.
-- Reconnect: a phone that drops can rejoin; if the host leaves, another phone takes over from the last state.
-- Turn nudges: "Your turn" sound and haptic; a notification if the app is in the background.
+- **What travels between phones** is an ordered log, kept by a Durable Object per game (`worker/bees.js`): the start (seats with names and hives, the dice seed, the follow rule, the time limits), then one small entry per thing a player does: a decision (`Action` plus `at`, the number of decisions made before it), a watch change, a pass for someone whose time ran out, an end-game vote, leaving. The server numbers and time-stamps entries, checks each phone's seat key, and knows nothing of the rules.
+- **Every phone replays the log** through the same engine (`OnlineTable` in `Online.swift`) and gets the same game, dice included. An entry that doesn't fit when replayed (made on an old state, not that seat's decision, illegal) is skipped the same way everywhere. No phone holds the game, so anyone can post at any time: a watch change mid-turn is just another entry. Missions are hidden on screen (`Engine.view`), but every phone has the seed.
+- **Time limits:** a turn waits 24 hours and a follow 5 hours, from the server's time-stamp of when the decision began. Any phone with the game open posts the pass once the time is up; it counts only if the server's clock agrees. A player who left is played for at once.
+- **Joining:** start a game (2–4 players, your hive, how following works) and send its 6-digit code; the others type it, see who's in, pick a free hive and join. The game starts when the last seat fills.
+- **Live updates:** the open game listens on a WebSocket and checks every 20 s (every 4 s if the socket is down); the game list refreshes every 30 s and when the app comes back. A move shows at once and goes in the log a moment later; if the game moved on first it's skipped and the phone says so.
+- **Notifications:** each move tells the server who the game now waits on and what to say; the server sends that phone an Apple push. Also Remind, "X joined" and "everyone's in". Needs the Worker secrets `APNS_KEY` (the .p8 key's text), `APNS_KEY_ID` and `APNS_TEAM_ID`; without them, games work with no notifications. The app has the `aps-environment` entitlement.
+- **Testing on the Mac:** run the Worker with `wrangler dev --port 8787` and launch simulators with `-beeServer http://127.0.0.1:8787`, plus `-onlineName Ann -autoStart 2 -autoCode 515151 [-watches|-afterTurn] [-shortLimits]` on one and `-autoJoin 515151` on the others, `-onlineAutoplay` to play random moves, `-autoEnd` to vote the game closed. Games untouched for 120 days are deleted.
 
-The other choice is our own Cloudflare server, like the family leaderboard. It would keep games alive when phones drop, but it needs the rules written a second time in JavaScript.
+The notes below describe the Game Center version this replaced.
 
 **Done when:** three iPhones on different networks play a full game, including someone closing the app mid-turn and coming back.
 

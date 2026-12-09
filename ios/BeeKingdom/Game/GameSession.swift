@@ -193,6 +193,9 @@ final class GameSession: Identifiable {
                 ? "None of your bees are at home or on a Nectar flower, so Sip Nectar won't get you any Nectar."
                 : "None of your bees are on a Pollen flower, so Dust Pollen won't get you any Pollen."
         }
+        // Another die turned, rerolled or set aside is a change (Goldenrod Ditch, Cosmos Garden).
+        let otherDice = { (g: GameState) in g.dice.indices.filter { $0 != i }.map { g.dice[$0] } }
+        guard otherDice(state) == otherDice(after) else { return nil }
         // Anything else: nothing changes in any hive or on the table (the die and the counts aside).
         var before = state
         for k in before.players.indices where after.players.indices.contains(k) { before.players[k].stats = after.players[k].stats }
@@ -275,6 +278,9 @@ final class GameSession: Identifiable {
 
     /// A new state from the host (this phone's moves come back here too). Missions of the other
     /// players aren't in it. Writes the log and fires the haptics the way a move here would.
+    /// Online, before everyone has joined: the names so far.
+    func showOnlineNames(_ names: [String]) { self.names = names }
+
     func receiveOnline(_ view: SeatView) {
         let before = state
         let after = view.state
@@ -298,7 +304,7 @@ final class GameSession: Identifiable {
         noteClaims(before, after)
         if after.result != nil && before.result == nil { winTick += 1 }
         // Counted once per match, however often the finished game is opened again.
-        if after.result != nil, let online { recordFinish(after, seat: online.localSeat, gameID: "gc:" + online.id) }
+        if after.result != nil, let online { recordFinish(after, seat: online.localSeat, gameID: "online:" + online.id) }
     }
 
     // MARK: - Awards and stats
@@ -506,6 +512,42 @@ final class GameSession: Identifiable {
 
     /// Testing a card with many long choices (`-demo callhome`): Yarrow Bank on the table, the
     /// first hive's bees a step up another meadow's track and on its flower, and a Fly die to use.
+    /// The active hive has claimed the meadows whose powers pick dice, faces and amounts
+    /// (Goldenrod Ditch, a reroll, a trade), with Tend the Garden dice to use them.
+    func stagePowers() {
+        let a = state.active
+        for m in [26, 27, 16, 12] where !state.players[a].claimed.contains(m) {
+            state.table.removeAll { $0 == m }
+            state.deck.removeAll { $0 == m }
+            state.players[a].claimed.append(m)
+        }
+        state.players[a].pollen = 6
+        state.players[a].nectar = 4
+        let faces: [Face] = [.garden, .garden, .garden, .fly, .buzz, .nectar]
+        for i in state.dice.indices { state.dice[i].face = faces[i % faces.count]; state.dice[i].used = false }
+    }
+
+    /// The active hive's Fly lands a bee on Orange Grove's flower and uses its power, so the next
+    /// hive is asked whether to follow it there.
+    func stageFollowFlower() {
+        let grove = 12
+        guard !state.table.isEmpty, !state.dice.isEmpty else { return }
+        if !state.table.contains(grove) {
+            state.deck.removeAll { $0 == grove }
+            state.players.indices.forEach { state.players[$0].claimed.removeAll { $0 == grove } }
+            state.table[0] = grove
+        }
+        for p in state.players.indices { state.players[p].pollen = max(state.players[p].pollen, 4) }
+        state.dice[0].face = .fly
+        state.dice[0].used = false
+        let a = state.active
+        if let fly = legal(for: a).first(where: {
+            if case .useDie(0, .fly(_, .flower(grove), .some)) = $0 { true } else { false }
+        }) {
+            _ = apply(fly, by: a)
+        }
+    }
+
     func stageCallHome() {
         let yarrow = 40
         guard state.table.count >= 2, state.players[state.active].bees.count >= 2, !state.dice.isEmpty else { return }
@@ -583,7 +625,7 @@ extension GameSession {
                     if case .usePower(let m, _) = effect { meadow = m }
                     if case .fly(_, .flower(let m), let t) = effect, t != nil { meadow = m }
                     guard let meadow, (samples[meadow]?.count ?? 0) < 2 else { continue }
-                    let line = d.steps(effect, face: face, seat: seat).joined(separator: " › ")
+                    let line = d.steps(effect, face: face, seat: seat).map(Step.words).joined(separator: " › ")
                     if samples[meadow]?.contains(line) != true { samples[meadow, default: []].append(line) }
                 }
                 s.autoplayStep()

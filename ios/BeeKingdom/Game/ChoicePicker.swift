@@ -15,18 +15,25 @@ extension GameSession {
     func choices(_ actions: [Action], seat: Int, steps: (Action) -> [String]) -> [Choice] {
         let d = describer
         let paths = actions.map(steps)
+        // How many different moves go on from each prefix: a power's own choices count too, so
+        // "Don't use its power" stays when there is a way to use it.
         var prefixCounts: [[String]: Int] = [:]
-        for p in Set(paths) where p.count > 1 { prefixCounts[Array(p.dropLast()), default: 0] += 1 }
+        for p in Set(paths) where p.count > 1 {
+            var seenHere = Set<[String]>()
+            for k in 1..<p.count where seenHere.insert(Array(p.prefix(k))).inserted {
+                prefixCounts[Array(p.prefix(k)), default: 0] += 1
+            }
+        }
         var seen = Set<[String]>()
         return actions.enumerated().compactMap { i, a -> Choice? in
             var path = paths[i]
             // A step that is the only option and says nothing ("Don't use its power") is skipped.
-            if path.count > 1, path.last == "Don't use its power" || path.last == "Use it",
+            if path.count > 1, path.last == "Don't use its power" || path.last == "Use it" || path.last == "Use its power",
                prefixCounts[Array(path.dropLast())] == 1 {
                 path.removeLast()
             }
-            // Moves that read the same (two bees at home) are the same move.
-            guard seen.insert(path).inserted else { return nil }
+            // Moves that read the same (two bees at home, two Fly dice) are the same move.
+            guard seen.insert(path.map(Step.words)).inserted else { return nil }
             let outcome = preview(a, by: seat).map { d.outcome(for: seat, from: state, to: $0) } ?? ""
             return Choice(id: i, action: a, path: path, outcome: outcome)
         }
@@ -89,7 +96,7 @@ struct ChoicePicker<Header: View>: View {
             if !prefix.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(prefix.enumerated()), id: \.offset) { _, step in
-                        Label(step, systemImage: "checkmark")
+                        Label(Step.words(step), systemImage: "checkmark")
                             .font(.fell(16, .subheadline))
                             .foregroundStyle(Theme.muted)
                     }
@@ -113,13 +120,27 @@ struct ChoicePicker<Header: View>: View {
 
             ScrollView {
                 VStack(spacing: 8) {
+                    if let prompt = Step.prompt(for: options.map(\.key)) {
+                        Text(prompt)
+                            .font(.fellItalic(16, .subheadline))
+                            .foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    switch Step.kind(of: options.map(\.key)) {
+                    case .dieRow, .faceRow:
+                        DieStepRow(keys: options.map(\.key)) { key in options.first { $0.key == key }.map(choose) }
+                    case .diceSet:
+                        DiceSetPicker(keys: options.map(\.key)) { key in options.first { $0.key == key }.map(choose) }
+                    case .amount:
+                        AmountPicker(keys: options.map(\.key)) { key in options.first { $0.key == key }.map(choose) }
+                    case .words:
                     ForEach(options) { option in
                         Button {
-                            if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
+                            choose(option)
                         } label: {
                             HStack(alignment: .center, spacing: 10) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(option.key)
+                                    Text(Step.words(option.key))
                                         .font(.fell(18))
                                         .foregroundStyle(Theme.ink)
                                         .multilineTextAlignment(.leading)
@@ -144,6 +165,7 @@ struct ChoicePicker<Header: View>: View {
                         .buttonStyle(.plain)
                         .accessibilityHint(option.leaf == nil ? "\(option.count) choices" : "Does it now")
                     }
+                    }
                     if options.isEmpty {
                         Text("Nothing this die can do right now. You can reroll it, put it in the Honey Press, or leave it.")
                             .font(.fellItalic(16))
@@ -161,6 +183,10 @@ struct ChoicePicker<Header: View>: View {
         .background(Theme.panel.ignoresSafeArea())
         .onAppear(perform: skipSingleSteps)
         .onChange(of: prefix) { skipSingleSteps() }
+    }
+
+    private func choose(_ option: Option) {
+        if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
     }
 
     /// A step with only one way on (one bee at home, say) is taken without asking.
