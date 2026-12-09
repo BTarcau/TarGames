@@ -118,7 +118,18 @@ final class OnlineHub {
 
     private func sort() {
         games.sort { $0.rank < $1.rank }
+        updateBadge()
     }
+
+    /// The number on the app icon: how many online games are waiting on this player's move.
+    private func updateBadge() {
+        let waiting = games.filter(\.waitsOnMe).count
+        guard waiting != shownBadge else { return }
+        shownBadge = waiting
+        UNUserNotificationCenter.current().setBadgeCount(waiting)
+    }
+    /// The number last put on the icon (nil: not yet this launch, so the first update always sets it).
+    private var shownBadge: Int?
 
     // MARK: - Starting and joining
 
@@ -182,6 +193,7 @@ final class OnlineHub {
         if open === g { open = nil }
         games.removeAll { $0 === g }
         OnlineSaves.delete(g.id)
+        updateBadge()
     }
 
     private func save(_ g: OnlineGame) {
@@ -200,11 +212,14 @@ final class OnlineHub {
 
     /// Asks once to show notifications (when the first online game starts), then registers.
     func askForNotifications() {
-        Task {
-            let center = UNUserNotificationCenter.current()
-            let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-            if granted { UIApplication.shared.registerForRemoteNotifications() }
-        }
+        Task { await requestNotifications() }
+    }
+
+    /// The same, waiting for the answer.
+    func requestNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        if granted { UIApplication.shared.registerForRemoteNotifications() }
     }
 
     /// iOS gave this phone a push token: every game's server learns it.
@@ -214,6 +229,16 @@ final class OnlineHub {
         deviceToken = hex
         Task { for g in games where !g.isFinished { await register(g.seat) } }
         Task { await signUpForInvites() }
+    }
+
+    /// Asks once to see this player's Game Center friends. Game Center only lists a friend to
+    /// someone who has said yes here too, so every phone asks when Play online opens, not just
+    /// when someone goes to invite.
+    func askForFriends() async {
+        let me = GKLocalPlayer.local
+        guard me.isAuthenticated,
+              (try? await me.loadFriendsAuthorizationStatus()) == .notDetermined else { return }
+        _ = try? await me.loadFriends()
     }
 
     /// Lets Game Center friends invite this phone: the server learns its player and push token,

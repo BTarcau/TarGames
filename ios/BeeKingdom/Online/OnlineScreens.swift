@@ -60,6 +60,12 @@ struct OnlineLobbyView: View {
             }
             .refreshable { await hub.refresh() }
             .task { await hub.refresh() }
+            // Play online means notifications (your turn, invites) and, for invites, friends:
+            // asked one after the other as the lobby opens (each only the first time).
+            .task {
+                await hub.requestNotifications()
+                await hub.askForFriends()
+            }
             // Opened from a Game Center friend's invite: find that game, ready to pick a hive.
             .onChange(of: hub.invitedTo, initial: true) {
                 guard let code = hub.invitedTo else { return }
@@ -533,12 +539,12 @@ struct FriendInviteView: View {
                     if loading {
                         ProgressView().frame(maxWidth: .infinity).padding(30)
                     } else if friends.isEmpty, problem == nil {
-                        Text("No Game Center friends yet. Send the join code instead.")
+                        Text("No friends to show yet. Game Center lists a friend here once they've opened Play online in this version of Bee Kingdom and allowed it to see their Game Center friends. Until then, send them the join code.")
                             .font(.fellItalic(17, .body)).foregroundStyle(Theme.muted)
                     }
                     ForEach(friends, id: \.teamPlayerID) { friend in row(friend) }
                     if !friends.isEmpty {
-                        Text("A friend can be invited once they've opened this version of Bee Kingdom and allowed notifications. Seats go to whoever joins first.")
+                        Text("Friends missing? Game Center only lists those who've opened Play online in this version and allowed it to see their friends. A friend can be invited once they've allowed notifications too. Seats go to whoever joins first.")
                             .font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
                     }
                 }
