@@ -437,14 +437,9 @@ struct PageMoves: View {
         let length = session.engine.length(slot.meadow)
         switch to {
         case .flower(let m) where m == slot.meadow:
-            // After the bees already on the flower, side by side.
-            let size: CGFloat = slotCompact ? 26 : 44
-            let there = session.shown.players.reduce(0) { $0 + $1.bees.filter { $0 == .flower(m) }.count }
-            var p = MeadowSlot.beePoint(.flower(m), in: slot.frame, length: length, compact: slotCompact)
-            p.x += CGFloat(there) * (size - 6) / 2
-            return (p, size)
+            return MeadowSlot.landing(on: .flower(m), meadow: m, in: slot.frame, length: length, compact: slotCompact, state: session.shown)
         case .track(let m) where m == slot.meadow:
-            return (MeadowSlot.beePoint(.track(m, step: 0), in: slot.frame, length: length, compact: slotCompact), slotCompact ? 16 : 24)
+            return MeadowSlot.landing(on: .track(m, step: 0), meadow: m, in: slot.frame, length: length, compact: slotCompact, state: session.shown)
         default:
             return nil
         }

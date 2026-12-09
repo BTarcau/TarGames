@@ -1004,8 +1004,9 @@ struct GameScreen: View {
                 onFlower ? CGPoint(x: card.midX, y: card.minY + card.width * 0.6)
                          : CGPoint(x: card.midX, y: card.maxY - MeadowSlot.trackHeight / 2)
             }
-            let end: CGPoint
-            if case .flower = to { end = spot(onFlower: true, of: card) } else { end = spot(onFlower: false, of: card) }
+            let landingSpot: Spot = if case .flower = to { .flower(m) } else { .track(m, step: 0) }
+            let end = MeadowSlot.landing(on: landingSpot, meadow: m, in: card, length: session.engine.length(m),
+                                         compact: true, state: state).point
             // A bee already out on a meadow takes off from there; one at home comes from the die.
             var start = CGPoint(x: die.midX, y: die.midY)
             let bees = state.players[viewer].bees
@@ -1378,6 +1379,22 @@ struct MeadowSlot: View {
     /// The small card on the table; false is the full card in the deck, with everything bigger.
     var compact = true
     static let trackHeight: CGFloat = 24
+
+    /// Where a bee flying to `spot` (on the flower, or the start of the track) comes down, and
+    /// its size there: beside the bees already in that place, not on top of them.
+    static func landing(on spot: Spot, meadow m: Int, in frame: CGRect, length: Int, compact: Bool, state: GameState) -> (point: CGPoint, size: CGFloat) {
+        let there = state.players.reduce(0) { $0 + $1.bees.filter { $0 == spot }.count }
+        var p = beePoint(spot, in: frame, length: length, compact: compact)
+        if case .flower = spot {
+            // In a row, centred, overlapping a little: next to the last one.
+            let size: CGFloat = compact ? 26 : 44
+            if there > 0 { p.x += CGFloat(there - 1) * (size - 6) / 2 + size + 2 }
+            return (p, size)
+        }
+        let size: CGFloat = there == 0 ? (compact ? 16 : 24) : (compact ? 14 : 21)
+        if there > 0 { p.x += CGFloat(there - 1) * size * 0.375 + size * 0.9 }
+        return (p, size)
+    }
 
     /// Where a bee in `spot` sits on a slot drawn in `frame`: on the flower, or in its box on
     /// the claim track (the slot's own layout, worked out from its size).
