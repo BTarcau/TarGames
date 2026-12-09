@@ -30,7 +30,11 @@ struct MeadowDeck: View {
     /// Looking around: use this die here.
     var onDie: (Int, Int) -> Void = { _, _ in }
     let onClose: () -> Void
+    /// A picked bee has already flown onto its card here, so the table needn't fly it again.
+    var onFlew: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Each big card with its track, on screen: where a picked bee flies to.
+    @State private var slotFrames: [Int: CGRect] = [:]
 
     private var d: Describer { session.describer }
 
@@ -139,6 +143,7 @@ struct MeadowDeck: View {
         VStack(spacing: 10) {
             if let m = p.meadow {
                 MeadowSlot(session: session, meadow: m, width: width, compact: false)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slotFrames[m] = $0 }
                 whoIsHere(m)
             } else if let face {
                 dieCard(face, width: width, nothing: p.choices.isEmpty)
@@ -206,7 +211,8 @@ struct MeadowDeck: View {
     }
 
     private func moves(_ p: DeckPage) -> some View {
-        PageMoves(choices: p.choices, face: face, describer: d, onPick: onPick, onList: { onList(p) })
+        PageMoves(choices: p.choices, face: face, describer: d, session: session,
+                  slot: p.meadow.flatMap { m in slotFrames[m].map { (m, $0) } }, onFlew: onFlew, onPick: onPick, onList: { onList(p) })
             .id(p.choices.map(\.id))
     }
 }
@@ -219,11 +225,29 @@ struct PageMoves: View {
     let describer: Describer
     /// iPad, under a small card on the table: small buttons one above the other, four at most.
     var stacked = false
+    /// For showing which bee as cards: the meadows the bees are on, and the hive.
+    var session: GameSession? = nil
+    /// The card these moves are for and where it is on screen, for a picked bee to fly to.
+    var slot: (meadow: Int, frame: CGRect)? = nil
+    var slotCompact = false
+    var onFlew: () -> Void = {}
     let onPick: (Action) -> Void
     let onList: () -> Void
     /// The steps picked so far, and which of them were the only option (Back skips those).
     @State private var prefix: [String] = []
     @State private var automatic: [Bool] = []
+    @State private var pickingBee = false
+    /// The bee that flew onto the card at step `depth` (picked with `key`): it waits there while
+    /// the rest of the move is chosen.
+    @State private var landed: Landed?
+    private struct Landed {
+        let depth: Int
+        let key: String
+        let seat: Int
+        let point: CGPoint
+        let size: CGFloat
+    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Option: Identifiable {
         let key: String
@@ -301,7 +325,17 @@ struct PageMoves: View {
                     .font(.fellItalic(stacked ? 13 : 15, .subheadline))
                     .foregroundStyle(Theme.muted)
             }
-            if kind == .dieRow || kind == .faceRow {
+            // Dice rows name the Nectar and Pollen faces: no stores in sight for those.
+            if kind != .dieRow, kind != .faceRow,
+               let me = describer.state.decider.map({ describer.state.players[$0] }), !me.isNest,
+               YouHave.matters(options.map { Step.words($0.key) }) {
+                YouHave(player: me, size: stacked ? 13 : 15)
+            }
+            if kind == .beeRow, session != nil {
+                // Which bee: the cards they're on, in a sheet (opened by itself on this step).
+                Button { openBees() } label: { Text("Choose the bee").frame(maxWidth: .infinity) }
+                    .buttonStyle(PaperButtonStyle(kind: .primary, corner: stacked ? 12 : nil, fontSize: stacked ? 15 : 18))
+            } else if kind == .dieRow || kind == .faceRow {
                 // Which die, then which face: the dice themselves to tap.
                 DieStepRow(keys: options.map(\.key), size: stacked ? 34 : 44) { key in options.first { $0.key == key }.map(choose) }
             } else if kind == .diceSet {
@@ -332,7 +366,88 @@ struct PageMoves: View {
         }
         .onAppear(perform: skipSingleSteps)
         .onChange(of: prefix) { skipSingleSteps() }
+        // Opened by itself only after a tap here ("Land on the flower"), not as a card comes
+        // into view, so the cards beside it in the deck don't open it too.
+        .overlay {
+            if let l = landed, waiting(l) {
+                GeometryReader { g in
+                    let o = g.frame(in: .global).origin
+                    HiveToken(session: session!, seat: l.seat, size: l.size)
+                        .position(x: l.point.x - o.x, y: l.point.y - o.y)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+        .onChange(of: options.map(\.key)) { _, keys in
+            if session != nil, automatic.last == false, Step.kind(of: keys) == .beeRow { openBees() }
+        }
         .animation(.easeOut(duration: 0.18), value: prefix)
+        // Our own layer over the table (not a sheet), so a picked bee can fly out of it onto the card.
+        .fullScreenCover(isPresented: $pickingBee) { beeSheet }
+    }
+
+    /// Where the bee is going, when every move here goes to the same place: "Land on the Lavender Rows flower".
+    private var destination: String? {
+        // The moves still open after the steps picked so far.
+        let open = choices.indices.filter { Array(paths[$0].prefix(prefix.count)) == prefix }.map { choices[$0] }
+        let places = Set(open.compactMap { c -> String? in
+            if case .fly(_, let to, _) = MoveWords.effect(c.action) { return describer.destination(to) }
+            return nil
+        })
+        return places.count == 1 && open.allSatisfy({ if case .fly = MoveWords.effect($0.action) { true } else { false } }) ? places.first : nil
+    }
+
+    private func openBees() {
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) { pickingBee = true }
+    }
+
+    @ViewBuilder private var beeSheet: some View {
+        if let session {
+            let options = options
+            BeeFlightLayer(title: destination, keys: options.map(\.key), session: session,
+                           landing: landing(after:)) { key, flew in
+                // Gone at once (it faded out itself), then the move is made.
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) { pickingBee = false }
+                if let key {
+                    if flew, let end = landing(after: key), case .bee(let seat, _, _) = Step(key) {
+                        landed = Landed(depth: prefix.count, key: key, seat: seat, point: end.point, size: end.size)
+                    }
+                    options.first { $0.key == key }.map(choose)
+                }
+            }
+        }
+    }
+
+    /// Where the bee picked with `key` lands on this card, and how big it is there; nil when it
+    /// goes somewhere else (home, another card), so it doesn't fly.
+    private func landing(after key: String) -> (point: CGPoint, size: CGFloat)? {
+        guard let slot else { return nil }
+        let path = prefix + [key]
+        let open = choices.indices.filter { Array(paths[$0].prefix(path.count)) == path }.map { choices[$0] }
+        let places = Set(open.compactMap { c -> Destination? in
+            if case .fly(_, let to, _) = MoveWords.effect(c.action) { return to }
+            return nil
+        })
+        guard places.count == 1, let to = places.first, let session else { return nil }
+        let length = session.engine.length(slot.meadow)
+        switch to {
+        case .flower(let m) where m == slot.meadow:
+            // After the bees already on the flower, side by side.
+            let size: CGFloat = slotCompact ? 26 : 44
+            let there = session.shown.players.reduce(0) { $0 + $1.bees.filter { $0 == .flower(m) }.count }
+            var p = MeadowSlot.beePoint(.flower(m), in: slot.frame, length: length, compact: slotCompact)
+            p.x += CGFloat(there) * (size - 6) / 2
+            return (p, size)
+        case .track(let m) where m == slot.meadow:
+            return (MeadowSlot.beePoint(.track(m, step: 0), in: slot.frame, length: length, compact: slotCompact), slotCompact ? 16 : 24)
+        default:
+            return nil
+        }
     }
 
     private func optionButton(_ option: Option, primary: Bool, compact: Bool) -> some View {
@@ -357,8 +472,17 @@ struct PageMoves: View {
         .accessibilityHint(option.leaf == nil ? "More to choose" : "Does it now")
     }
 
+    /// The landed bee still belongs to the steps picked so far.
+    private func waiting(_ l: Landed) -> Bool {
+        prefix.count > l.depth && prefix[l.depth] == l.key
+    }
+
     private func choose(_ option: Option) {
-        if let leaf = option.leaf { onPick(leaf.action) } else { prefix.append(option.key); automatic.append(false) }
+        if let leaf = option.leaf {
+            // Its bee already flew here: the table makes the move without flying it again.
+            if let l = landed, waiting(l) || (l.depth == prefix.count && l.key == option.key) { onFlew() }
+            onPick(leaf.action)
+        } else { prefix.append(option.key); automatic.append(false) }
     }
 
     /// The only move on the card says all of what it does; otherwise the step is the label.
@@ -460,5 +584,139 @@ enum MoveWords {
             let own = steps.indices.filter { !shared.contains($0) }.map { steps[$0] }
             return own.isEmpty ? (steps.last.map(Step.words) ?? "Do it") : own.map(Step.words).joined(separator: " · ")
         }
+    }
+}
+
+/// Which bee, over the table: the cards the bees are on in a panel from the bottom. The bee picked
+/// flies up from where it was tapped as the panel fades, and lands on the card the move is for.
+struct BeeFlightLayer: View {
+    let title: String?
+    let keys: [String]
+    let session: GameSession
+    /// Where the bee picked lands (on screen) and its size there; nil: no flight.
+    let landing: (String) -> (point: CGPoint, size: CGFloat)?
+    /// The key picked (nil for Cancel), and whether its bee flew; called once it has landed.
+    let onDone: (String?, Bool) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var fading = false
+    @State private var flight: Flight?
+    @State private var progress: CGFloat = 0
+
+    private struct Flight {
+        let seat: Int
+        let from: CGPoint
+        let to: CGPoint
+        let size: CGFloat
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let origin = geo.frame(in: .global).origin
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(shown && !fading ? 0.28 : 0)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: cancel)
+                    .accessibilityHidden(true)
+                panel
+                    .frame(maxHeight: geo.size.height * 0.82)
+                    .offset(y: shown ? 0 : geo.size.height)
+                    .opacity(fading ? 0 : 1)
+                if let f = flight {
+                    HiveToken(session: session, seat: f.seat, size: f.size)
+                        .modifier(FlightPath(progress: progress,
+                                             from: CGPoint(x: f.from.x - origin.x, y: f.from.y - origin.y),
+                                             to: CGPoint(x: f.to.x - origin.x, y: f.to.y - origin.y),
+                                             startScale: 26 / f.size))
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .presentationBackground(.clear)
+        .onAppear { withAnimation(.spring(duration: 0.35, bounce: 0.12)) { shown = true } }
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                Text("Which bee?").font(.fellCaps(20, .headline)).foregroundStyle(Theme.ink)
+                HStack {
+                    Button("Cancel", action: cancel)
+                        .font(.fell(17))
+                        .foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44)
+                    Spacer()
+                }
+            }
+            if let title {
+                Text(title).font(.fell(19, .body)).foregroundStyle(Theme.ink)
+            }
+            Text("Tap the bee to send")
+                .font(.fellItalic(15, .subheadline))
+                .foregroundStyle(Theme.muted)
+            ScrollView {
+                BeePicker(keys: keys, session: session, onPick: pick)
+                    .padding(.bottom, 30)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.background, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: -2)
+    }
+
+    private func pick(_ key: String, from start: CGPoint?) {
+        guard flight == nil else { return }
+        guard !reduceMotion, let start, let end = landing(key), case .bee(let seat, _, _) = Step(key) else {
+            withAnimation(.easeOut(duration: 0.2)) { fading = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { onDone(key, false) }
+            return
+        }
+        flight = Flight(seat: seat, from: start, to: end.point, size: end.size)
+        withAnimation(.easeOut(duration: 0.3)) { fading = true }
+        withAnimation(.easeInOut(duration: BeeFlight.duration)) {
+            progress = 1
+        } completion: {
+            onDone(key, true)
+        }
+    }
+
+    private func cancel() {
+        guard flight == nil else { return }
+        withAnimation(.easeIn(duration: 0.25)) { shown = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { onDone(nil, false) }
+    }
+}
+
+/// A bee's flight: up from where it was in an arc, a little bigger at the top, down where it lands.
+private struct FlightPath: ViewModifier, @MainActor Animatable {
+    var progress: CGFloat
+    let from: CGPoint
+    let to: CGPoint
+    let startScale: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let t = progress
+        // The top of the arc: above the higher end, more for a longer flight.
+        let lift = 80 + hypot(to.x - from.x, to.y - from.y) * 0.25
+        let control = CGPoint(x: (from.x + to.x) / 2, y: min(from.y, to.y) - lift)
+        let x = (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * control.x + t * t * to.x
+        let y = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * control.y + t * t * to.y
+        let scale = (startScale + (1 - startScale) * t) * (1 + 0.35 * sin(CGFloat.pi * t))
+        content
+            .scaleEffect(scale)
+            .rotationEffect(.degrees(Double(sin(CGFloat.pi * 2 * t)) * 12))
+            .shadow(color: .black.opacity(0.25 * sin(CGFloat.pi * t)), radius: 8 * sin(CGFloat.pi * t), y: 10 * sin(CGFloat.pi * t))
+            .position(x: x, y: y)
     }
 }

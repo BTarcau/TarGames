@@ -148,6 +148,34 @@ struct ResourceIcon: View {
     }
 }
 
+/// "You have 5 Nectar · 2 Pollen", under a choice that pays or brings either, so what's in the
+/// stores is in sight while picking.
+struct YouHave: View {
+    let player: PlayerState
+    var size: CGFloat = 15
+
+    /// Whether any of these options' words is about Nectar or Pollen.
+    static func matters(_ words: [String]) -> Bool {
+        words.contains { $0.localizedCaseInsensitiveContains("nectar") || $0.localizedCaseInsensitiveContains("pollen") }
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text("You have").font(.fellItalic(size, .subheadline)).foregroundStyle(Theme.muted)
+            ResourceIcon(resource: .nectar, size: size * 0.9)
+            Text("\(player.nectar) Nectar").font(.fell(size, .subheadline))
+            Text("·").foregroundStyle(Theme.muted)
+            ResourceIcon(resource: .pollen, size: size * 0.9)
+            Text("\(player.pollen) Pollen").font(.fell(size, .subheadline))
+        }
+        .foregroundStyle(Theme.ink)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("You have \(player.nectar) Nectar and \(player.pollen) Pollen")
+    }
+}
+
 /// A section label in small caps with an italic note on the right, like the mock-ups.
 struct SectionLabel: View {
     let title: String

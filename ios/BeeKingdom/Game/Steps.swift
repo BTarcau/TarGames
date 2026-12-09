@@ -14,12 +14,22 @@ enum Step: Equatable {
     case dice([Int], faces: [Face], words: String)
     /// How many: a number picked with − and +.
     case amount(Int, words: String)
+    /// A bee: whose (seat) and where it is, so the picker can show it on its meadow or at home.
+    case bee(seat: Int, spot: Spot, words: String)
 
     private static let mark = "\u{1}"
 
     static func die(_ i: Int, _ f: Face, _ words: String) -> String { "\(mark)d:\(i):\(f.rawValue)|\(words)" }
     static func face(_ f: Face, _ words: String) -> String { "\(mark)f:\(f.rawValue)|\(words)" }
     static func amount(_ n: Int, _ words: String) -> String { "\(mark)n:\(n)|\(words)" }
+    static func bee(seat: Int, spot: Spot, _ words: String) -> String {
+        let where_: String = switch spot {
+        case .home: "h"
+        case .flower(let m): "f.\(m)"
+        case .track(let m, let step): "t.\(m).\(step)"
+        }
+        return "\(mark)b:\(seat):\(where_)|\(words)"
+    }
     static func dice(_ list: [Int], faces: [Face], _ words: String) -> String {
         "\(mark)s:\(list.map(String.init).joined(separator: ",")):\(faces.map(\.rawValue).joined(separator: ","))|\(words)"
     }
@@ -33,6 +43,16 @@ enum Step: Equatable {
             if let i = Int(parts[1]), let f = Face(rawValue: parts[2]) { self = .die(i, f, words: words); return }
         case "f" where parts.count == 2:
             if let f = Face(rawValue: parts[1]) { self = .face(f, words: words); return }
+        case "b" where parts.count == 3:
+            let w = parts[2].split(separator: ".").map(String.init)
+            let nums = w.dropFirst().compactMap { Int($0) }
+            let spot: Spot? = switch (w.first, nums.count) {
+            case ("h", 0): .home
+            case ("f", 1): .flower(nums[0])
+            case ("t", 2): .track(nums[0], step: nums[1])
+            default: nil
+            }
+            if let seat = Int(parts[1]), let spot { self = .bee(seat: seat, spot: spot, words: words); return }
         case "n" where parts.count == 2:
             if let n = Int(parts[1]) { self = .amount(n, words: words); return }
         case "s" where parts.count == 3:
@@ -48,7 +68,7 @@ enum Step: Equatable {
     var words: String {
         switch self {
         case .text(let s): s
-        case .die(_, _, let w), .face(_, let w), .dice(_, _, let w), .amount(_, let w): w
+        case .die(_, _, let w), .face(_, let w), .dice(_, _, let w), .amount(_, let w), .bee(_, _, let w): w
         }
     }
 
@@ -61,12 +81,13 @@ enum Step: Equatable {
         case .faceRow: keys.allSatisfy({ Step($0).words.hasPrefix("Turn it to") }) ? "Turn it to which face?" : "Which action?"
         case .diceSet: "Which dice?"
         case .amount: "How many?"
+        case .beeRow: "Which bee?"
         case .words: nil
         }
     }
 
     /// How a level of options is best shown: as dice in a row when every option is a die or a face.
-    enum Kind { case words, dieRow, faceRow, diceSet, amount }
+    enum Kind { case words, dieRow, faceRow, diceSet, amount, beeRow }
 
     static func kind(of keys: [String]) -> Kind {
         let steps = keys.map(Step.init)
@@ -74,6 +95,7 @@ enum Step: Equatable {
         if steps.allSatisfy({ if case .die = $0 { true } else { false } }) { return .dieRow }
         if steps.allSatisfy({ if case .face = $0 { true } else { false } }) { return .faceRow }
         if steps.allSatisfy({ if case .dice = $0 { true } else { false } }) { return .diceSet }
+        if steps.count > 1, steps.allSatisfy({ if case .bee = $0 { true } else { false } }) { return .beeRow }
         // Two amounts read fine as two buttons; more is a number to set.
         if steps.count > 2, steps.allSatisfy({ if case .amount = $0 { true } else { false } }) { return .amount }
         return .words
@@ -242,5 +264,129 @@ struct AmountPicker: View {
         .overlay(Circle().strokeBorder(Theme.line))
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
+    }
+}
+
+/// Which bee: the meadows the bees are on, as the small cards on the table, and the hive for the
+/// bees at home. Tap a card to pick the bee there.
+struct BeePicker: View {
+    let keys: [String]
+    let session: GameSession
+    /// The key picked, and where on screen (global) its bee was.
+    let onPick: (String, CGPoint?) -> Void
+    @State private var frames: [String: CGRect] = [:]
+
+    private struct Option: Identifiable {
+        let key: String
+        let seat: Int
+        let spot: Spot
+        let words: String
+        var id: String { key }
+    }
+
+    private var options: [Option] {
+        let list = keys.compactMap { k -> Option? in
+            if case .bee(let seat, let spot, let words) = Step(k) { Option(key: k, seat: seat, spot: spot, words: words) } else { nil }
+        }
+        // Home first, then the meadows in the order they lie on the table.
+        let table = session.shown.table
+        func rank(_ o: Option) -> (Int, Int, Int) {
+            switch o.spot {
+            case .home: (0, o.seat, 0)
+            case .flower(let m): (1, table.firstIndex(of: m) ?? 99, 0)
+            case .track(let m, let step): (1, table.firstIndex(of: m) ?? 99, 1 + step)
+            }
+        }
+        return list.sorted { rank($0) < rank($1) }
+    }
+
+    /// Three cards across, as on the table.
+    private var width: CGFloat {
+        let screen = min(UIScreen.main.bounds.width, 520) - 32
+        return floor((screen - 16) / 3)
+    }
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: 8, alignment: .top), count: 3), alignment: .leading, spacing: 12) {
+            ForEach(options) { o in
+                Button { onPick(o.key, start(o)) } label: {
+                    VStack(spacing: 4) {
+                        Group {
+                            if case .home = o.spot { home(o) } else if let m = meadow(o.spot) {
+                                MeadowSlot(session: session, meadow: m, width: width)
+                            }
+                        }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames[o.key] = $0 }
+                        Text(caption(o))
+                            .font(.fellItalic(14, .footnote))
+                            .foregroundStyle(Theme.accent)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(o.words)
+                .accessibilityAddTraits(.isButton)
+            }
+        }
+    }
+
+    /// Where the picked bee sits on its card, on screen.
+    private func start(_ o: Option) -> CGPoint? {
+        guard let f = frames[o.key] else { return nil }
+        if case .home = o.spot { return CGPoint(x: f.midX, y: f.midY - f.height * 0.12) }
+        let length = meadow(o.spot).map { session.engine.length($0) } ?? 0
+        return MeadowSlot.beePoint(o.spot, in: f, length: length, compact: true)
+    }
+
+    private func meadow(_ s: Spot) -> Int? {
+        switch s {
+        case .home: nil
+        case .flower(let m), .track(let m, _): m
+        }
+    }
+
+    /// Under the card: which bee on it ("On the flower", "On the track, 1 of 2 climbs").
+    private func caption(_ o: Option) -> String {
+        let whose = o.seat == session.shown.decider ? "" : "\(session.names[o.seat])'s bee "
+        let text: String = switch o.spot {
+        case .home: "\(whose)at home"
+        case .flower: "\(whose)on the flower"
+        case .track(let m, let step): "\(whose)on the track, " + session.describer.climbs(step, of: m)
+        }
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// The hive, the size of a card on the table, with its bees at home.
+    private func home(_ o: Option) -> some View {
+        let n = session.shown.players.indices.contains(o.seat) ? session.shown.players[o.seat].bees.filter { $0 == .home }.count : 1
+        let hive = session.shown.players.indices.contains(o.seat) ? session.engine.cards.hives.first { $0.id == session.shown.players[o.seat].hive } : nil
+        return VStack(spacing: 8) {
+            Spacer(minLength: 0)
+            HStack(spacing: -10) {
+                ForEach(0..<max(1, min(n, 3)), id: \.self) { _ in
+                    HiveToken(session: session, seat: o.seat, size: width * 0.34)
+                }
+            }
+            Text(hive?.name ?? "Home")
+                .font(.fellCaps(15, .subheadline))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(n == 1 ? "1 bee at home" : "\(n) bees at home")
+                .font(.fellItalic(13, .footnote))
+                .foregroundStyle(Theme.muted)
+            Spacer(minLength: 0)
+        }
+        .padding(6)
+        .frame(width: width, height: width * 7 / 5 + MeadowSlot.trackHeight + 4)
+        .background(LinearGradient(colors: [Theme.Card.paperMid, Theme.Card.paperEdge], startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: width * 0.06, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: width * 0.06, style: .continuous).strokeBorder(session.color(o.seat).opacity(0.7), lineWidth: 2))
+        .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.2), radius: 5, y: 3)
     }
 }

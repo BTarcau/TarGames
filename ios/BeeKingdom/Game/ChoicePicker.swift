@@ -49,6 +49,10 @@ struct ChoicePicker<Header: View>: View {
     let onPick: (Action) -> Void
     var onPass: (() -> Void)?
     var onCancel: (() -> Void)?
+    /// Who's choosing: their Nectar and Pollen show when a choice is about either.
+    var player: PlayerState? = nil
+    /// For showing which bee as the cards the bees are on.
+    var session: GameSession? = nil
     @ViewBuilder var header: () -> Header
 
     @State private var prefix: [String] = []
@@ -126,14 +130,21 @@ struct ChoicePicker<Header: View>: View {
                             .foregroundStyle(Theme.muted)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    if let player, !player.isNest, ![.dieRow, .faceRow].contains(Step.kind(of: options.map(\.key))),
+                       YouHave.matters(options.map { Step.words($0.key) } + options.compactMap { $0.leaf?.outcome }) {
+                        YouHave(player: player, size: 16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     switch Step.kind(of: options.map(\.key)) {
+                    case .beeRow where session != nil:
+                        BeePicker(keys: options.map(\.key), session: session!) { key, _ in options.first { $0.key == key }.map(choose) }
                     case .dieRow, .faceRow:
                         DieStepRow(keys: options.map(\.key)) { key in options.first { $0.key == key }.map(choose) }
                     case .diceSet:
                         DiceSetPicker(keys: options.map(\.key)) { key in options.first { $0.key == key }.map(choose) }
                     case .amount:
                         AmountPicker(keys: options.map(\.key)) { key in options.first { $0.key == key }.map(choose) }
-                    case .words:
+                    case .words, .beeRow:
                     ForEach(options) { option in
                         Button {
                             choose(option)

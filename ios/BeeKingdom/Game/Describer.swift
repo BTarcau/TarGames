@@ -61,6 +61,13 @@ struct Describer {
         return "\(owner) \(spot(state.players[seat].bees[b]))"
     }
 
+    /// The same, as a step that also knows where the bee is, so pickers can show it there.
+    func beeStep(_ b: Int, of seat: Int, chooser: Int? = nil) -> String {
+        let words = bee(b, of: seat, chooser: chooser)
+        guard state.players.indices.contains(seat), state.players[seat].bees.indices.contains(b) else { return words }
+        return Step.bee(seat: seat, spot: state.players[seat].bees[b], words)
+    }
+
     func destination(_ d: Destination) -> String {
         switch d {
         case .home: "Fly home"
@@ -134,7 +141,7 @@ struct Describer {
     func steps(_ effect: Effect, face: Face, seat: Int) -> [String] {
         switch effect {
         case .fly(let b, let to, let power):
-            var out = [bee(b, of: seat, chooser: seat), destination(to)]
+            var out = [beeStep(b, of: seat, chooser: seat), destination(to)]
             if let power {
                 let flower: Int? = if case .flower(let m) = to { m } else { nil }
                 // The power is used after the bee lands, so describe it from there. Using it or not
@@ -149,7 +156,7 @@ struct Describer {
         case .gather:
             return [faceName(face)]
         case .advance(let b):
-            return [bee(b, of: seat, chooser: seat)]
+            return [beeStep(b, of: seat, chooser: seat)]
         case .usePower(let m, let t):
             return ["\(meadowName(m))" + (engine.meadow(m).power.map { ": \($0)" } ?? "")] + targetSteps(t, seat: seat, meadow: m)
         case .grow(let r):
@@ -196,20 +203,24 @@ struct Describer {
             return [Step.amount(nectar, target(t, seat: seat, meadow: meadow))]
         case .otherBee(let s, let b) where names.indices.contains(s) && state.players.count > 2:
             // With several other hives, the hive first.
-            return ["\(names[s])'s hive", bee(b, of: s, chooser: seat)]
+            return ["\(names[s])'s hive", beeStep(b, of: s, chooser: seat)]
         case .otherBees(let s, let b, let s2, let b2):
             return [bee(b, of: s, chooser: seat), "And " + lowerFirst(bee(b2, of: s2, chooser: seat))]
         case .callHome(let b, let r):
-            return [my(b), "Gain \(resourceName(r))"]
+            return [beeStep(b, of: seat, chooser: seat), "Gain \(resourceName(r))"]
         case .bees(let down, let up):
             return ["Down a step: \(lowerFirst(my(down)))", "Up a step: \(lowerFirst(my(up)))"]
         case .move(let b, let to):
-            return [my(b), "To the \(meadowName(to)) track"]
+            return [beeStep(b, of: seat, chooser: seat), "To the \(meadowName(to)) track"]
         case .flyTwo(let b, let to, let b2, let to2):
-            return [my(b), destination(to), "Second bee: \(lowerFirst(my(b2)))", destination(to2)]
+            return [beeStep(b, of: seat, chooser: seat), destination(to), "Second bee: \(lowerFirst(my(b2)))", destination(to2)]
         case .borrow(let s, let m, let inner) where names.indices.contains(s):
             let rest = targetSteps(inner, seat: seat, meadow: m)
             return ["Use \(names[s])'s \(meadowName(m))"] + (rest == ["Use it"] ? [] : rest)
+        case .bee(let b):
+            return [beeStep(b, of: seat, chooser: seat)]
+        case .otherBee(let s, let b):
+            return [beeStep(b, of: s, chooser: seat)]
         case .table(let m, let inner):
             let rest = targetSteps(inner, seat: seat, meadow: m)
             return ["Use \(meadowName(m))"] + (rest == ["Use it"] ? [] : rest)

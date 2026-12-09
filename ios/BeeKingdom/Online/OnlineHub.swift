@@ -119,7 +119,32 @@ final class OnlineHub {
     private func sort() {
         games.sort { $0.rank < $1.rank }
         updateBadge()
+        noteRecentPlayers()
     }
+
+    // MARK: - Recent players
+
+    /// People this phone has played online with, most recent first, to invite again without a
+    /// code. Only those whose phone proved their Game Center player; kept after games are removed.
+    private(set) var recentPlayers: [RecentPlayer] = RecentPlayer.load()
+
+    private func noteRecentPlayers() {
+        let me = GKLocalPlayer.local.isAuthenticated ? GKLocalPlayer.local.teamPlayerID : nil
+        var byPlayer = Dictionary(recentPlayers.map { ($0.player, $0) }, uniquingKeysWith: { a, _ in a })
+        for g in games {
+            let when = g.game.created / 1000
+            for (i, s) in g.game.seats.enumerated() where i != g.seat.seat {
+                guard let p = s.player, p != me else { continue }
+                if let known = byPlayer[p], known.last > when { continue }
+                byPlayer[p] = RecentPlayer(player: p, name: s.name, last: when)
+            }
+        }
+        let list = Array(byPlayer.values.sorted { $0.last > $1.last }.prefix(12))
+        guard list != recentPlayers else { return }
+        recentPlayers = list
+        RecentPlayer.save(list)
+    }
+
 
     /// The number on the app icon: how many online games are waiting on this player's move.
     private func updateBadge() {
@@ -227,8 +252,13 @@ final class OnlineHub {
         let hex = token.map { String(format: "%02x", $0) }.joined()
         guard hex != deviceToken else { return }
         deviceToken = hex
-        Task { for g in games where !g.isFinished { await register(g.seat) } }
-        Task { await signUpForInvites() }
+        // Signed up first, so each game's server can also learn who sits in this seat (a fresh
+        // sign-up registers the games itself).
+        Task {
+            if await !signUpForInvites() {
+                for g in games where !g.isFinished { await register(g.seat) }
+            }
+        }
     }
 
     /// Asks once to see this player's Game Center friends. Game Center only lists a friend to
@@ -243,10 +273,12 @@ final class OnlineHub {
 
     /// Lets Game Center friends invite this phone: the server learns its player and push token,
     /// with Game Center's proof that it's really signed in as that player. Once per launch, when
-    /// both are known (called on each).
-    func signUpForInvites() async {
+    /// both are known (called on each). Once signed up, every game's server learns who sits in
+    /// this phone's seat, so the others can invite it again. Returns whether it signed up.
+    @discardableResult
+    func signUpForInvites() async -> Bool {
         let me = GKLocalPlayer.local
-        guard let deviceToken, me.isAuthenticated, invitablePlayer != me.teamPlayerID else { return }
+        guard let deviceToken, me.isAuthenticated, invitablePlayer != me.teamPlayerID else { return false }
         let player = me.teamPlayerID
         invitablePlayer = player
         do {
@@ -254,16 +286,22 @@ final class OnlineHub {
             try await BeeServer.registerPlayer(player, name: me.displayName, token: deviceToken,
                                                proof: .init(publicKeyURL: url.absoluteString, signature: signature.base64EncodedString(),
                                                             salt: salt.base64EncodedString(), timestamp: timestamp))
+            signedUpPlayer = player
+            for g in games where !g.isFinished { await register(g.seat) }
+            return true
         } catch {
             invitablePlayer = nil
             print("Couldn't sign up for invites: \(error.localizedDescription)")
+            return false
         }
     }
 
     private func register(_ seat: BeeServer.Seat) async {
         guard let deviceToken else { return }
-        try? await BeeServer.register(seat, token: deviceToken)
+        try? await BeeServer.register(seat, token: deviceToken, player: signedUpPlayer)
     }
+    /// The Game Center player the server has accepted this phone's sign-up for, this launch.
+    private var signedUpPlayer: String?
 
     /// A notification arrived while the app is open: fresh news for that game. Returns whether to
     /// show it (not when that game is already on screen).
@@ -271,6 +309,23 @@ final class OnlineHub {
         guard let code, let g = games.first(where: { $0.id == code }) else { return true }
         Task { await g.refresh(); sort() }
         return open !== g
+    }
+}
+
+/// Someone played with online: their Game Center player, the name they played under, and when
+/// (seconds since 1970) the latest game with them began.
+struct RecentPlayer: Codable, Hashable, Identifiable {
+    var player: String
+    var name: String
+    var last: Double
+    var id: String { player }
+
+    private static let key = "onlineRecentPlayers"
+    static func load() -> [RecentPlayer] {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([RecentPlayer].self, from: $0) } ?? []
+    }
+    static func save(_ list: [RecentPlayer]) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: key)
     }
 }
 

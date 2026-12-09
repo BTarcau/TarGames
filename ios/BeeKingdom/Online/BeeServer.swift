@@ -114,10 +114,12 @@ enum BeeServer {
     }
 
     /// Tells the server where to send this seat's notifications.
-    static func register(_ seat: Seat, token: String) async throws {
-        struct Body: Encodable { var key: String; var token: String; var env: String }
+    /// `player`: this phone's Game Center player, once signed up for invites, so the others can
+    /// invite it again.
+    static func register(_ seat: Seat, token: String, player: String?) async throws {
+        struct Body: Encodable { var key: String; var token: String; var env: String; var player: String? }
         struct Ok: Decodable { var ok: Bool }
-        let _: Ok = try await call("bees/games/\(seat.code)/device", body: Body(key: seat.key, token: token, env: pushEnvironment))
+        let _: Ok = try await call("bees/games/\(seat.code)/device", body: Body(key: seat.key, token: token, env: pushEnvironment, player: player))
     }
 
     /// Debug builds get their pushes from Apple's sandbox.

@@ -158,10 +158,14 @@ public struct SeatMove: Codable, Hashable, Sendable {
 public struct OnlineSeat: Codable, Hashable, Sendable {
     public var name: String
     public var hive: String
+    /// Their Game Center player (teamPlayerID), once their phone has proved it: for inviting
+    /// them again. Not part of the game.
+    public var player: String?
 
-    public init(name: String, hive: String) {
+    public init(name: String, hive: String, player: String? = nil) {
         self.name = name
         self.hive = hive
+        self.player = player
     }
 }
 

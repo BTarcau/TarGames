@@ -14,7 +14,9 @@
 //                                  `id` is the phone's own: a post sent again is kept once.
 //                                  `notify`: who it's now waiting on (the phone worked it out).
 // POST /bees/games/:code/remind    {key, seat} -> {ok}  a "your move is waiting" notification
-// POST /bees/games/:code/device    {key, token, env: 'sandbox'|'production'} -> {ok}  for pushes
+// POST /bees/games/:code/device    {key, token, env: 'sandbox'|'production', [player]} -> {ok}  for pushes;
+//                                  `player`: this seat's Game Center player (teamPlayerID), kept only
+//                                  if that player signed this token up (POST /bees/players)
 // GET  /bees/games/:code/live      WebSocket: sends {"changed": seq} whenever the game changes
 // POST /bees/games/:code/invite    {key, players: [teamPlayerID]} -> {sent: [teamPlayerID]}
 //                                  a notification to Game Center friends, while seats are open
@@ -26,7 +28,7 @@
 // POST /bees/players/reachable     {players: [teamPlayerID]} -> {players: [...]} those who can be invited
 //
 // `game` is {code, players, followEachDie, watches, followSeconds, turnSeconds, created, started,
-// seed, seats: [{name, hive}], count}. Seats fill in join order; the game starts (started is set,
+// seed, seats: [{name, hive, [player]}], count}. Seats fill in join order; the game starts (started is set,
 // and seed is shown) when the last seat fills. Times are milliseconds since 1970.
 //
 // Push notifications need three secrets on the Worker (Cloudflare → Workers → sudoku-leaderboard →
@@ -189,6 +191,13 @@ export class BeeGame {
     // A token belongs to one phone: take it off any other seat (the same phone in two seats can't happen).
     const s = meta.seats[seat];
     s.devices = [{ token, env }, ...(s.devices || []).filter(d => d.token !== token)].slice(0, 3);
+    // Who sits here, so the others can invite them to their next game: believed only when Game
+    // Center's proof signed this very phone up as that player.
+    const player = String(b.player || '');
+    if (validPlayer(player) && s.player !== player) {
+      const p = await this.env.SCORES.get(playerKey(player), 'json');
+      if (p && (p.devices || []).some(d => d.token === token)) s.player = player;
+    }
     await this.ctx.storage.put('meta', meta);
     return json({ ok: true });
   }
@@ -220,7 +229,7 @@ export class BeeGame {
       await this.ctx.storage.put('invited:' + id, Date.now());
       sent.push(id);
       if (!this.env.APNS_KEY || !this.env.APNS_KEY_ID || !this.env.APNS_TEAM_ID) continue;
-      const body = `${from} invited you to a Bee Kingdom game for ${meta.players}. Tap to pick your hive.`;
+      const body = `${from} invited you to a Bee Kingdom game for ${meta.players}. Tap to join.`;
       const payload = { aps: { alert: { title: 'Bee Kingdom', body }, sound: 'default', 'thread-id': meta.code }, invite: meta.code };
       let kept = [];
       for (const d of p.devices) {
@@ -239,7 +248,7 @@ export class BeeGame {
       code: meta.code, players: meta.players, followEachDie: meta.followEachDie, watches: meta.watches,
       followSeconds: meta.followSeconds, turnSeconds: meta.turnSeconds,
       created: meta.created, started: meta.started, seed: meta.started ? meta.seed : null,
-      seats: meta.seats.map(s => ({ name: s.name, hive: s.hive })), count: meta.count
+      seats: meta.seats.map(s => s.player ? { name: s.name, hive: s.hive, player: s.player } : { name: s.name, hive: s.hive }), count: meta.count
     };
   }
 

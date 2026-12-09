@@ -133,6 +133,8 @@ struct GameScreen: View {
     @State private var followPage: String?
     @State private var followAsList = false
     @State private var flight: BeeFlight?
+    /// The bee was already flown onto its card when it was picked: make the move without flying it again.
+    @State private var beeFlew = false
     /// The seal stamped on the table after a claim, for a moment.
     @State private var stamp: (id: Int, claim: GameSession.Claim)?
 
@@ -429,12 +431,14 @@ struct GameScreen: View {
     @ViewBuilder
     private func padMoves(_ page: DeckPage, stacked: Bool) -> some View {
         if let i = aiming, state.dice.indices.contains(i) {
-            PageMoves(choices: page.choices, face: state.dice[i].face, describer: d, stacked: stacked,
+            PageMoves(choices: page.choices, face: state.dice[i].face, describer: d, stacked: stacked, session: session,
+                      slot: page.meadow.flatMap { m in meadowFrames[m].map { (m, $0) } }, slotCompact: true, onFlew: { beeFlew = true },
                       onPick: { use($0, die: i) },
                       onList: { pickingDie = DiePick(index: i, page: page.id) })
                 .id(page.choices.map(\.id))
         } else if let seat = session.decider, let face = state.followingFace {
-            PageMoves(choices: page.choices, face: face, describer: d, stacked: stacked,
+            PageMoves(choices: page.choices, face: face, describer: d, stacked: stacked, session: session,
+                      slot: page.meadow.flatMap { m in meadowFrames[m].map { (m, $0) } }, slotCompact: true,
                       onPick: { session.apply($0, by: seat) },
                       onList: { followAsList = true })
                 .id(page.choices.map(\.id))
@@ -750,7 +754,7 @@ struct GameScreen: View {
         return ChoicePicker(choices: choices, onPick: { action in
             pickingDie = nil
             use(action, die: i)
-        }, onCancel: { pickingDie = nil }) {
+        }, onCancel: { pickingDie = nil }, player: state.players[viewer], session: session) {
             HStack(alignment: .top, spacing: 12) {
                 DieView(face: face, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
@@ -924,7 +928,7 @@ struct GameScreen: View {
             MeadowDeck(session: session, seat: viewer, face: state.dice[i].face, pages: pages(forDie: i), page: $deckPage,
                        onPick: { use($0, die: i) },
                        onList: { pickingDie = DiePick(index: i, page: $0.id) },
-                       onClose: closeDeck)
+                       onClose: closeDeck, onFlew: { beeFlew = true })
                 // A new deck for each die, opened on its own first card.
                 .id(i)
         } else {
@@ -956,6 +960,7 @@ struct GameScreen: View {
         deckPage = pages.contains { $0.id == page } ? page : pages.first?.id
         browsing = nil
         aiming = i
+        beeFlew = false
     }
 
     private func tapMeadow(_ m: Int) {
@@ -979,7 +984,9 @@ struct GameScreen: View {
         pickingDie = nil
         closeDeck()
         let settle: Animation? = reduceMotion ? nil : .spring(duration: 0.45 * Pace.slow, bounce: 0.2)
-        guard !reduceMotion, case .useDie(_, .fly(let bee, let to, _)) = action, let m = target(of: action), state.table.contains(m) else {
+        let flew = beeFlew
+        beeFlew = false
+        guard !reduceMotion, !flew, case .useDie(_, .fly(let bee, let to, _)) = action, let m = target(of: action), state.table.contains(m) else {
             scrollTarget = "top"
             commit(action, settle)
             return
@@ -1048,7 +1055,7 @@ struct GameScreen: View {
             }
             if followAsList {
                 ChoicePicker(choices: choices, passLabel: "Pass", onPick: { session.apply($0, by: seat) },
-                             onPass: { session.apply(.pass, by: seat) }) {
+                             onPass: { session.apply(.pass, by: seat) }, player: state.players[seat], session: session) {
                     followHeader(seat: seat, face: face, cost: cost)
                 }
             } else if followUsesDeck {
@@ -1371,6 +1378,24 @@ struct MeadowSlot: View {
     /// The small card on the table; false is the full card in the deck, with everything bigger.
     var compact = true
     static let trackHeight: CGFloat = 24
+
+    /// Where a bee in `spot` sits on a slot drawn in `frame`: on the flower, or in its box on
+    /// the claim track (the slot's own layout, worked out from its size).
+    static func beePoint(_ spot: Spot, in frame: CGRect, length: Int, compact: Bool) -> CGPoint {
+        let trackH = compact ? trackHeight : 32
+        let cardH = frame.width * 7 / 5
+        switch spot {
+        case .home:
+            return CGPoint(x: frame.midX, y: frame.midY)
+        case .flower:
+            return CGPoint(x: frame.midX, y: frame.minY + cardH / 2 - frame.width * 0.1)
+        case .track(_, let step):
+            let icon: CGFloat = compact ? 18 : 24, gap: CGFloat = compact ? 2 : 4
+            let n = CGFloat(length + 1)
+            let box = (frame.width - icon - gap * n) / n
+            return CGPoint(x: frame.minX + box / 2 + CGFloat(step) * (box + gap), y: frame.minY + cardH + 4 + trackH / 2)
+        }
+    }
 
     var body: some View {
         let m = session.engine.meadow(meadow)
