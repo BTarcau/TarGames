@@ -69,15 +69,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    /// The player tapped a notification: open that game.
+    /// The player tapped a notification: open that game, or the lobby for a game they're invited to.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
-        let code = response.notification.request.content.userInfo["code"] as? String
+        let info = response.notification.request.content.userInfo
+        let code = info["code"] as? String
+        let invite = info["invite"] as? String
         let finish = UncheckedDone(done)
         Task { @MainActor in
-            if let code, let hub = Self.hub {
-                hub.open(code: code)
-                Task { await hub.refresh() }
+            if let hub = Self.hub, code != nil || invite != nil {
+                // Into Bee Kingdom, wherever the app was.
+                UserDefaults.standard.set(TGGame.bees.rawValue, forKey: "tg-game")
+                if let code {
+                    hub.open(code: code)
+                    Task { await hub.refresh() }
+                } else if let invite {
+                    // An invite to a game already on this phone just opens it.
+                    if hub.games.contains(where: { $0.id == invite }) { hub.open(code: invite) } else { hub.open = nil; hub.invitedTo = invite }
+                }
             }
             finish.call()
         }

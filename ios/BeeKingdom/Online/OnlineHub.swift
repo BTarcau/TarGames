@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import UserNotifications
+import GameKit
 import BeeKingdomCore
 
 /// Online play for the whole app: this phone's online games, the one open on screen, starting and
@@ -23,6 +24,11 @@ final class OnlineHub {
     private var started = false
     /// This phone's push token (hex), once iOS has given one.
     private var deviceToken: String?
+    /// The Game Center player this phone has signed up for invites as, this launch.
+    private var invitablePlayer: String?
+    /// A game a Game Center friend invited this phone to (its code), from a tapped notification:
+    /// the online lobby opens with it.
+    var invitedTo: String?
 
     init(cards: CardSet) {
         self.cards = cards
@@ -36,7 +42,12 @@ final class OnlineHub {
     func start() async {
         guard !started else { return }
         started = true
-        if !games.isEmpty { askForNotifications() }
+        if !games.isEmpty {
+            askForNotifications()
+        } else if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized {
+            // Already allowed: a fresh token each launch, so Game Center friends can invite this phone.
+            UIApplication.shared.registerForRemoteNotifications()
+        }
         await refresh()
         Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
@@ -59,7 +70,8 @@ final class OnlineHub {
     #if DEBUG
     /// Testing: `-autoStart N -autoCode CCCCCC` starts an N-player game with that code (`-watches`
     /// to follow with watches); `-autoJoin CCCCCC` joins it with the first free hive; `-autoOpen`
-    /// opens the first online game. `-shortLimits`: follows wait 20 s and turns 45 s.
+    /// opens the first online game. `-shortLimits`: follows wait 20 s and turns 45 s. `-invitedTo
+    /// CCCCCC` acts as if a friend's invite to that game was tapped.
     private func debugStart() async {
         let args = ProcessInfo.processInfo.arguments
         func value(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
@@ -79,6 +91,8 @@ final class OnlineHub {
                 guard let game else { return }
                 let free = cards.hives.map(\.id).first { h in !game.seats.contains { $0.hive == h } } ?? "clover"
                 try await join(code: code, name: name, hive: free)
+            } else if let code = value("-invitedTo") {
+                invitedTo = code
             } else if args.contains("-autoOpen"), let first = games.first {
                 open = first
             }
@@ -199,6 +213,26 @@ final class OnlineHub {
         guard hex != deviceToken else { return }
         deviceToken = hex
         Task { for g in games where !g.isFinished { await register(g.seat) } }
+        Task { await signUpForInvites() }
+    }
+
+    /// Lets Game Center friends invite this phone: the server learns its player and push token,
+    /// with Game Center's proof that it's really signed in as that player. Once per launch, when
+    /// both are known (called on each).
+    func signUpForInvites() async {
+        let me = GKLocalPlayer.local
+        guard let deviceToken, me.isAuthenticated, invitablePlayer != me.teamPlayerID else { return }
+        let player = me.teamPlayerID
+        invitablePlayer = player
+        do {
+            let (url, signature, salt, timestamp) = try await me.fetchItemsForIdentityVerificationSignature()
+            try await BeeServer.registerPlayer(player, name: me.displayName, token: deviceToken,
+                                               proof: .init(publicKeyURL: url.absoluteString, signature: signature.base64EncodedString(),
+                                                            salt: salt.base64EncodedString(), timestamp: timestamp))
+        } catch {
+            invitablePlayer = nil
+            print("Couldn't sign up for invites: \(error.localizedDescription)")
+        }
     }
 
     private func register(_ seat: BeeServer.Seat) async {

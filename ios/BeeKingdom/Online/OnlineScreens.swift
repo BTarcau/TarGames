@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import GameKit
 import BeeKingdomCore
 
 /// Online play from the Play screen: start a game and send the code, join with a code, or carry
@@ -26,6 +27,7 @@ struct OnlineLobbyView: View {
 
     var body: some View {
         NavigationStack {
+          ScrollViewReader { scroller in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let problem {
@@ -39,7 +41,7 @@ struct OnlineLobbyView: View {
                     if !hub.games.isEmpty { yourGames }
                     nameField
                     newGame
-                    joinGame
+                    joinGame.id("join")
                     Text("Each player plays on their own \(Device.name), whenever it's their go. Start a game and send the others its code; it begins when everyone has joined. You get a notification when it's your turn, and you can nudge someone who's slow. Follows wait 5 hours and turns 24 hours before the game plays for that player. To stop a game, anyone can ask from the game menu: once everyone agrees, it closes and comes off everyone's list.")
                         .font(.fellItalic(15, .footnote))
                         .foregroundStyle(Theme.muted)
@@ -58,6 +60,17 @@ struct OnlineLobbyView: View {
             }
             .refreshable { await hub.refresh() }
             .task { await hub.refresh() }
+            // Opened from a Game Center friend's invite: find that game, ready to pick a hive.
+            .onChange(of: hub.invitedTo, initial: true) {
+                guard let code = hub.invitedTo else { return }
+                hub.invitedTo = nil
+                codeText = code
+                Task {
+                    await run { try await lookUp() }
+                    withAnimation { scroller.scrollTo("join", anchor: .bottom) }
+                }
+            }
+          }
             .paperConfirm("Remove this game?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                           message: removing?.isFinished == false
                               ? "You leave the game for good and it goes from your list. Anyone else in it carries on, and the game plays for you."
@@ -285,6 +298,7 @@ struct HivePicker: View {
 struct OnlineBar: View {
     let game: OnlineGame
     @State private var reminded: Set<Int> = []
+    @State private var invitingFriends = false
 
     var body: some View {
         let s = game.session.state
@@ -357,9 +371,13 @@ struct OnlineBar: View {
                     }
                     .buttonStyle(PaperButtonStyle(kind: .honey))
                 }
+                Button("Invite Game Center friends", systemImage: "person.2") { invitingFriends = true }
+                    .buttonStyle(PaperButtonStyle(kind: .outline))
+                    .accessibilityHint("Pick friends to get a notification that takes them to this game")
+                    .sheet(isPresented: $invitingFriends) { FriendInviteView(game: game) }
             }
             if !game.openSeats.isEmpty {
-                Text("The game starts when everyone has joined. Send the others the code: they tap Play online, then Join with a code.")
+                Text("The game starts when everyone has joined. Send the others the code (they tap Play online, then Join with a code), or invite Game Center friends: they get a notification that takes them here.")
                     .font(.fellItalic(14, .footnote))
                     .foregroundStyle(Theme.muted)
             }
@@ -486,3 +504,153 @@ struct OnlineWaitingView: View {
 }
 
 
+
+/// Game Center friends to invite to a game that still has open seats. Each gets a notification
+/// that opens the lobby with this game, ready to pick a hive. Only friends whose phone has the
+/// app (and allowed notifications) can be invited; the others are shown greyed.
+struct FriendInviteView: View {
+    let game: OnlineGame
+    @Environment(\.dismiss) private var dismiss
+    @State private var friends: [GKPlayer] = []
+    @State private var reachable: Set<String> = []
+    @State private var picked: Set<String> = []
+    @State private var invited: Set<String> = []
+    @State private var problem: String?
+    @State private var loading = true
+    @State private var sending = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let problem {
+                        Label(problem, systemImage: "exclamationmark.triangle")
+                            .font(.fell(16, .subheadline))
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.honey.opacity(0.3), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    if loading {
+                        ProgressView().frame(maxWidth: .infinity).padding(30)
+                    } else if friends.isEmpty, problem == nil {
+                        Text("No Game Center friends yet. Send the join code instead.")
+                            .font(.fellItalic(17, .body)).foregroundStyle(Theme.muted)
+                    }
+                    ForEach(friends, id: \.teamPlayerID) { friend in row(friend) }
+                    if !friends.isEmpty {
+                        Text("A friend can be invited once they've opened this version of Bee Kingdom and allowed notifications. Seats go to whoever joins first.")
+                            .font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
+                    }
+                }
+                .foregroundStyle(Theme.ink)
+                .padding(16)
+            }
+            .background(Theme.background)
+            .navigationTitle("Invite friends")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    if sending { ProgressView() } else if !friends.isEmpty {
+                        Button("Invite\(picked.isEmpty ? "" : " \(picked.count)")") { Task { await send() } }
+                            .disabled(picked.isEmpty)
+                    }
+                }
+            }
+            .task { await load() }
+        }
+        .presentationBackground(Theme.background)
+    }
+
+    private func row(_ friend: GKPlayer) -> some View {
+        let id = friend.teamPlayerID
+        let can = reachable.contains(id)
+        let done = invited.contains(id)
+        let on = picked.contains(id)
+        return Button {
+            if on { picked.remove(id) } else { picked.insert(id) }
+        } label: {
+            HStack(spacing: 12) {
+                FriendPhoto(player: friend)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(friend.displayName).font(.fell(18, .body))
+                    if done {
+                        Text("Invited").font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
+                    } else if !can {
+                        Text("Hasn't opened the new Bee Kingdom yet").font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: done ? "checkmark.circle.fill" : on ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(done ? Theme.muted : on ? Theme.accent : Theme.line)
+            }
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!can || done)
+        .opacity(can || done ? 1 : 0.5)
+        .accessibilityLabel(friend.displayName)
+        .accessibilityValue(done ? "Invited" : !can ? "Can't be invited yet" : on ? "Picked" : "")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func load() async {
+        defer { loading = false }
+        let me = GKLocalPlayer.local
+        guard me.isAuthenticated else {
+            problem = "Sign in to Game Center (in Settings, under Game Center) to invite your friends."
+            return
+        }
+        do {
+            let status = try await me.loadFriendsAuthorizationStatus()
+            if status == .denied || status == .restricted {
+                problem = "Bee Kingdom can't see your Game Center friends. You can allow it in Settings, under Game Center."
+                return
+            }
+            friends = try await me.loadFriends().sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+        } catch {
+            problem = "Couldn't load your Game Center friends: \(error.localizedDescription)"
+            return
+        }
+        guard !friends.isEmpty else { return }
+        do { reachable = try await BeeServer.reachable(friends.map(\.teamPlayerID)) } catch {
+            problem = "Couldn't reach the game server: \(error.localizedDescription)"
+        }
+    }
+
+    private func send() async {
+        sending = true
+        defer { sending = false }
+        do {
+            let sent = Set(try await BeeServer.invite(game.seat, players: Array(picked)))
+            invited.formUnion(sent)
+            let missed = picked.subtracting(sent)
+            picked = []
+            problem = missed.isEmpty ? nil : "Some invites couldn't be sent. Send them the join code instead."
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+}
+
+/// A Game Center friend's photo, or their initial while it loads (or if they have none).
+private struct FriendPhoto: View {
+    let player: GKPlayer
+    @State private var photo: UIImage?
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.honey.opacity(0.35))
+            if let photo {
+                Image(uiImage: photo).resizable().scaledToFill().clipShape(Circle())
+            } else {
+                Text(String(player.displayName.prefix(1))).font(.fellCaps(18, .body))
+            }
+        }
+        .frame(width: 40, height: 40)
+        .accessibilityHidden(true)
+        .task { photo = try? await player.loadPhoto(for: .small) }
+    }
+}

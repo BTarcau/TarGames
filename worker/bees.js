@@ -16,6 +16,14 @@
 // POST /bees/games/:code/remind    {key, seat} -> {ok}  a "your move is waiting" notification
 // POST /bees/games/:code/device    {key, token, env: 'sandbox'|'production'} -> {ok}  for pushes
 // GET  /bees/games/:code/live      WebSocket: sends {"changed": seq} whenever the game changes
+// POST /bees/games/:code/invite    {key, players: [teamPlayerID]} -> {sent: [teamPlayerID]}
+//                                  a notification to Game Center friends, while seats are open
+//
+// POST /bees/players               {player, name, token, env, proof: {publicKeyURL, signature, salt, timestamp}}
+//                                  -> {ok}  this phone can be invited by its Game Center player
+//                                  (teamPlayerID); `proof` is Game Center's identity signature,
+//                                  so nobody can sign up as someone else.
+// POST /bees/players/reachable     {players: [teamPlayerID]} -> {players: [...]} those who can be invited
 //
 // `game` is {code, players, followEachDie, watches, followSeconds, turnSeconds, created, started,
 // seed, seats: [{name, hive}], count}. Seats fill in join order; the game starts (started is set,
@@ -42,6 +50,12 @@ const newCode = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1)
 export async function handleBees(req, env) {
   const url = new URL(req.url);
   const parts = url.pathname.split('/').filter(Boolean);   // ['bees', 'games', code?, action?]
+  if (parts[1] === 'players' && req.method === 'POST') {
+    let b;
+    try { b = await req.json(); } catch { return json({ error: 'Send JSON.' }, 400); }
+    if (parts.length === 2) return registerPlayer(env, b);
+    if (parts[2] === 'reachable') return reachable(env, b);
+  }
   if (parts[1] !== 'games') return json({ error: 'Not found.' }, 404);
 
   if (parts.length === 2 && req.method === 'POST') {
@@ -103,6 +117,7 @@ export class BeeGame {
     if (action === 'post') return this.post(meta, seat, b);
     if (action === 'device') return this.device(meta, seat, b);
     if (action === 'remind') return this.remind(meta, seat, b);
+    if (action === 'invite') return this.invite(meta, seat, b);
     return json({ error: 'Not found.' }, 404);
   }
 
@@ -188,6 +203,36 @@ export class BeeGame {
     return json({ ok: true });
   }
 
+  // A notification to each Game Center friend asked for who has a phone signed up. Each friend
+  // hears about this game at most once every 10 minutes, and a game sends 30 invites at most.
+  async invite(meta, seat, b) {
+    if (meta.seats.length >= meta.players) return json({ error: 'That game is full.' }, 409);
+    const ids = [...new Set((Array.isArray(b.players) ? b.players : []).map(p => String(p)).filter(validPlayer))].slice(0, 10);
+    const total = (await this.ctx.storage.get('invites')) || 0;
+    if (total + ids.length > 30) return json({ error: 'This game has sent all the invites it can.' }, 429);
+    const sent = [];
+    const from = meta.seats[seat].name;
+    for (const id of ids) {
+      const last = (await this.ctx.storage.get('invited:' + id)) || 0;
+      if (Date.now() - last < 10 * 60 * 1000) { sent.push(id); continue; }
+      const p = await this.env.SCORES.get(playerKey(id), 'json');
+      if (!p || !p.devices || !p.devices.length) continue;
+      await this.ctx.storage.put('invited:' + id, Date.now());
+      sent.push(id);
+      if (!this.env.APNS_KEY || !this.env.APNS_KEY_ID || !this.env.APNS_TEAM_ID) continue;
+      const body = `${from} invited you to a Bee Kingdom game for ${meta.players}. Tap to pick your hive.`;
+      const payload = { aps: { alert: { title: 'Bee Kingdom', body }, sound: 'default', 'thread-id': meta.code }, invite: meta.code };
+      let kept = [];
+      for (const d of p.devices) {
+        const status = await sendPush(this.env, d, payload);
+        if (status !== 410 && status !== 400) kept.push(d);
+      }
+      if (kept.length !== p.devices.length) { p.devices = kept; await this.env.SCORES.put(playerKey(id), JSON.stringify(p), { expirationTtl: PLAYER_KEEP }); }
+    }
+    await this.ctx.storage.put('invites', total + ids.length);
+    return json({ sent });
+  }
+
   // The game as anyone may see it: no seat keys or device tokens, and no seed until it starts.
   shown(meta) {
     return {
@@ -236,6 +281,97 @@ export class BeeGame {
 }
 
 const entryKey = seq => 'e:' + String(seq).padStart(8, '0');
+
+// MARK: - Game Center players
+//
+// Kept in the Worker's KV (SCORES) under beeplayer:<teamPlayerID>: {name, devices: [{token, env}]},
+// for 180 days after the phone last signed up (every launch does).
+
+const PLAYER_KEEP = 180 * 24 * 3600;
+const playerKey = id => 'beeplayer:' + id;
+const validPlayer = id => /^[A-Za-z0-9:._-]{4,100}$/.test(id);
+
+async function registerPlayer(env, b) {
+  const player = String(b.player || '');
+  if (!validPlayer(player)) return json({ error: 'Not a Game Center player.' }, 400);
+  const token = String(b.token || '');
+  if (!/^[0-9a-f]{32,200}$/i.test(token)) return json({ error: 'Not a device token.' }, 400);
+  if (!await gameCenterProof(env, player, b.proof)) return json({ error: 'Game Center couldn’t confirm that player.' }, 403);
+  const p = (await env.SCORES.get(playerKey(player), 'json')) || { devices: [] };
+  p.name = clean(b.name, 40);
+  const denv = b.env === 'sandbox' ? 'sandbox' : 'production';
+  p.devices = [{ token, env: denv }, ...(p.devices || []).filter(d => d.token !== token)].slice(0, 5);
+  await env.SCORES.put(playerKey(player), JSON.stringify(p), { expirationTtl: PLAYER_KEEP });
+  return json({ ok: true });
+}
+
+async function reachable(env, b) {
+  const ids = [...new Set((Array.isArray(b.players) ? b.players : []).map(p => String(p)).filter(validPlayer))].slice(0, 200);
+  const found = await Promise.all(ids.map(async id => {
+    const p = await env.SCORES.get(playerKey(id), 'json');
+    return p && p.devices && p.devices.length ? id : null;
+  }));
+  return json({ players: found.filter(Boolean) });
+}
+
+// Game Center's identity signature (GKLocalPlayer.fetchItems(forIdentityVerificationSignature:)):
+// Apple's key signs teamPlayerID + bundle ID + timestamp (UInt64, big-endian) + salt.
+// BEES_TRUST_PLAYERS=1 (only in a local .dev.vars, for testing) skips the check.
+const certKeys = new Map();   // publicKeyURL -> CryptoKey
+
+async function gameCenterProof(env, player, proof) {
+  if (env.BEES_TRUST_PLAYERS === '1') return true;
+  try {
+    if (!proof) return false;
+    const url = new URL(String(proof.publicKeyURL || ''));
+    if (url.protocol !== 'https:' || !(url.hostname === 'apple.com' || url.hostname.endsWith('.apple.com'))) return false;
+    const ts = Number(proof.timestamp);
+    const ms = ts > 1e12 ? ts : ts * 1000;
+    if (!Number.isFinite(ms) || Math.abs(Date.now() - ms) > 2 * 24 * 3600 * 1000) return false;
+    let key = certKeys.get(url.href);
+    if (!key) {
+      const res = await fetch(url.href, { cf: { cacheTtl: 86400 } });
+      if (!res.ok) return false;
+      key = await crypto.subtle.importKey('spki', spkiFromCert(new Uint8Array(await res.arrayBuffer())),
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+      certKeys.set(url.href, key);
+    }
+    const enc = new TextEncoder();
+    const time = new Uint8Array(8);
+    new DataView(time.buffer).setBigUint64(0, BigInt(Math.round(ts)));
+    const salt = fromBase64(proof.salt);
+    const data = concat([enc.encode(player), enc.encode(TOPIC), time, salt]);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, fromBase64(proof.signature), data);
+  } catch (e) {
+    console.log('Game Center proof failed', String(e));
+    return false;
+  }
+}
+
+const fromBase64 = s => Uint8Array.from(atob(String(s || '')), c => c.charCodeAt(0));
+function concat(arrays) {
+  const out = new Uint8Array(arrays.reduce((n, a) => n + a.length, 0));
+  let at = 0;
+  for (const a of arrays) { out.set(a, at); at += a.length; }
+  return out;
+}
+
+// The public key (SubjectPublicKeyInfo) out of an X.509 certificate, DER or PEM.
+export function spkiFromCert(bytes) {
+  if (bytes[0] === 0x2d) bytes = fromBase64(new TextDecoder().decode(bytes).replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''));
+  const tlv = at => {
+    let len = bytes[at + 1], head = 2;
+    if (len & 0x80) { const n = len & 0x7f; len = 0; for (let i = 0; i < n; i++) len = len * 256 + bytes[at + 2 + i]; head = 2 + n; }
+    return { tag: bytes[at], start: at + head, end: at + head + len };
+  };
+  const cert = tlv(0), tbs = tlv(cert.start);
+  let at = tbs.start;
+  if (bytes[at] === 0xa0) at = tlv(at).end;          // version
+  for (let i = 0; i < 5; i++) at = tlv(at).end;        // serial, signature, issuer, validity, subject
+  const spki = tlv(at);
+  if (spki.tag !== 0x30) throw new Error('No public key in the certificate.');
+  return bytes.slice(at, spki.end);
+}
 
 // MARK: - APNs
 

@@ -25,6 +25,7 @@ enum GameCenterSignIn {
                 guard GKLocalPlayer.local.isAuthenticated else { return }
                 TGPlayer.fromGameCenter()
                 Task { await RecordStore.shared.reportToGameCenter() }
+                Task { await AppDelegate.hub?.signUpForInvites() }
             }
         }
     }

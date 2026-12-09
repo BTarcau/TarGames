@@ -100,6 +100,8 @@ struct PlayScreen: View {
                 .onlineGameCover(online)
         }
         .onlineGameCover(online, enabled: !showingOnline)
+        // A Game Center friend's invite was tapped: the lobby opens with that game.
+        .onChange(of: online.invitedTo, initial: true) { if online.invitedTo != nil { showingOnline = true } }
         .sheet(isPresented: $settingUp) {
             NewGameView(cards: data.cards, onStart: { players, watches in
                 settingUp = false

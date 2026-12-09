@@ -117,12 +117,42 @@ enum BeeServer {
     static func register(_ seat: Seat, token: String) async throws {
         struct Body: Encodable { var key: String; var token: String; var env: String }
         struct Ok: Decodable { var ok: Bool }
+        let _: Ok = try await call("bees/games/\(seat.code)/device", body: Body(key: seat.key, token: token, env: pushEnvironment))
+    }
+
+    /// Debug builds get their pushes from Apple's sandbox.
+    private static var pushEnvironment: String {
         #if DEBUG
-        let env = "sandbox"
+        "sandbox"
         #else
-        let env = "production"
+        "production"
         #endif
-        let _: Ok = try await call("bees/games/\(seat.code)/device", body: Body(key: seat.key, token: token, env: env))
+    }
+
+    /// Invites Game Center friends (by teamPlayerID) to a game with open seats. Returns those sent.
+    static func invite(_ seat: Seat, players: [String]) async throws -> [String] {
+        struct Body: Encodable { var key: String; var players: [String] }
+        struct Sent: Decodable { var sent: [String] }
+        let r: Sent = try await call("bees/games/\(seat.code)/invite", body: Body(key: seat.key, players: players))
+        return r.sent
+    }
+
+    /// Game Center's proof that this phone is signed in as `player`.
+    struct Proof: Encodable { var publicKeyURL: String; var signature: String; var salt: String; var timestamp: UInt64 }
+
+    /// Lets this phone be invited by its Game Center player.
+    static func registerPlayer(_ player: String, name: String, token: String, proof: Proof) async throws {
+        struct Body: Encodable { var player: String; var name: String; var token: String; var env: String; var proof: Proof }
+        struct Ok: Decodable { var ok: Bool }
+        let _: Ok = try await call("bees/players", body: Body(player: player, name: name, token: token, env: pushEnvironment, proof: proof))
+    }
+
+    /// Which of these Game Center players can be invited (their phone has signed up).
+    static func reachable(_ players: [String]) async throws -> Set<String> {
+        struct Body: Encodable { var players: [String] }
+        struct Found: Decodable { var players: [String] }
+        let r: Found = try await call("bees/players/reachable", body: Body(players: players))
+        return Set(r.players)
     }
 
     /// A WebSocket that says when the game changes.
