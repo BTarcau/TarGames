@@ -338,7 +338,7 @@ struct BeePicker: View {
     /// Where the picked bee sits on its card, on screen.
     private func start(_ o: Option) -> CGPoint? {
         guard let f = frames[o.key] else { return nil }
-        if case .home = o.spot { return CGPoint(x: f.midX, y: f.midY - f.height * 0.12) }
+        if case .home = o.spot { return CGPoint(x: f.midX, y: f.minY + Self.homeBeeY(f.width)) }
         let length = meadow(o.spot).map { session.engine.length($0) } ?? 0
         return MeadowSlot.beePoint(o.spot, in: f, length: length, compact: true)
     }
@@ -354,39 +354,45 @@ struct BeePicker: View {
     private func caption(_ o: Option) -> String {
         let whose = o.seat == session.shown.decider ? "" : "\(session.names[o.seat])'s bee "
         let text: String = switch o.spot {
-        case .home: "\(whose)at home"
+        case .home:
+            whose + (homeCount(o.seat) == 1 ? "1 bee at home" : "\(homeCount(o.seat)) bees at home")
         case .flower: "\(whose)on the flower"
         case .track(let m, let step): "\(whose)on the track, " + session.describer.climbs(step, of: m)
         }
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
-    /// The hive, the size of a card on the table, with its bees at home.
-    private func home(_ o: Option) -> some View {
-        let n = session.shown.players.indices.contains(o.seat) ? session.shown.players[o.seat].bees.filter { $0 == .home }.count : 1
-        let hive = session.shown.players.indices.contains(o.seat) ? session.engine.cards.hives.first { $0.id == session.shown.players[o.seat].hive } : nil
-        return VStack(spacing: 8) {
-            Spacer(minLength: 0)
-            HStack(spacing: -10) {
-                ForEach(0..<max(1, min(n, 3)), id: \.self) { _ in
-                    HiveToken(session: session, seat: o.seat, size: width * 0.34)
-                }
-            }
-            Text(hive?.name ?? "Home")
-                .font(.fellCaps(15, .subheadline))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(n == 1 ? "1 bee at home" : "\(n) bees at home")
-                .font(.fellItalic(13, .footnote))
-                .foregroundStyle(Theme.muted)
-            Spacer(minLength: 0)
-        }
-        .padding(6)
-        .frame(width: width, height: width * 7 / 5 + MeadowSlot.trackHeight + 4)
-        .background(LinearGradient(colors: [Theme.Card.paperMid, Theme.Card.paperEdge], startPoint: .top, endPoint: .bottom),
-                    in: RoundedRectangle(cornerRadius: width * 0.06, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: width * 0.06, style: .continuous).strokeBorder(session.color(o.seat).opacity(0.7), lineWidth: 2))
-        .shadow(color: Color(red: 0.24, green: 0.16, blue: 0).opacity(0.2), radius: 5, y: 3)
+    private func homeCount(_ seat: Int) -> Int {
+        session.shown.players.indices.contains(seat) ? session.shown.players[seat].bees.filter { $0 == .home }.count : 1
     }
+
+    /// Bees at home: that player's own hive card, with the bees sitting on its painting (a gap
+    /// below it where a meadow has its track, so the captions line up).
+    @ViewBuilder
+    private func home(_ o: Option) -> some View {
+        let n = homeCount(o.seat)
+        let hive = session.shown.players.indices.contains(o.seat) ? session.engine.cards.hives.first { $0.id == session.shown.players[o.seat].hive } : nil
+        VStack(spacing: 4) {
+            ZStack(alignment: .top) {
+                if let hive {
+                    HiveCardView(hive: hive, start: session.engine.cards.start, width: width, compact: true)
+                } else {
+                    RoundedRectangle(cornerRadius: width * 0.06, style: .continuous)
+                        .fill(Theme.Card.paperMid)
+                        .frame(width: width, height: width * 7 / 5)
+                }
+                HStack(spacing: -10) {
+                    ForEach(0..<max(1, min(n, 3)), id: \.self) { _ in
+                        HiveToken(session: session, seat: o.seat, size: 26)
+                    }
+                }
+                .offset(y: Self.homeBeeY(width) - 13)
+            }
+            .frame(width: width, height: width * 7 / 5)
+            Color.clear.frame(height: MeadowSlot.trackHeight)
+        }
+    }
+
+    /// How far down the hive card its bees at home sit: on the painting.
+    static func homeBeeY(_ width: CGFloat) -> CGFloat { width * 7 / 5 * 0.36 }
 }
