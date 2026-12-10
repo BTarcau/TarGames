@@ -121,8 +121,16 @@ final class OnlineHub {
         let record: MatchRecord
         switch event {
         case .updated(let r, _), .ended(let r), .opened(let r): record = r
+        case .signedIn:
+            Task { await refresh() }
+            return
         }
         if Self.removed.contains(record.id) { return }
+        let wasMyTurn = games.first(where: { $0.id == record.id })?.record.isLocalTurn ?? false
+        if case .updated(_, let becameActive) = event, !becameActive, record.isLocalTurn, !wasMyTurn,
+           !record.isOver, UIApplication.shared.applicationState != .active {
+            notifyTurn(record)
+        }
         let g: OnlineGame
         if let known = games.first(where: { $0.id == record.id }) {
             g = known
@@ -238,7 +246,7 @@ final class OnlineHub {
     // MARK: - Notifications
 
     /// Asks once to show notifications (when the first online game starts), then registers.
-    /// Game Center's own turn notifications don't need it; the watch server's news does.
+    /// The watch server's news needs it, and so does the app's own "your turn" (`notifyTurn`).
     func askForNotifications() {
         Task { await requestNotifications() }
     }
@@ -257,6 +265,27 @@ final class OnlineHub {
         Task {
             for g in games where !g.isFinished { await g.register(token: hex) }
         }
+    }
+
+    /// It just became this player's turn while the app was running but not on screen. Game Center
+    /// can then hand the turn to the app instead of showing its own banner (seen with build 10:
+    /// only the icon number changed), so the app shows the "your turn" notification itself.
+    /// Tapping it opens the game (`AppDelegate`).
+    private func notifyTurn(_ r: MatchRecord) {
+        let m = r.data.isEmpty ? nil : try? OnlineMatch.decoded(from: r.data)
+        let name = transport.playerName
+        let content = UNMutableNotificationContent()
+        content.title = "Bee Kingdom"
+        if let m, case .choosingMission = m.state.phase {
+            content.body = "\(name), pick your secret mission in Bee Kingdom."
+        } else {
+            content.body = "\(name), it's your turn in Bee Kingdom."
+        }
+        content.sound = .default
+        content.threadIdentifier = r.id
+        content.userInfo = ["match": r.id]
+        let request = UNNotificationRequest(identifier: "turn-\(r.id)", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
     }
 
     /// A watch-server notification arrived while the app is open: fresh news for that game.

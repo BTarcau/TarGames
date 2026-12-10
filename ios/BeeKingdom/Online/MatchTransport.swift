@@ -44,6 +44,8 @@ enum MatchEvent: Sendable {
     case ended(MatchRecord)
     /// The local player accepted an invite or opened a match from Game Center's own screens.
     case opened(MatchRecord)
+    /// Game Center finished signing in after the app had stopped waiting for it: load the games.
+    case signedIn
 }
 
 enum MatchTransportError: LocalizedError {

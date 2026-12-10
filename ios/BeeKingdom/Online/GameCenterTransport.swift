@@ -27,14 +27,32 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
     var playerID: String? { GKLocalPlayer.local.isAuthenticated ? GKLocalPlayer.local.teamPlayerID : nil }
 
     /// Sign-in itself is `GameCenterSignIn`'s (it shows Game Center's sheet when asked). This waits
-    /// a little for it, then listens for turns.
+    /// a little for it, then listens for turns. If Game Center signs in later than that (a slow
+    /// network, or its sheet left open), it starts listening then and says so with `.signedIn`.
     func signIn() async {
         for _ in 0..<20 where !GKLocalPlayer.local.isAuthenticated {
             try? await Task.sleep(for: .milliseconds(500))
         }
-        guard GKLocalPlayer.local.isAuthenticated, !listening else { return }
+        listenIfSignedIn()
+        guard !watchingSignIn else { return }
+        watchingSignIn = true
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .GKPlayerAuthenticationDidChangeNotificationName) {
+                guard let self else { return }
+                if self.listenIfSignedIn() { self.continuation?.yield(.signedIn) }
+            }
+        }
+    }
+
+    private var watchingSignIn = false
+
+    /// Registers for turn events once Game Center is signed in. Returns whether it just started.
+    @discardableResult
+    private func listenIfSignedIn() -> Bool {
+        guard GKLocalPlayer.local.isAuthenticated, !listening else { return false }
         listening = true
         GKLocalPlayer.local.register(self)
+        return true
     }
 
     func proof() async throws -> PlayerProof? {
