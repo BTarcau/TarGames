@@ -226,6 +226,23 @@ struct GameScreen: View {
                 .presentationBackground(Theme.panel)
                 .interactiveDismissDisabled()
         }
+        // Online: a watch of yours went off (while you were away, or watching the others play).
+        // The first thing you see, before anything else on the table.
+        .overlay {
+            if let online = session.online, !online.news.isEmpty, !session.showingNest {
+                ZStack {
+                    Color.black.opacity(0.25).ignoresSafeArea()
+                        .accessibilityHidden(true)
+                    WatchNewsCard(game: online) { watching = WatchPick(seat: viewer) }
+                        .padding(20)
+                        .frame(maxWidth: 520)
+                        .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: session.online?.news.count ?? 0)
+        .sensoryFeedback(.success, trigger: session.online?.newsTick ?? 0)
         .sheet(item: $watching) { pick in
             WatchSheet(session: session, seat: pick.seat) { watching = nil }
                 .presentationDetents([.medium, .large])
@@ -468,7 +485,7 @@ struct GameScreen: View {
         } else if let seat = session.decider, let face = state.followingFace {
             PageMoves(choices: page.choices, face: face, describer: d, stacked: stacked, session: session,
                       slot: page.meadow.map { m in (m, { meadowFrames[m] }) }, slotCompact: true,
-                      onPick: { session.apply($0, by: seat) },
+                      onPick: { markFlown($0, by: seat); session.apply($0, by: seat) },
                       onList: { followAsList = true })
                 .id(page.choices.map(\.id))
         }
@@ -1025,10 +1042,27 @@ struct GameScreen: View {
         }
     }
 
+    /// A Fly's bee has flown already (from the die, or out of the bee panel): it isn't slid
+    /// across the table too, which looked like a second bee making the same move.
+    private func markFlown(_ action: Action, by seat: Int) {
+        let bee: Int
+        switch action {
+        case .useDie(_, .fly(let b, _, _)), .follow(.fly(let b, _, _)): bee = b
+        default: return
+        }
+        let piece = seat * 100 + bee
+        session.flownPiece = piece
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.2 * Pace.slow))
+            if session.flownPiece == piece { session.flownPiece = nil }
+        }
+    }
+
     /// Makes the move. When it hands the phone on (the others may follow), the table stays up a
     /// moment first, so whoever moved sees what it brought in.
     private func commit(_ action: Action, _ animation: Animation?, hold: Double = 1.8 * Pace.slow) {
         let me = viewer
+        markFlown(action, by: me)
         withAnimation(animation) { session.apply(action, by: me) }
         guard session.needsHandoff, session.state.result == nil else { return }
         session.holdHandoff = true
@@ -1444,7 +1478,7 @@ struct MeadowSlot: View {
                     HStack(spacing: -6) {
                         ForEach(onFlower, id: \.self) { piece in
                             BeeToken(color: session.color(piece / 100), size: compact ? 26 : 44)
-                                .stepping(piece, in: compact ? waspSpace : nil)
+                                .stepping(piece, in: compact ? waspSpace : nil, flown: session.flownPiece == piece)
                         }
                     }
                     .offset(y: -width * 0.1)
@@ -1473,7 +1507,7 @@ struct MeadowSlot: View {
                                             WaspToken(size: size + 2).matchedGeometryEffect(id: piece % 100, in: waspSpace)
                                         } else {
                                             HiveToken(session: session, seat: piece / 100, size: size)
-                                                .stepping(piece, in: compact ? waspSpace : nil)
+                                                .stepping(piece, in: compact ? waspSpace : nil, flown: session.flownPiece == piece)
                                         }
                                     }
                                 }
@@ -1508,9 +1542,14 @@ struct MeadowSlot: View {
 private extension View {
     /// A bee on the table keeps its identity from the flower up the claim track, so it moves
     /// from step to step instead of vanishing and appearing.
+    /// A bee that has just flown there (`flown`) is put down where it landed, not slid across,
+    /// and without a fade, which left a moment with no bee at all after the flight.
     @ViewBuilder
-    func stepping(_ piece: Int, in space: Namespace.ID?) -> some View {
-        if let space { matchedGeometryEffect(id: "bee-\(piece)", in: space) } else { self }
+    func stepping(_ piece: Int, in space: Namespace.ID?, flown: Bool = false) -> some View {
+        if let space {
+            matchedGeometryEffect(id: flown ? "flown-\(piece)" : "bee-\(piece)", in: space)
+                .transition(flown ? .identity : .opacity)
+        } else { self }
     }
 }
 

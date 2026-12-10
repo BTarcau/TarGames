@@ -1,9 +1,10 @@
 import GameKit
 import UIKit
+import BeeKingdomCore
 
-/// Game Center, for achievements and leaderboards only (online games go through the TarGames
-/// server, see Online/). Signs in when the app opens; then the awards are reported and Sudoku and
-/// Trail get a leaderboard name if they haven't one yet.
+/// Game Center: signs in when the app opens; then the awards are reported, Sudoku and Trail get a
+/// leaderboard name if they haven't one yet, and online games (turn-based matches, see Online/)
+/// start listening for turns.
 @MainActor
 enum GameCenterSignIn {
     private static var started = false
@@ -25,19 +26,19 @@ enum GameCenterSignIn {
                 guard GKLocalPlayer.local.isAuthenticated else { return }
                 TGPlayer.fromGameCenter()
                 Task { await RecordStore.shared.reportToGameCenter() }
-                Task { await AppDelegate.hub?.signUpForInvites() }
                 Task { await endOldMatches() }
             }
         }
     }
 
-    /// Online games used to be Game Center turn-based matches. Any still open keep Game Center
-    /// counting turns on the app icon, so this player leaves each one and takes it off their list.
-    /// Runs on every sign-in; once they're gone there's nothing to load.
+    /// Online games from before watches moved to the watch server (saved with an older version
+    /// of the match data) can't carry on: this player leaves each one and takes it off their list.
+    /// Runs on every sign-in; once they're gone there's nothing to do.
     private static func endOldMatches() async {
         guard let matches = try? await GKTurnBasedMatch.loadMatches(), !matches.isEmpty else { return }
         let me = GKLocalPlayer.local.gamePlayerID
         for match in matches {
+            guard let data = match.matchData, !data.isEmpty, OnlineMatch.isOlderThanWatchServer(data) else { continue }
             do {
                 if match.status != .ended,
                    let mine = match.participants.first(where: { $0.player?.gamePlayerID == me }),

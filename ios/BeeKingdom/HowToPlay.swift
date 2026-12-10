@@ -534,7 +534,8 @@ struct RulesScreen: View {
                     }
 
                     section("Playing online") {
-                        rule("Each player uses their own \(Device.name) and plays when it's their move; a notification says so. A turn waits \(hours(OnlineSetup.turnLimit)) and a follow \(hours(OnlineSetup.followLimit)); after that the game plays for them and carries on.")
+                        rule("Each player uses their own \(Device.name) and plays when it's their move; Game Center sends a notification. A turn waits \(hours(OnlineMatch.turnLimit)); after that the game plays for them and carries on.")
+                        rule("Online games follow with **watches**. Set yours at any time, even during someone else's turn. When it goes off it's **used up**: you pay its Pollen, it happens, and you hear about it (the first thing you see when you open the game), so you can set another while you have the Pollen.")
                     }
                 }
                 .padding(16)

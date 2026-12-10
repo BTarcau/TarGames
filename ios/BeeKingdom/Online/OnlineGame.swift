@@ -2,323 +2,576 @@ import Foundation
 import SwiftUI
 import BeeKingdomCore
 
-/// One online game on this phone. The server keeps the game's log; this phone replays it into an
-/// `OnlineTable`, the same way every other phone does, and shows its own seat's view of it.
+/// One online game on this phone.
 ///
-/// A move made here shows at once: it waits in `pending` (applied on top of the log) until the
-/// server has it in the log. If the game moved on first (someone's time ran out, say) the log
-/// skips it, the same way on every phone, and this phone says so.
+/// Turns go through Game Center: whoever's decision it is holds the match. Their phone applies
+/// the move to the full game with `OnlineHost`, plays for anyone who left or ran out of time, and
+/// hands Game Center's turn on. Every phone shows only its own `SeatView`, so the others' missions
+/// stay hidden.
+///
+/// Watches live on the watch server (`WatchServer`), so anyone can set theirs at any time without
+/// holding the match. Before this phone uses a die it reads everyone's watches there, works out
+/// which go off, and claims them (used up, and their owners told); only then is the die used. If
+/// the server can't be reached within a few seconds, the die is used with no watch going off.
 @MainActor @Observable
 final class OnlineGame: Identifiable {
     let session: GameSession
-    nonisolated let id: String
-    let seat: BeeServer.Seat
-    private(set) var game: BeeServer.Game
-    /// The game as the log has it (nil until everyone has joined).
-    private(set) var table: OnlineTable?
-    /// The game as shown: the log plus this phone's moves still on their way.
-    private(set) var shown: OnlineTable?
-    /// The log so far, for the saved copy.
-    private(set) var entries: [OnlineEntry] = []
-    /// Something went wrong sending (shown on the table, with a retry).
+    private(set) var record: MatchRecord
+    private(set) var match: OnlineMatch?
+    /// Everyone's watches and the vote to end, as the watch server has them.
+    private(set) var book: WatchServer.Book?
+    /// This player's watches that went off and haven't been shown yet.
+    private(set) var news: [WatchServer.News] = []
+    /// Something went wrong sending the last move (shown on the table, with a retry).
     private(set) var problem: String?
-    /// A move of this phone's didn't count (shown on the table, no retry).
-    private(set) var notice: String?
     private(set) var sending = false
+    /// Working out a die with the watch server: other moves wait.
+    private(set) var checkingWatches = false
+    /// A note for this player (the game moved on, the watch server couldn't be reached).
+    private(set) var notice: String?
     /// Bumped when it becomes this phone's decision while the game is open (sound and haptic).
     private(set) var yourTurnTick = 0
-    /// The live connection is up, so changes arrive at once.
+    /// Bumped when a watch of this player's goes off while the game is open.
+    private(set) var newsTick = 0
+    /// The live connection to the watch server is up.
     private(set) var isLive = false
-    /// Called after anything changes, so the hub can save it and sort its list.
-    var onChange: (() -> Void)?
     /// Everyone agreed to end the game: the hub takes it off the list.
     var onErased: (() -> Void)?
+    /// Anything changed, for the hub's list and badge.
+    var onChange: (() -> Void)?
 
+    private let transport: MatchTransport
     private let engine: Engine
-    private struct Pending { var id: String; var post: OnlinePost }
-    private var pending: [Pending] = []
-    /// A pass for lateness already sent: for which decision (counted by `decisions`), and when.
-    private var timeoutSent: (at: Int, when: Date)?
-    private var socket: URLSessionWebSocketTask?
-    private var poller: Task<Void, Never>?
+    /// Which hive the player who starts the game asked for.
+    private let startingHive: String?
+    /// This phone's push token, for the watch server.
+    var deviceToken: String?
+
+    nonisolated let id: String
+    var localSeat: Int { record.localSeat ?? 0 }
+    var isLocalTurn: Bool { record.isLocalTurn }
+    var deadline: Date? { match?.deadline }
+    var isSetUp: Bool { match != nil }
+    var joinCode: String? { match?.joinCode }
+    var isFinished: Bool { record.isOver || match?.isFinished == true }
+    var isEndedEarly: Bool { match?.isEndedEarly == true }
+
+    private var ticker: Task<Void, Never>?
     private var listener: Task<Void, Never>?
+    private var socket: URLSessionWebSocketTask?
 
-    var localSeat: Int { seat.seat }
-    var isSetUp: Bool { table != nil }
-    var joinCode: String? { game.code }
-    var deadline: Date? { shown?.deadline }
-    var isFinished: Bool { shown?.isFinished == true }
-    var isEndedEarly: Bool { shown?.endedEarly == true }
-    var names: [String] { (0..<game.players).map { $0 < game.seats.count ? game.seats[$0].name : "Open seat" } }
-    /// Seats still to fill.
-    var openSeats: [Int] { Array(game.seats.count..<max(game.seats.count, game.players)) }
-
-    /// The game is waiting on this phone: its decision, or an answer to "end the game?".
-    var waitsOnMe: Bool {
-        guard let t = shown, !t.isFinished else { return false }
-        return t.state.decider == localSeat || t.endVoteWaits(on: localSeat)
-    }
-    var isMyDecision: Bool { shown.map { !$0.isFinished && $0.state.decider == localSeat } ?? false }
-
-    init(seat: BeeServer.Seat, game: BeeServer.Game, entries: [OnlineEntry], cards: CardSet) {
-        self.seat = seat
-        self.id = seat.code
-        self.game = game
+    init(record: MatchRecord, transport: MatchTransport, cards: CardSet, startingHive: String? = nil) {
+        self.record = record
+        self.id = record.id
+        self.transport = transport
         self.engine = Engine(cards: cards)
-        let placeholder = engine.newOnlineGame(hives: Array(cards.hives.prefix(game.players).map(\.id)), seed: 1, followEachDie: true)
-        session = GameSession(engine: engine, names: (0..<game.players).map { "Player \($0 + 1)" }, state: placeholder, viewer: seat.seat)
+        self.startingHive = startingHive
+        let names = record.participants.indices.map { "Player \($0 + 1)" }
+        let n = max(2, record.participants.count)
+        let placeholder = engine.newOnlineGame(hives: Array(cards.hives.prefix(n).map(\.id)), seed: 1, followEachDie: true, watches: true)
+        session = GameSession(engine: engine, names: names, state: placeholder, viewer: record.localSeat)
         session.savesToDisk = false
         session.online = self
-        absorb(game, entries)
+        load(record)
     }
 
-    isolated deinit { poller?.cancel(); listener?.cancel(); socket?.cancel() }
+    isolated deinit {
+        ticker?.cancel()
+        listener?.cancel()
+        socket?.cancel()
+    }
 
-    // MARK: - The log
+    // MARK: - Updates from Game Center
 
-    /// Takes in the game and new entries from the server (or the saved copy).
-    private func absorb(_ g: BeeServer.Game, _ new: [OnlineEntry]) {
+    /// A newer copy of the match arrived (or this phone opened it).
+    func update(_ new: MatchRecord) {
         let wasMine = isMyDecision
-        game = g
-        if table == nil, let setup = g.setup { table = OnlineTable(engine: engine, setup: setup) }
-        var mineSkipped = false
-        for e in new where e.seq == entries.count + 1 {
-            entries.append(e)
-            let counted = table?.apply(e) ?? false
-            if let i = pending.firstIndex(where: { $0.id == e.id }) {
-                pending.remove(at: i)
-                if !counted, case .action(let a, _) = e.post, !a.isWatch { mineSkipped = true }
-            }
-        }
-        if mineSkipped {
-            notice = "The game moved on before your move got there, so it didn't count. This is the game as it is now."
-            // Anything after it was made on the same old state.
-            pending.removeAll { if case .action(let a, _) = $0.post { !a.isWatch } else { false } }
-        }
-        rebuildShown()
+        load(new)
         if isMyDecision && !wasMine { yourTurnTick += 1 }
+    }
+
+    /// Loads the match again from Game Center.
+    func reload() async {
+        guard !sending, !checkingWatches, let fresh = try? await transport.reload(id) else { return }
+        update(fresh)
+    }
+
+    private func load(_ r: MatchRecord) {
+        record = r
+        if r.data.isEmpty {
+            // Nobody has set the game up yet: the player who started it does, on their turn.
+            if r.isLocalTurn { setUp() }
+            onChange?()
+            return
+        }
+        let decoded: OnlineMatch
+        do {
+            decoded = try OnlineMatch.decoded(from: r.data)
+        } catch {
+            problem = (error as? OnlineError) == .newerVersion
+                ? "This game was saved by a newer version of the app. Update TarGames to carry on."
+                : "This game can't be read."
+            return
+        }
+        // While this phone holds the game its own copy is the latest: a copy from the network
+        // with fewer moves (sent before this phone's last move was saved) doesn't replace it.
+        if r.isLocalTurn, let current = match, decoded.moves < current.moves {
+            // keep `current`
+        } else {
+            match = decoded
+        }
+        // The game is on another phone now, so whatever went wrong sending from here is over.
+        if !r.isLocalTurn && !sending { problem = nil }
+        if r.isLocalTurn, hostStep() { Task { await submit() } }
+        if isEndedEarly || (r.isOver && match?.isEndedEarly == true) { onErased?() }
         publish()
-        if shown?.endedEarly == true { onErased?() }
         onChange?()
     }
 
-    /// The log plus this phone's moves on their way.
-    private func rebuildShown() {
-        guard var t = table else { shown = nil; return }
-        for p in pending {
-            t.apply(OnlineEntry(seq: t.seq + 1, seat: localSeat, time: .now, id: p.id, post: p.post))
+    private func setUp() {
+        let n = record.participants.count
+        var hives = engine.cards.hives.map(\.id)
+        if let first = startingHive, let i = hives.firstIndex(of: first) { hives.insert(hives.remove(at: i), at: 0) }
+        let names = record.participants.enumerated().map { seat, p in
+            p.isLocal ? transport.playerName : (p.name ?? "Player \(seat + 1)")
         }
-        shown = t
-    }
-
-    /// Fetches what's new from the server.
-    func refresh() async {
-        do {
-            let (g, new) = try await BeeServer.fetch(id, since: entries.count)
-            if g.count < entries.count {
-                // The server's log is shorter than ours (it can't be, but just in case): start over.
-                entries = []
-                table = nil
-                let (g2, all) = try await BeeServer.fetch(id, since: 0)
-                absorb(g2, all)
-            } else {
-                absorb(g, new)
-            }
-            if !sending, problem != nil, pending.isEmpty { problem = nil }
-        } catch {
-            if !isLive { problem = Self.describe(error, doing: "loading the game") }
-        }
-        await passIfLate()
+        match = OnlineHost.newMatch(engine: engine, hives: Array(hives.prefix(n)), names: names,
+                                    seed: .random(in: 1...UInt64.max), now: .now)
+        match?.joinCode = record.code.map { JoinCode.text(players: n, code: $0) }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-shortLimits") { match?.turnSeconds = 45 }
+        #endif
+        publish()
+        Task { await submit() }
     }
 
     // MARK: - This phone's moves
 
+    /// The engine is waiting on this phone's player.
+    var isMyDecision: Bool { match.map { !$0.isFinished && $0.state.decider == localSeat } == true && record.isLocalTurn }
+
+    /// The game is waiting on this phone: its decision, an answer to "end the game?", or news.
+    var waitsOnMe: Bool { !isFinished && (isMyDecision || endVoteWaitsOnMe) }
+
     /// Makes this phone's move. Returns false if it can't be made now.
     func send(_ action: Action) -> Bool {
-        guard let t = shown, !t.isFinished else { return false }
-        let at = t.decisions
-        if !action.isWatch {
-            guard t.state.decider == localSeat, (try? engine.apply(action, by: localSeat, to: t.state)) != nil else { return false }
+        if case .watch(let w) = action { return setWatch(w) }
+        guard !checkingWatches, let m = match, record.isLocalTurn, m.state.decider == localSeat else { return false }
+        let move = SeatMove(seat: localSeat, action: action, move: m.moves)
+        let host = OnlineHost(engine: engine, match: m)
+        // Checked here first, so a move that can't be made is turned down at once.
+        do {
+            var copy = host
+            try copy.receive(move, from: localSeat, now: .now, watches: m.state.watches)
+        } catch {
+            problem = "That move couldn't be made: \(error)"
+            return false
         }
-        enqueue(.action(action, at: at))
+        notice = nil
+        if case .useDie = action, m.state.usesWatches {
+            checkingWatches = true
+            Task {
+                await useDie(move)
+                checkingWatches = false
+            }
+        } else {
+            commit(move, watches: book?.list ?? m.state.watches)
+        }
         return true
     }
 
-    private func enqueue(_ post: OnlinePost) {
-        notice = nil
-        pending.append(Pending(id: UUID().uuidString, post: post))
-        let before = shown
-        rebuildShown()
-        publish()
-        notifications[pending.last!.id] = notify(before: before, after: shown, post: post)
-        Task { await flush() }
+    /// A die: reads the watches, claims the ones that go off, then uses it.
+    private func useDie(_ move: SeatMove) async {
+        var watches: [Watch?]? = nil
+        let mid = id
+        for _ in 0..<4 {
+            guard let m = match, m.moves == move.move else { return }
+            let host = OnlineHost(engine: engine, match: m)
+            do {
+                let current = try await withTimeout(seconds: 4) { try await WatchServer.book(mid) }
+                if let current { book = current }
+                let list = current?.list ?? Array(repeating: nil, count: m.state.players.count)
+                let fires = host.firesIf(move, watches: list)
+                if !fires.isEmpty {
+                    guard let key = await seatKey() else { throw WatchServer.Problem(message: "No seat on the watch server.") }
+                    let claims = fires.map { f in
+                        WatchServer.Fire(seat: f.seat, version: current?.watches[f.seat].version ?? 0, text: fireText(f, in: m))
+                    }
+                    book = try await withTimeout(seconds: 4) {
+                        try await WatchServer.claim(claims, id: "\(mid):\(move.move)", move: move.move, match: mid, key: key)
+                    }
+                }
+                watches = list
+                break
+            } catch let p as WatchServer.Problem where p.book != nil {
+                // A watch changed meanwhile: work it out again with the watches as they are now.
+                book = p.book
+                continue
+            } catch {
+                watches = nil
+                break
+            }
+        }
+        if watches == nil {
+            notice = "The watch server couldn't be reached, so no watches went off for that die."
+        }
+        commit(move, watches: watches)
     }
 
-    /// Who to tell about each pending post, worked out when it was made.
-    private var notifications: [String: BeeServer.Notify] = [:]
+    /// Applies this phone's move, plays for anyone who must be played for, and saves.
+    private func commit(_ move: SeatMove, watches: [Watch?]?) {
+        guard var m = match else { return }
+        var host = OnlineHost(engine: engine, match: m)
+        do {
+            try host.receive(move, from: localSeat, now: .now, watches: watches)
+        } catch {
+            problem = "That move couldn't be made: \(error)"
+            return
+        }
+        m = host.match
+        m.names[localSeat] = transport.playerName
+        match = m
+        _ = hostStep()
+        publish()
+        onChange?()
+        Task { await submit() }
+    }
 
-    /// Sends the waiting moves, oldest first, one at a time.
-    func flush() async {
-        if sending { return }
+    /// "Ann used Sip Nectar: your watch gathered Nectar (1 Pollen)." for the watch's owner.
+    private func fireText(_ f: WatchFire, in m: OnlineMatch) -> String {
+        let d = Describer(engine: engine, state: m.state, names: m.names)
+        let cost = f.cost == 0 ? "free" : "\(f.cost) Pollen"
+        return "\(m.names[m.state.active]) used \(d.faceName(f.watch.face)), so your watch went off: \(d.watchAction(f.watch, seat: f.seat)) (\(cost))."
+    }
+
+    /// Plays for players who left, or whose time ran out, and ends the game if everyone still in
+    /// agreed to. Returns whether anything changed.
+    private func hostStep() -> Bool {
+        guard let m = match, record.isLocalTurn else { return false }
+        var host = OnlineHost(engine: engine, match: m)
+        if let vote = book?.vote, vote.passes(stillIn: stillIn) { host.endEarly() }
+        for _ in 0..<200 {
+            guard let d = host.match.state.decider, !host.match.isFinished else { break }
+            let left = record.participants.indices.contains(d) && record.participants[d].status == .left
+            if left {
+                if !host.passFor(d, now: .now) { break }
+                continue
+            }
+            // Late, even this phone's own player: the countdown on screen promises it.
+            if !host.passIfLate(now: .now) { break }
+        }
+        guard host.match != m else { return false }
+        match = host.match
+        return true
+    }
+
+    /// Saves the game with Game Center and hands the turn to whoever decides next. One send at a
+    /// time: asked again while sending, it sends once more when the first is done.
+    func submit() async {
+        if sending { submitAgain = true; return }
         sending = true
         defer { sending = false }
-        while let next = pending.first {
-            var sent = false
-            for attempt in 0..<3 {
-                do {
-                    _ = try await BeeServer.post(seat, id: next.id, post: next.post, notify: notifications[next.id])
-                    sent = true
-                    break
-                } catch {
-                    if let p = error as? BeeServer.Problem {
-                        // The server turned it down (the game is gone, say): drop it.
-                        problem = p.message
-                        pending.removeAll { $0.id == next.id }
-                        rebuildShown()
-                        publish()
-                        break
+        repeat {
+            submitAgain = false
+            await sendOnce()
+        } while submitAgain && problem == nil && record.isLocalTurn
+    }
+
+    private var submitAgain = false
+
+    private func sendOnce() async {
+        // Game Center sometimes can't be reached for a moment: try again twice before saying so.
+        for attempt in 0..<3 {
+            guard let m = match else { return }
+            do {
+                try await send(m)
+                return
+            } catch {
+                // The game moved on without this phone (the turn timed out while the app was away,
+                // say): show the game as Game Center has it now, rather than retrying.
+                if let fresh = try? await transport.reload(id), !fresh.isLocalTurn {
+                    problem = nil
+                    if let sent = fresh.data.isEmpty ? nil : try? OnlineMatch.decoded(from: fresh.data), sent.moves < m.moves {
+                        notice = "The game moved on while you were away, so that move wasn't sent. This is the game as it is now."
                     }
-                    if attempt < 2 { try? await Task.sleep(for: .seconds(2 * (attempt + 1))); continue }
-                    problem = Self.describe(error, doing: "sending your move")
+                    load(fresh)
                     return
                 }
+                if attempt < 2 {
+                    try? await Task.sleep(for: .seconds(2 * (attempt + 1)))
+                    continue
+                }
+                let e = error as NSError
+                problem = "Couldn't send your move: \(error.localizedDescription) (\(sendStep), \(e.domain == "GKErrorDomain" ? "Game Center" : e.domain) \(e.code))"
             }
-            notifications[next.id] = nil
-            if sent { problem = nil }
-            // Picks up the entry (and anything the others posted before it).
-            await refresh()
-            // Still waiting: the refresh failed. Try again later rather than sending it twice now.
-            if pending.first?.id == next.id { return }
         }
     }
 
-    func retry() {
+    /// What the last send was doing, for the error shown when it fails.
+    private var sendStep = ""
+
+    private func send(_ m: OnlineMatch) async throws {
+        let data = try m.encoded()
+        if m.isEndedEarly {
+            // No winner: every seat counts as tied with Game Center. Then it comes off everyone's list.
+            sendStep = "ending the game"
+            try await transport.end(data, in: id, winners: Array(record.participants.indices))
+            try? await transport.remove(id)
+            onErased?()
+            return
+        } else if let result = m.state.result {
+            sendStep = "ending the game"
+            try await transport.end(data, in: id, winners: result.winners)
+        } else if let next = m.state.decider, next != localSeat {
+            let timeout = max(60, (m.deadline ?? .now).timeIntervalSinceNow)
+            sendStep = "passing the turn"
+            try await transport.pass(data, in: id, to: next, timeout: timeout, message: message(for: next, in: m))
+        } else {
+            sendStep = "saving the move"
+            try await transport.save(data, in: id)
+        }
         problem = nil
-        Task { await flush(); await refresh() }
+        // Phones watching the game load it again at once.
+        if let key = WatchServer.key(for: id) { Task { try? await WatchServer.moved(match: id, key: key) } }
+        if let fresh = try? await transport.reload(id) {
+            record = fresh
+            if fresh.isLocalTurn, match != m { submitAgain = true }
+        }
+        onChange?()
     }
 
     func dismissNotice() { notice = nil }
 
-    /// If the decider's time has run out, posts the pass for them (any phone may). A little after
-    /// the deadline, so the server's clock agrees.
-    private func passIfLate() async {
-        guard let t = table, pending.isEmpty, t.isLate(now: Date.now.addingTimeInterval(-5)) else { return }
-        // Sent already: once more a minute later, in case this phone's clock ran ahead of the server's.
-        if let sent = timeoutSent, sent.at == t.decisions, Date.now.timeIntervalSince(sent.when) < 60 { return }
-        timeoutSent = (t.decisions, .now)
-        enqueue(.timeout(at: t.decisions))
+    func retry() {
+        problem = nil
+        Task { await submit() }
     }
 
-    /// Who's waiting after a post: the new decider (if it's someone else), or everyone, for a
-    /// request to end the game.
-    private func notify(before: OnlineTable?, after: OnlineTable?, post: OnlinePost) -> BeeServer.Notify? {
-        guard let after else { return nil }
-        let names = after.names
-        let me = names[localSeat]
-        if case .endVote(true) = post, before?.endVote == nil, after.endVote != nil {
-            let others = after.stillIn.filter { $0 != localSeat }
-            return BeeServer.Notify(seats: others, text: "\(me) wants to end your Bee Kingdom game. Do you agree?")
-        }
-        if after.endedEarly {
-            return BeeServer.Notify(seats: after.stillIn.filter { $0 != localSeat }, text: "Everyone agreed: your Bee Kingdom game with \(me) has ended.")
-        }
-        if let result = after.state.result, before?.state.result == nil {
-            let winners = ListFormatter.localizedString(byJoining: result.winners.map { names[$0] })
-            return BeeServer.Notify(seats: after.stillIn.filter { $0 != localSeat }, text: "Your Bee Kingdom game is over: \(winners) won.")
-        }
-        guard let next = after.state.decider, next != localSeat, !after.left.contains(next),
-              next != before?.state.decider || after.since != before?.since else { return nil }
-        return BeeServer.Notify(seats: [next], text: message(for: next, in: after))
-    }
-
-    private func message(for seat: Int, in t: OnlineTable) -> String {
-        let name = t.names[seat]
-        if t.state.phase.isFollowing {
-            let active = t.names[t.state.active]
-            return t.state.online?.afterTurn == false
-                ? "\(name), \(active) used a die in Bee Kingdom: follow or pass."
-                : "\(name), \(active) finished a turn in Bee Kingdom: follow or pass."
-        }
-        if case .choosingMission = t.state.phase { return "\(name), pick your secret mission in Bee Kingdom." }
+    private func message(for seat: Int, in m: OnlineMatch) -> String {
+        let name = m.names[seat]
+        if case .choosingMission = m.state.phase { return "\(name), pick your secret mission in Bee Kingdom." }
         return "\(name), it's your turn in Bee Kingdom."
     }
 
     private func publish() {
-        guard let t = shown else {
-            session.showOnlineNames(names)
+        guard let m = match else {
+            session.showOnlineNames(record.participants.enumerated().map { seat, p in
+                p.isLocal ? transport.playerName : (p.name ?? "Player \(seat + 1)")
+            })
             return
         }
-        session.receiveOnline(t.view(for: localSeat))
+        var view = OnlineHost(engine: engine, match: m).view(for: localSeat)
+        // This phone's own name right away, before its first move carries it to the others; the
+        // others' as they gave them to the watch server.
+        view.names[localSeat] = transport.playerName
+        for (seat, name) in (book?.names ?? []).enumerated() where seat != localSeat && seat < view.names.count {
+            if let name, view.names[seat].hasPrefix("Player ") { view.names[seat] = name }
+        }
+        // Everyone's watches as they are now, from the watch server.
+        if view.state.usesWatches, let list = book?.list, list.count == view.state.players.count, !m.isFinished {
+            view.state.watches = list
+        }
+        session.receiveOnline(view)
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        // Testing ending a game: after a few moves, ask to end it, and agree when asked.
-        if args.contains("-autoEnd"), pending.isEmpty {
-            if t.decisions >= 12, canProposeEnd { Task { @MainActor [weak self] in self?.proposeEnd() }; return }
+        if args.contains("-autoEnd") {
+            if m.moves >= 12, canProposeEnd { Task { @MainActor [weak self] in self?.proposeEnd() }; return }
             if endVoteWaitsOnMe { Task { @MainActor [weak self] in self?.answerEnd(agree: true) }; return }
         }
-        if args.contains("-onlineAutoplay"), isMyDecision, pending.isEmpty {
-            let decisions = t.decisions
-            Task { @MainActor [weak self] in
-                // `-autoplayDelay ms`: slower, to act from another phone in the middle of a turn.
-                let delay = args.firstIndex(of: "-autoplayDelay").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } ?? 700
-                try? await Task.sleep(for: .milliseconds(delay))
-                guard let self, self.shown?.decisions == decisions, self.isMyDecision, self.pending.isEmpty else { return }
-                _ = self.session.autoplayStep()
+        if args.contains("-onlineAutoplay") {
+            // A watch whenever this player has none (and right after one went off), so they keep going off.
+            let mine = view.state.watches.flatMap { $0.indices.contains(localSeat) ? $0[localSeat] : nil }
+            if !autoWatching, !news.isEmpty || (mine == nil && engine.watchActions(for: localSeat, in: view.state).contains { if case .watch(.some) = $0 { true } else { false } }) {
+                autoWatching = true
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(Int.random(in: 200...1500)))
+                    self?.autoWatch()
+                    self?.autoWatching = false
+                }
+            }
+            if isMyDecision {
+                let moves = m.moves
+                Task { @MainActor [weak self] in
+                    let delay = args.firstIndex(of: "-autoplayDelay").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } ?? 700
+                    try? await Task.sleep(for: .milliseconds(delay))
+                    guard let self, self.match?.moves == moves, self.isMyDecision, !self.checkingWatches else { return }
+                    _ = self.session.autoplayStep()
+                }
             }
         }
         #endif
     }
 
-    /// It just became this phone's decision: the "your turn" sound, and VoiceOver says so.
+    #if DEBUG
+    private var autoWatching = false
+
+    /// Testing: marks the news seen and sets a random watch that could go off.
+    private func autoWatch() {
+        let ids = news.map(\.id)
+        markNewsSeen(ids)
+        let s = session.state
+        let options = engine.watchOptions(for: localSeat, in: s).filter { engine.watchCanGoOff($0, seat: localSeat, in: s) }
+        if let w = options.randomElement() { _ = setWatch(w) }
+    }
+    #endif
+
+    /// It just became this phone's turn: the "your turn" sound, and VoiceOver says so.
     func announceYourTurn() {
         Sound.turn.play()
         if UIAccessibility.isVoiceOverRunning {
-            AccessibilityNotification.Announcement(session.state.phase.isFollowing ? "Your follows" : "Your turn").post()
+            AccessibilityNotification.Announcement("Your turn").post()
         }
+    }
+
+    // MARK: - The watch server
+
+    /// This phone's key for its seat on the watch server, taking the seat the first time.
+    private func seatKey() async -> String? {
+        if let key = WatchServer.key(for: id) { return key }
+        guard let seat = record.localSeat, let player = transport.playerID else { return nil }
+        do {
+            let proof = try await transport.proof()
+            let (key, book) = try await WatchServer.takeSeat(match: id, seat: seat, players: record.participants.count,
+                                                             name: transport.playerName, player: player, proof: proof, token: deviceToken)
+            self.book = book
+            return key
+        } catch {
+            print("Couldn't take a seat on the watch server: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// Sets (or with nil, clears) this player's watch: shown at once, saved on the watch server.
+    private func setWatch(_ w: Watch?) -> Bool {
+        guard let m = match, !m.isFinished, m.state.usesWatches else { return false }
+        let n = m.state.players.count
+        var b = book ?? WatchServer.Book(players: n, watches: Array(repeating: .init(watch: nil, version: 0), count: n),
+                                         vote: nil, names: Array(repeating: nil, count: n))
+        guard b.watches.indices.contains(localSeat) else { return false }
+        let before = book
+        b.watches[localSeat].watch = w
+        book = b
+        publish()
+        Task {
+            do {
+                guard let key = await seatKey() else { throw WatchServer.Problem(message: "This phone couldn't take its seat on the watch server.") }
+                book = try await WatchServer.setWatch(w, match: id, key: key)
+                // Changed back meanwhile? Show the latest.
+                publish()
+            } catch {
+                book = before
+                publish()
+                notice = "Your watch couldn't be saved: \(error.localizedDescription) Try again in a moment."
+            }
+        }
+        return true
+    }
+
+    /// Fetches the watches, the vote and this player's news.
+    func refreshWatchServer() async {
+        do {
+            if let b = try await WatchServer.book(id) { book = b }
+            if let key = await seatKey() {
+                // Ones already shown stay gone, even if the server hasn't heard yet.
+                let fresh = try await WatchServer.news(match: id, key: key).filter { !seenNews.contains($0.id) }
+                if fresh.map(\.id) != news.map(\.id) {
+                    if fresh.count > news.count { newsTick += 1 }
+                    news = fresh
+                }
+            }
+        } catch {
+            return
+        }
+        if record.isLocalTurn, hostStep() { Task { await submit() } }
+        publish()
+        onChange?()
+    }
+
+    /// News shown on this phone.
+    private var seenNews: Set<String> = []
+
+    /// The news was shown: the server forgets it.
+    func markNewsSeen(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        seenNews.formUnion(ids)
+        news.removeAll { ids.contains($0.id) }
+        guard let key = WatchServer.key(for: id) else { return }
+        Task { try? await WatchServer.seen(ids, match: id, key: key) }
+        onChange?()
+    }
+
+    /// This player can afford another watch: they have the Pollen a watch costs when it goes off.
+    var canAffordWatch: Bool {
+        let s = session.state
+        guard s.players.indices.contains(localSeat) else { return false }
+        return s.players[localSeat].pollen >= engine.rules.followCost && !engine.watchActions(for: localSeat, in: s).isEmpty
+    }
+
+    /// The device token arrived: the watch server learns where to send this seat's news.
+    func register(token: String) async {
+        deviceToken = token
+        guard let key = WatchServer.key(for: id) else { return }
+        try? await WatchServer.device(token, match: id, key: key)
     }
 
     // MARK: - Live updates while the game is open
 
-    /// Listens for changes while the game is on screen: a WebSocket that says when the log grew,
-    /// and a slower check now and then (also when the socket is down, and for time running out).
+    /// Listens to the watch server while the game is on screen: a WebSocket that says when the
+    /// watches, the news or the match changed, and a slower check now and then.
     func startWatching() {
-        guard poller == nil else { return }
+        guard listener == nil else { return }
         listener = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 await self?.listen()
                 try? await Task.sleep(for: .seconds(3))
             }
         }
-        poller = Task { @MainActor [weak self] in
+        ticker = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                await self?.refresh()
-                let live = self?.isLive ?? false
-                try? await Task.sleep(for: .seconds(live ? 20 : 4))
+                guard let self else { return }
+                await self.refreshWatchServer()
+                // Time running out, while this phone holds the game.
+                if self.record.isLocalTurn, !self.sending, !self.checkingWatches, self.hostStep() {
+                    self.publish()
+                    await self.submit()
+                }
+                if !self.isLive { await self.reload() }
+                try? await Task.sleep(for: .seconds(self.isLive ? 20 : 5))
             }
         }
     }
 
     func stopWatching() {
-        poller?.cancel()
         listener?.cancel()
-        poller = nil
+        ticker?.cancel()
         listener = nil
+        ticker = nil
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
         isLive = false
     }
 
     private func listen() async {
-        let ws = BeeServer.live(id)
+        let ws = WatchServer.live(id)
         socket?.cancel()
         socket = ws
         ws.resume()
         defer { isLive = false; ws.cancel() }
         while !Task.isCancelled {
             do {
-                _ = try await ws.receive()
+                let message = try await ws.receive()
                 isLive = true
-                await refresh()
+                guard case .string(let text) = message,
+                      let change = try? JSONDecoder().decode(WatchServer.Change.self, from: Data(text.utf8)) else { continue }
+                if let b = change.book { book = b }
+                switch change.changed {
+                case "match": await reload()
+                case "news": await refreshWatchServer()
+                default:
+                    if record.isLocalTurn, hostStep() { Task { await submit() } }
+                    publish()
+                    onChange?()
+                }
             } catch {
                 return
             }
@@ -327,30 +580,58 @@ final class OnlineGame: Identifiable {
 
     // MARK: - Ending the game early
 
-    var endVote: EndVote? { shown?.endVote }
-    var endVoteWaitsOnMe: Bool { shown?.endVoteWaits(on: localSeat) == true }
+    /// The seats still playing: a player who left doesn't hold up a vote to end the game.
+    var stillIn: [Int] {
+        record.participants.indices.filter { record.participants[$0].isLocal || record.participants[$0].status == .joined }
+    }
+
+    var endVote: EndVote? { isFinished ? nil : book?.vote }
+
+    /// Someone has asked to end the game and this player hasn't answered yet.
+    var endVoteWaitsOnMe: Bool { endVote.map { !$0.agreed.contains(localSeat) } ?? false }
     /// Players still to answer a proposal to end the game.
     var endVoteWaitingOn: [Int] {
-        guard let t = shown, let vote = t.endVote else { return [] }
-        return t.stillIn.filter { !vote.agreed.contains($0) }
+        guard let vote = endVote else { return [] }
+        return stillIn.filter { !vote.agreed.contains($0) }
     }
     /// Nobody has asked to end the game yet.
-    var canProposeEnd: Bool { shown.map { $0.endVote == nil && !$0.isFinished } ?? false }
+    var canProposeEnd: Bool { isSetUp && endVote == nil && !isFinished }
 
-    func proposeEnd() { enqueue(.endVote(agree: true)) }
-    func answerEnd(agree: Bool) { enqueue(.endVote(agree: agree)) }
+    func proposeEnd() { vote(true) }
+    func answerEnd(agree: Bool) { vote(agree) }
+
+    private func vote(_ agree: Bool) {
+        Task {
+            do {
+                guard let key = await seatKey() else { throw WatchServer.Problem(message: "This phone couldn't take its seat on the watch server.") }
+                book = try await WatchServer.vote(agree, match: id, key: key)
+                if record.isLocalTurn, hostStep() { await submit() }
+                publish()
+                onChange?()
+            } catch {
+                notice = "That couldn't be sent: \(error.localizedDescription)"
+            }
+        }
+    }
 
     // MARK: - Nudges and leaving
 
     func remind(_ seat: Int) async -> Bool {
-        do { try await BeeServer.remind(self.seat, to: seat); return true } catch { return false }
+        do { try await transport.remind(seat: seat, in: id); return true } catch { return false }
     }
 
     /// Leaves the game for good: from now on it's played for this seat.
     func quit() async {
-        guard isSetUp, !isFinished else { return }
-        pending.append(Pending(id: UUID().uuidString, post: .leave))
-        await flush()
+        var data: Data?
+        var next: Int?
+        if record.isLocalTurn, var m = match {
+            var host = OnlineHost(engine: engine, match: m)
+            while host.passFor(localSeat, now: .now) {}
+            m = host.match
+            data = try? m.encoded()
+            next = m.state.decider
+        }
+        try? await transport.quit(id, data: data, nextSeat: next)
     }
 
     // MARK: - Who's here
@@ -361,45 +642,58 @@ final class OnlineGame: Identifiable {
         var isHere: Bool
     }
 
-    /// How a seat's player is doing, for the score chips.
+    /// How a seat's player is connected, for the score chips.
     func presence(_ seat: Int) -> Presence {
-        if seat == localSeat { return Presence(text: "you", symbol: "person.fill", isHere: true) }
-        if seat >= game.seats.count { return Presence(text: "seat open", symbol: "envelope", isHere: false) }
-        guard let t = shown else { return Presence(text: "joined", symbol: "circle.fill", isHere: true) }
-        if t.left.contains(seat) { return Presence(text: "left · played for them", symbol: "xmark.circle", isHere: false) }
-        if t.isFinished { return Presence(text: "finished", symbol: "checkmark.circle", isHere: true) }
-        if t.state.decider == seat { return Presence(text: "to play", symbol: "hourglass", isHere: true) }
-        if let last = t.lastSeen[seat] { return Presence(text: "played \(last.formatted(.relative(presentation: .named)))", symbol: "circle.fill", isHere: true) }
-        return Presence(text: "joined", symbol: "circle.fill", isHere: true)
+        guard record.participants.indices.contains(seat) else { return Presence(text: "", symbol: "circle", isHere: false) }
+        let p = record.participants[seat]
+        if p.isLocal { return Presence(text: "you", symbol: "person.fill", isHere: true) }
+        switch p.status {
+        case .waiting: return Presence(text: p.playerID == nil ? "seat open" : "invited", symbol: "envelope", isHere: false)
+        case .left: return Presence(text: "left · played for them", symbol: "xmark.circle", isHere: false)
+        case .done: return Presence(text: "finished", symbol: "checkmark.circle", isHere: true)
+        case .joined:
+            if record.currentSeat == seat { return Presence(text: "has the game", symbol: "hourglass", isHere: true) }
+            if let last = p.lastTurn { return Presence(text: "played \(last.formatted(.relative(presentation: .named)))", symbol: "circle.fill", isHere: true) }
+            return Presence(text: "joined", symbol: "circle.fill", isHere: true)
+        }
     }
+
+    /// Seats still to join (an invite not yet accepted, or a code seat not yet taken).
+    var openSeats: [Int] { record.participants.indices.filter { record.participants[$0].status == .waiting } }
 
     // MARK: - For the list
 
     /// One line about the game, for the list.
     var summary: (title: String, detail: String) {
-        let others = names.enumerated().filter { $0.offset != localSeat && $0.offset < game.seats.count }.map(\.element)
-        let title = others.isEmpty ? "Game \(id)" : "With " + ListFormatter.localizedString(byJoining: others)
-        guard let t = shown else {
-            let open = game.openSeats
-            return (title, open == 1 ? "Waiting for 1 more player · code \(id)" : "Waiting for \(open) more players · code \(id)")
+        let names = session.names
+        let others = names.enumerated().filter { $0.offset != localSeat }.map(\.element)
+        let title = "With " + ListFormatter.localizedString(byJoining: others)
+        if isEndedEarly { return (title, "Ended early · everyone agreed") }
+        if let result = match?.state.result {
+            return (title, "Finished · won by " + ListFormatter.localizedString(byJoining: result.winners.map { names.indices.contains($0) ? names[$0] : "?" }))
         }
-        if t.endedEarly { return (title, "Ended early · everyone agreed") }
-        if let result = t.state.result {
-            return (title, "Finished · won by " + ListFormatter.localizedString(byJoining: result.winners.map { t.names[$0] }))
-        }
-        if t.left.contains(localSeat) { return (title, "You left this game") }
-        if let vote = t.endVote, t.endVoteWaits(on: localSeat) { return (title, "\(t.names[vote.proposer]) wants to end it") }
-        if t.state.decider == localSeat { return (title, t.state.phase.isFollowing ? "Your follows" : "Your move") }
-        if let d = t.state.decider { return (title, "Waiting for \(t.names[d])") }
-        return (title, "")
+        if record.isOver { return (title, "Finished") }
+        if !news.isEmpty { return (title, news.count == 1 ? "Your watch went off" : "Your watches went off \(news.count) times") }
+        if let vote = endVote, endVoteWaitsOnMe { return (title, "\(names.indices.contains(vote.proposer) ? names[vote.proposer] : "Someone") wants to end it") }
+        if isMyDecision { return (title, "Your move") }
+        if let seat = record.currentSeat { return (title, "Waiting for \(names.indices.contains(seat) ? names[seat] : "a player")") }
+        return (title, "Waiting for players")
     }
 
     /// Games waiting on this phone first, then the others; finished ones last.
-    var rank: Int { isFinished ? 2 : waitsOnMe ? 0 : 1 }
+    var rank: Int { isFinished ? 2 : (waitsOnMe || !news.isEmpty) ? 0 : 1 }
+}
 
-    private static func describe(_ error: Error, doing: String) -> String {
-        if let p = error as? BeeServer.Problem { return p.message }
-        if (error as? URLError)?.code == .notConnectedToInternet { return "No internet connection: \(doing) will try again." }
-        return "Couldn't reach the game server (\(doing)). \(error.localizedDescription)"
+/// Runs `work`, giving up after `seconds`.
+private func withTimeout<T: Sendable>(seconds: Double, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+    try await withThrowingTaskGroup(of: T.self) { group in
+        group.addTask { try await work() }
+        group.addTask {
+            try await Task.sleep(for: .seconds(seconds))
+            throw URLError(.timedOut)
+        }
+        let first = try await group.next()!
+        group.cancelAll()
+        return first
     }
 }

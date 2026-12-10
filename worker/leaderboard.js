@@ -10,7 +10,7 @@
 // GET  /best?game=…&family=…[&all=1]         -> {rows:[{level,id,name,time}]}         fastest per level (all=1: everyone)
 // GET  /players?family=…                      -> {players:[{id,name,dailies,levels}]}  across every game
 // GET  /version                               -> {version, games}  which build is running
-// /bees/…                                     Bee Kingdom's online games: see bees.js
+// /bees/…                                     Bee Kingdom's watch server for online games: see bees.js
 //
 // Hints and mistakes: the first 3 (together) are free; each one after that adds 30 seconds to the
 // time, on the daily and in best times. Rows carry the penalty (seconds) inside time, and the
@@ -25,7 +25,7 @@ export { BeeGame };
 const ORIGINS = ['https://btarcau.github.io'];
 // Bump on each change. GET /version shows which build Cloudflare is running, to check that
 // pushes to the TarGames repo still deploy the Worker.
-const VERSION = '2026-12-08.1';
+const VERSION = '2026-12-10.1';
 const FREE_SLIPS = 3, SLIP_SECONDS = 30;
 // The time to rank by: the solve time plus 30 s for each hint or mistake past the first 3.
 const penaltyFor = (mistakes, hints) => Math.max(0, (mistakes | 0) + (hints | 0) - FREE_SLIPS) * SLIP_SECONDS;

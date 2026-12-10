@@ -144,24 +144,48 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     #expect(fired > 0, "no watch ever went off")
 }
 
-@Test func aWatchChangeFromAnotherPhoneCountsAtOnce() {
+@Test func anOnlineWatchIsUsedUpWhenItGoesOff() throws {
     let engine = Engine(cards: cardSet)
-    var table = OnlineTable(engine: engine, setup: testSetup(seed: 3, watches: true))
-    var log = TestLog()
-    for seat in 0..<3 { table.apply(log.post(.action(.keepMission(0), at: table.decisions), by: seat)) }
-    #expect(table.state.active == 0)
-    let since = table.since
-    let decisions = table.decisions
-    // Seat 2 changes its watch from its own phone in the middle of seat 0's turn.
+    var host = OnlineHost(engine: engine, match: newTestMatch(engine, seed: 3))
+    for seat in 0..<3 {
+        try host.receive(SeatMove(seat: seat, action: .keepMission(0), move: host.match.moves), from: seat, now: t0, watches: nil)
+    }
+    var m = host.match
+    m.state = withDice(m.state, [.nectar, .nectar])
+    for seat in 0..<3 { m.state.players[seat].pollen = 3 }
+    host = OnlineHost(engine: engine, match: m)
+    // Seat 1 and seat 2 both watch for Sip Nectar (their bees at home bring Nectar).
     let w = Watch(face: .nectar, effect: .gather)
-    log.now = log.now.addingTimeInterval(60)
-    do { let applied = table.apply(log.post(.action(.watch(w), at: 0), by: 2)); #expect(applied) }
-    #expect(table.state.watch(of: 2) == w)
-    #expect(table.recent.last?.action == .watch(w))
-    // It doesn't count as a decision, so seat 0's move made before it still fits.
-    #expect(table.decisions == decisions)
-    // The turn and its clock carry on.
-    #expect(table.state.decider == 0 && table.since == since)
+    #expect(engine.watchCanGoOff(w, seat: 1, in: host.match.state))
+    let book: [Watch?] = [nil, w, w]
+    let fires = try host.receive(SeatMove(seat: 0, action: .useDie(0, .gather), move: host.match.moves), from: 0, now: t0, watches: book)
+    #expect(fires.map(\.seat) == [1, 2])
+    #expect(host.match.state.watches == [nil, nil, nil])
+    #expect(host.match.state.players[1].pollen == 2)
+    // The second Nectar die sets nothing off: both were used up.
+    let again = try host.receive(SeatMove(seat: 0, action: .useDie(1, .gather), move: host.match.moves), from: 0, now: t0,
+                                 watches: host.match.state.watches)
+    #expect(again.isEmpty)
+}
+
+@Test func withTheWatchServerOutOfReachNoWatchGoesOff() throws {
+    let engine = Engine(cards: cardSet)
+    var host = OnlineHost(engine: engine, match: newTestMatch(engine, seed: 3))
+    for seat in 0..<3 {
+        try host.receive(SeatMove(seat: seat, action: .keepMission(0), move: host.match.moves), from: seat, now: t0, watches: nil)
+    }
+    let w = Watch(face: .nectar, effect: .gather)
+    var m = host.match
+    m.state = withDice(m.state, [.nectar])
+    m.state.players[1].pollen = 3
+    m.state.watches = [nil, w, nil]
+    host = OnlineHost(engine: engine, match: m)
+    let before = host.match.moves
+    let fires = try host.receive(SeatMove(seat: 0, action: .useDie(0, .gather), move: before), from: 0, now: t0, watches: nil)
+    #expect(fires.isEmpty && host.match.state.players[1].pollen == 3)
+    // The game keeps the watch it knew of, and notes the move.
+    #expect(host.match.state.watches == [nil, w, nil])
+    #expect(host.match.unwatched == [before])
 }
 
 @Test func watchesThatCantGoOffAreMarked() throws {

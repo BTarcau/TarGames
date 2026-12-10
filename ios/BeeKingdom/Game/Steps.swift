@@ -289,16 +289,18 @@ struct AmountPicker: View {
     }
 }
 
-/// Which bee: the meadows the bees are on, as the small cards on the table, and the hive for the
-/// bees at home. Tap a card to pick the bee there.
+/// Which bee: each place a bee can go from, once — the meadow cards the bees are on, as on the
+/// table, and the hive card for the bees at home. The bees that can go wear a ring; tap one.
 struct BeePicker: View {
     let keys: [String]
     let session: GameSession
-    /// The bee picked flies off, so each card says what leaving costs.
+    /// The bee picked flies off, so each bee says (to VoiceOver) what leaving costs.
     var flying = false
     /// The key picked, and where on screen (global) its bee was.
     let onPick: (String, CGPoint?) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var frames: [String: CGRect] = [:]
+    @State private var pulse = false
 
     private struct Option: Identifiable {
         let key: String
@@ -308,20 +310,37 @@ struct BeePicker: View {
         var id: String { key }
     }
 
-    private var options: [Option] {
+    /// A card on the panel: a player's hive (its bees at home) or a meadow, with the bees on it
+    /// that can go.
+    private struct Place: Identifiable {
+        let id: String
+        let home: Int?
+        let meadow: Int?
+        var options: [Option]
+    }
+
+    private var places: [Place] {
         let list = keys.compactMap { k -> Option? in
             if case .bee(let seat, let spot, let words) = Step(k) { Option(key: k, seat: seat, spot: spot, words: words) } else { nil }
         }
-        // Home first, then the meadows in the order they lie on the table.
-        let table = session.shown.table
-        func rank(_ o: Option) -> (Int, Int, Int) {
+        var out: [Place] = []
+        for o in list {
+            let id: String, home: Int?, meadow: Int?
             switch o.spot {
-            case .home: (0, o.seat, 0)
-            case .flower(let m): (1, table.firstIndex(of: m) ?? 99, 0)
-            case .track(let m, let step): (1, table.firstIndex(of: m) ?? 99, 1 + step)
+            case .home: (id, home, meadow) = ("home-\(o.seat)", o.seat, nil)
+            case .flower(let m), .track(let m, _): (id, home, meadow) = ("meadow-\(m)", nil, m)
+            }
+            if let i = out.firstIndex(where: { $0.id == id }) { out[i].options.append(o) } else {
+                out.append(Place(id: id, home: home, meadow: meadow, options: [o]))
             }
         }
-        return list.sorted { rank($0) < rank($1) }
+        // Hives first, then the meadows in the order they lie on the table.
+        let table = session.shown.table
+        func rank(_ p: Place) -> (Int, Int) {
+            if let seat = p.home { return (0, seat) }
+            return (1, p.meadow.flatMap { table.firstIndex(of: $0) } ?? 99)
+        }
+        return out.sorted { rank($0) < rank($1) }
     }
 
     /// Three cards across, as on the table.
@@ -330,50 +349,85 @@ struct BeePicker: View {
         return floor((screen - 16) / 3)
     }
 
+    private var height: CGFloat { width * 7 / 5 + 4 + MeadowSlot.trackHeight }
+
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: 8, alignment: .top), count: 3), alignment: .leading, spacing: 12) {
-            ForEach(options) { o in
-                Button { onPick(o.key, start(o)) } label: {
-                    VStack(spacing: 4) {
-                        Group {
-                            if case .home = o.spot { home(o) } else if let m = meadow(o.spot) {
-                                MeadowSlot(session: session, meadow: m, width: width)
-                            }
-                        }
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames[o.key] = $0 }
-                        Text(caption(o))
-                            .font(.fellItalic(14, .footnote))
-                            .foregroundStyle(Theme.accent)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let cost = leaving(o) {
-                            Text(cost)
-                                .font(.fellItalic(13, .caption))
-                                .foregroundStyle(Theme.muted)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(3)
-                                .minimumScaleFactor(0.8)
-                                .fixedSize(horizontal: false, vertical: true)
+            ForEach(places) { place in
+                ZStack(alignment: .topLeading) {
+                    Group {
+                        if let seat = place.home { home(seat) } else if let m = place.meadow {
+                            MeadowSlot(session: session, meadow: m, width: width)
                         }
                     }
-                    .contentShape(Rectangle())
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    ForEach(place.options) { o in
+                        let r = ring(o)
+                        Button { onPick(o.key, start(o, in: place)) } label: {
+                            Capsule()
+                                .strokeBorder(Theme.accent, lineWidth: 2.5)
+                                .frame(width: r.width, height: r.height)
+                                .scaleEffect(pulse ? 1.12 : 1)
+                                .frame(width: max(44, r.width + 8), height: max(44, r.height + 8))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .position(r.center)
+                        .accessibilityLabel(leaving(o).map { "\(o.words), \($0)" } ?? o.words)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(leaving(o).map { "\(o.words), \($0)" } ?? o.words)
-                .accessibilityAddTraits(.isButton)
+                .frame(width: width, height: height, alignment: .topLeading)
+                .contentShape(Rectangle())
+                // A card with just one bee to send: the whole card sends it.
+                .onTapGesture {
+                    if place.options.count == 1, let o = place.options.first { onPick(o.key, start(o, in: place)) }
+                }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames[place.id] = $0 }
             }
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { pulse = true }
         }
     }
 
-    /// Where the picked bee sits on its card, on screen.
-    private func start(_ o: Option) -> CGPoint? {
-        guard let f = frames[o.key] else { return nil }
-        if case .home = o.spot { return CGPoint(x: f.midX, y: f.minY + Self.homeBeeY(f.width)) }
-        let length = meadow(o.spot).map { session.engine.length($0) } ?? 0
-        return MeadowSlot.beePoint(o.spot, in: f, length: length, compact: true)
+    /// Where the picked bee sits, on screen.
+    private func start(_ o: Option, in place: Place) -> CGPoint? {
+        guard let f = frames[place.id] else { return nil }
+        let c = ring(o).center
+        return CGPoint(x: f.minX + c.x, y: f.minY + c.y)
+    }
+
+    /// The ring around a bee that can go (all that player's bees in that spot), on its card:
+    /// its centre and size, in the card's own space.
+    private func ring(_ o: Option) -> (center: CGPoint, width: CGFloat, height: CGFloat) {
+        let s = session.shown
+        if case .home = o.spot {
+            let n = max(1, min(homeCount(o.seat), 3))
+            return (CGPoint(x: width / 2, y: Self.homeBeeY(width)), 26 + CGFloat(n - 1) * 16 + 8, 34)
+        }
+        let m = meadow(o.spot) ?? 0
+        let frame = CGRect(x: 0, y: 0, width: width, height: height)
+        let centre = MeadowSlot.beePoint(o.spot, in: frame, length: session.engine.length(m), compact: true)
+        // The pieces in that spot, in the order the table draws them.
+        let pieces = s.players.indices.flatMap { seat in
+            s.players[seat].bees.indices.filter { s.players[seat].bees[$0] == o.spot }.map { (seat: seat, bee: $0) }
+        }
+        let size: CGFloat, step: CGFloat
+        switch o.spot {
+        case .flower: (size, step) = (26, 20)
+        default:
+            if pieces.count > 2 { return (centre, 22, 22) }
+            size = pieces.count == 2 ? 14 : 16
+            step = size * 0.75
+        }
+        let mine = pieces.indices.filter { pieces[$0].seat == o.seat }
+        guard let first = mine.first, let last = mine.last else { return (centre, size + 6, size + 6) }
+        let total = size + CGFloat(pieces.count - 1) * step
+        let left = centre.x - total / 2 + size / 2
+        let x0 = left + CGFloat(first) * step, x1 = left + CGFloat(last) * step
+        return (CGPoint(x: (x0 + x1) / 2, y: centre.y), x1 - x0 + size + 6, size + 6)
     }
 
     private func meadow(_ s: Spot) -> Int? {
@@ -383,21 +437,9 @@ struct BeePicker: View {
         }
     }
 
-    /// Under the card: which bee on it ("On the flower", "On the track, 1 of 2 climbs").
-    private func caption(_ o: Option) -> String {
-        let whose = o.seat == session.shown.decider ? "" : "\(session.names[o.seat])'s bee "
-        let text: String = switch o.spot {
-        case .home:
-            whose + (homeCount(o.seat) == 1 ? "1 bee at home" : "\(homeCount(o.seat)) bees at home")
-        case .flower: "\(whose)on the flower"
-        case .track(let m, let step): "\(whose)on the track, " + session.describer.climbs(step, of: m)
-        }
-        return text.prefix(1).uppercased() + text.dropFirst()
-    }
-
     /// What a flying bee gives up where it is: "leaves a Nectar meadow", and on a track its
-    /// climbs too, "leaves a Pollen meadow · gives up 1 of 2 climbs". Bees on a flower or a track
-    /// both gather for their meadow. Nil for bees at home, or when the bee isn't leaving.
+    /// climbs too, "leaves a Pollen meadow · gives up 1 of 2 climbs". Nil for bees at home, or
+    /// when the bee isn't leaving.
     private func leaving(_ o: Option) -> String? {
         guard flying else { return nil }
         switch o.spot {
@@ -416,11 +458,11 @@ struct BeePicker: View {
     }
 
     /// Bees at home: that player's own hive card, with the bees sitting on its painting (a gap
-    /// below it where a meadow has its track, so the captions line up).
+    /// below it where a meadow has its track, so the cards line up).
     @ViewBuilder
-    private func home(_ o: Option) -> some View {
-        let n = homeCount(o.seat)
-        let hive = session.shown.players.indices.contains(o.seat) ? session.engine.cards.hives.first { $0.id == session.shown.players[o.seat].hive } : nil
+    private func home(_ seat: Int) -> some View {
+        let n = homeCount(seat)
+        let hive = session.shown.players.indices.contains(seat) ? session.engine.cards.hives.first { $0.id == session.shown.players[seat].hive } : nil
         VStack(spacing: 4) {
             ZStack(alignment: .top) {
                 if let hive {
@@ -432,7 +474,7 @@ struct BeePicker: View {
                 }
                 HStack(spacing: -10) {
                     ForEach(0..<max(1, min(n, 3)), id: \.self) { _ in
-                        HiveToken(session: session, seat: o.seat, size: 26)
+                        HiveToken(session: session, seat: seat, size: 26)
                     }
                 }
                 .offset(y: Self.homeBeeY(width) - 13)

@@ -55,6 +55,9 @@ final class GameSession: Identifiable {
     /// The turn whose dice this phone has thrown on screen. The engine rolls when a turn starts;
     /// the player then throws them in 3D to see what they got (not saved: reopening shows the throw again).
     var thrownTurn: Int?
+    /// The bee (seat × 100 + bee) the player just watched fly to its meadow: the table puts it
+    /// down there instead of sliding it over from where it was as well.
+    var flownPiece: Int?
     /// The dice the last reroll on this phone rolled again, bumped with `rerollTick`.
     private(set) var lastReroll: [Int] = []
     private(set) var rerollTick = 0
@@ -145,6 +148,9 @@ final class GameSession: Identifiable {
     var sharesDevice: Bool { !isOnline && !isSolo }
     /// Online: how many moves had been made when the state last arrived.
     private var onlineMoves: Int?
+    /// Online, a Fly of this phone's is put on the table at once, while the die waits on the watch
+    /// server: the table as it was before it, until the game's own state comes back.
+    private var aheadFrom: GameState?
 
     func takePhone() { viewer = decider; save() }
 
@@ -277,7 +283,13 @@ final class GameSession: Identifiable {
     }
 
     private func make(_ action: Action, by seat: Int) -> Bool {
-        if let online { return seat == viewer && online.send(action) }
+        if let online {
+            guard seat == viewer else { return false }
+            let before = state, moves = onlineMoves
+            guard online.send(action) else { return false }
+            if onlineMoves == moves { showAhead(action, by: seat, from: before, online: online) }
+            return true
+        }
         let before = state
         guard let after = try? engine.apply(action, by: seat, to: before) else { return false }
         skipNest()
@@ -332,8 +344,41 @@ final class GameSession: Identifiable {
     /// Online, before everyone has joined: the names so far.
     func showOnlineNames(_ names: [String]) { self.names = names }
 
+    /// A bee seen flying to a meadow is shown there when it lands, not seconds later when the
+    /// watch server has answered: otherwise it stays where it was and then jumps across, which
+    /// looks like a second bee making the same move. Only a Fly, which rolls and deals nothing.
+    private func showAhead(_ action: Action, by seat: Int, from before: GameState, online: OnlineGame) {
+        switch action {
+        case .useDie(_, .fly), .follow(.fly): break
+        default: return
+        }
+        guard let after = try? engine.apply(action, by: seat, to: before), after.table == before.table, after.deck == before.deck
+        else { return }
+        if aheadFrom == nil { aheadFrom = before }
+        state = after
+        // If the move is turned down, or never comes back, the table goes back to how it was.
+        let moves = onlineMoves
+        Task { @MainActor [weak self, weak online] in
+            for _ in 0..<120 {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, self.aheadFrom != nil, self.onlineMoves == moves else { return }
+                if online?.problem != nil { break }
+            }
+            guard let self, let was = self.aheadFrom, self.onlineMoves == moves else { return }
+            self.aheadFrom = nil
+            self.state = was
+        }
+    }
+
     func receiveOnline(_ view: SeatView) {
-        let before = state
+        // An update without the move (names, watches) keeps the Fly shown ahead on the table.
+        if aheadFrom != nil, view.moves == onlineMoves {
+            names = view.names
+            aheadFrom = view.state
+            return
+        }
+        let before = aheadFrom ?? state
+        aheadFrom = nil
         let after = view.state
         let oldMoves = onlineMoves
         names = view.names
@@ -642,6 +687,8 @@ final class GameSession: Identifiable {
             let moves = legal(for: seat).filter {
                 switch $0 {
                 case .reroll, .press: false
+                // Online, watches are set apart from turns (see OnlineGame's test autoplay).
+                case .watch: !isOnline
                 default: true
                 }
             }

@@ -10,21 +10,17 @@ private func onlineStarted(_ engine: Engine, players: Int = 3, seed: UInt64 = 7,
     return s
 }
 
-/// A log as the server keeps it: numbers the entries and stamps the time.
-struct TestLog {
-    var entries: [OnlineEntry] = []
-    var now = t0
-    @discardableResult
-    mutating func post(_ p: OnlinePost, by seat: Int, id: String? = nil) -> OnlineEntry {
-        let e = OnlineEntry(seq: entries.count + 1, seat: seat, time: now, id: id ?? UUID().uuidString, post: p)
-        entries.append(e)
-        return e
-    }
+func newTestMatch(_ engine: Engine, players: Int = 3, seed: UInt64 = 5) -> OnlineMatch {
+    OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(players)),
+                        names: (0..<players).map { "P\($0)" }, seed: seed, now: t0)
 }
 
-func testSetup(players: Int = 3, seed: UInt64 = 5, eachDie: Bool = false, watches: Bool = false) -> OnlineSetup {
-    OnlineSetup(seats: (0..<players).map { OnlineSeat(name: "P\($0)", hive: hiveIDs[$0]) }, seed: seed,
-                followEachDie: eachDie, watches: watches, started: t0)
+/// What the host turns a move down for, without applying it.
+private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int) -> OnlineError? {
+    var copy = host
+    do { try copy.receive(m, from: sender, now: t0, watches: host.match.state.watches); return nil }
+    catch let e as OnlineError { return e }
+    catch { return nil }
 }
 
 // MARK: - Hidden missions
@@ -76,35 +72,27 @@ func testSetup(players: Int = 3, seed: UInt64 = 5, eachDie: Bool = false, watche
 
 // MARK: - Acting for the wrong seat, or out of turn
 
-@Test func entriesThatDontFitTheGameAreSkipped() {
+@Test func aPhoneCanOnlyActForItsOwnSeat() throws {
     let engine = Engine(cards: cardSet)
-    var table = OnlineTable(engine: engine, setup: testSetup())
-    var log = TestLog()
-    // Seat 1 acting when it's seat 0's decision.
-    do { let applied = table.apply(log.post(.action(.keepMission(0), at: 0), by: 1)); #expect(!applied) }
-    // Seat 0 sends an action that isn't legal now.
-    do { let applied = table.apply(log.post(.action(.endTurn, at: 0), by: 0)); #expect(!applied) }
-    do { let applied = table.apply(log.post(.action(.keepMission(1), at: 0), by: 0)); #expect(applied) }
-    #expect(table.decisions == 1)
-    // A move made on an old state (sent twice, say) is skipped, not applied again.
-    do { let applied = table.apply(log.post(.action(.keepMission(1), at: 0), by: 0)); #expect(!applied) }
-    #expect(table.state.phase == .choosingMission(seat: 1))
-    // An entry seen before is ignored.
-    do { let applied = table.apply(log.entries[2]); #expect(!applied) }
-    #expect(table.seq == 4)
-    // A seat that isn't at the table.
-    do { let applied = table.apply(log.post(.action(.keepMission(0), at: 1), by: 7)); #expect(!applied) }
+    var host = OnlineHost(engine: engine, match: newTestMatch(engine))
+    // Seat 1 acting for seat 0, or out of turn.
+    #expect(rejection(host, SeatMove(seat: 0, action: .keepMission(0), move: 0), from: 1) == .notYourSeat)
+    #expect(rejection(host, SeatMove(seat: 1, action: .keepMission(0), move: 0), from: 1) == .engine(.notYourTurn))
+    // Not legal now.
+    #expect(rejection(host, SeatMove(seat: 0, action: .endTurn, move: 0), from: 0) == .engine(.illegal(.endTurn)))
+    try host.receive(SeatMove(seat: 0, action: .keepMission(1), move: 0), from: 0, now: t0, watches: nil)
+    #expect(host.match.moves == 1 && host.match.state.phase == .choosingMission(seat: 1))
+    // Made on an old state (sent twice, say).
+    #expect(rejection(host, SeatMove(seat: 0, action: .keepMission(1), move: 0), from: 0) == .stale)
 }
 
-@Test func everyPhoneWorksOutTheSameGame() {
+@Test func onlineGamesUseWatchesThatAreUsedUp() {
     let engine = Engine(cards: cardSet)
-    var log = TestLog()
-    var table = OnlineTable(engine: engine, setup: testSetup())
-    for seat in 0..<3 { table.apply(log.post(.action(.keepMission(0), at: table.decisions), by: seat)) }
-    // A phone that opens the game later replays the same log.
-    var late = OnlineTable(engine: engine, setup: testSetup())
-    for e in log.entries { late.apply(e) }
-    #expect(late.state == table.state && late.decisions == table.decisions && late.since == table.since)
+    let m = newTestMatch(engine)
+    #expect(m.state.usesWatches && m.state.watchesUsedUp == true)
+    #expect(m.version == OnlineMatch.currentVersion)
+    // Pass-and-play watch games keep a watch set after it goes off.
+    #expect(engine.newGame(hives: Array(hiveIDs.prefix(3)), seed: 5, watches: true).watchesUsedUp == nil)
 }
 
 // MARK: - Following after the turn
@@ -179,158 +167,147 @@ func testSetup(players: Int = 3, seed: UInt64 = 5, eachDie: Bool = false, watche
 
 // MARK: - Time limits
 
-@Test func lateDecisionsArePassedForThePlayer() {
+@Test func lateDecisionsArePassedForThePlayer() throws {
     let engine = Engine(cards: cardSet)
-    var table = OnlineTable(engine: engine, setup: testSetup(seed: 9))
-    var log = TestLog()
-    // Mission choice: 24 hours, then the first mission is kept. A pass posted too early is skipped.
-    let first = table.state.players[0].missionChoices[0]
-    log.now = t0.addingTimeInterval(23 * 3600)
-    #expect(!table.isLate(now: log.now))
-    do { let applied = table.apply(log.post(.timeout(at: 0), by: 1)); #expect(!applied) }
-    log.now = t0.addingTimeInterval(24 * 3600)
-    #expect(table.isLate(now: log.now))
-    do { let applied = table.apply(log.post(.timeout(at: 0), by: 1)); #expect(applied) }
-    #expect(table.state.players[0].mission == first)
-    #expect(table.state.phase == .choosingMission(seat: 1))
-    #expect(table.timeouts == [1, 0, 0])
-    // Two phones both saw the time run out: the second pass is skipped.
-    do { let applied = table.apply(log.post(.timeout(at: 0), by: 2)); #expect(!applied) }
-    // So is the late player's own move, made on the old state.
-    do { let applied = table.apply(log.post(.action(.keepMission(1), at: 0), by: 0)); #expect(!applied) }
-    #expect(table.state.players[0].mission == first)
+    var host = OnlineHost(engine: engine, match: newTestMatch(engine, seed: 9))
+    // Mission choice: 24 hours, then the first mission is kept.
+    let first = host.match.state.players[0].missionChoices[0]
+    do { let r = host.passIfLate(now: t0.addingTimeInterval(23 * 3600)); #expect(!r) }
+    do { let r = host.passIfLate(now: t0.addingTimeInterval(24 * 3600)); #expect(r) }
+    #expect(host.match.state.players[0].mission == first)
+    #expect(host.match.state.phase == .choosingMission(seat: 1))
+    #expect(host.match.timeouts == [1, 0, 0])
+    // The late player's own move, made on the old state, is turned down.
+    #expect(rejection(host, SeatMove(seat: 0, action: .keepMission(1), move: 0), from: 0) == .stale)
 
-    for seat in 1..<3 { table.apply(log.post(.action(.keepMission(0), at: table.decisions), by: seat)) }
-    #expect(table.state.phase == .playing && table.since == log.now)
-    // The turn waits 24 hours from its start, then it's ended for seat 0.
-    #expect(table.deadline == log.now.addingTimeInterval(24 * 3600))
-    log.now = log.now.addingTimeInterval(24 * 3600)
-    do { let applied = table.apply(log.post(.timeout(at: table.decisions), by: 2)); #expect(applied) }
-    #expect(table.state.active == 1 && table.timeouts == [2, 0, 0])
-}
-
-@Test func followsWaitFiveHours() throws {
-    let engine = Engine(cards: cardSet)
-    var table = OnlineTable(engine: engine, setup: testSetup(seed: 9, eachDie: true))
-    var log = TestLog()
-    for seat in 0..<3 { table.apply(log.post(.action(.keepMission(0), at: table.decisions), by: seat)) }
-    // Use every die until someone may follow.
-    var guardCount = 0
-    while !table.state.phase.isFollowing, table.state.decider == 0, guardCount < 20 {
-        guardCount += 1
-        let a = engine.legalActions(in: table.state, for: 0).first { if case .useDie = $0 { true } else { false } } ?? .endTurn
-        table.apply(log.post(.action(a, at: table.decisions), by: 0))
+    var now = t0.addingTimeInterval(25 * 3600)
+    for seat in 1..<3 {
+        try host.receive(SeatMove(seat: seat, action: .keepMission(0), move: host.match.moves), from: seat, now: now, watches: nil)
     }
-    try #require(table.state.phase.isFollowing)
-    let follower = table.state.decider!
-    #expect(table.deadline == log.now.addingTimeInterval(5 * 3600))
-    log.now = log.now.addingTimeInterval(5 * 3600)
-    do { let applied = table.apply(log.post(.timeout(at: table.decisions), by: 0)); #expect(applied) }
-    #expect(table.timeouts[follower] == 1)
+    #expect(host.match.state.phase == .playing && host.match.since == now)
+    // The turn waits 24 hours from its start, then it's ended for seat 0.
+    #expect(host.match.deadline == now.addingTimeInterval(24 * 3600))
+    now = now.addingTimeInterval(24 * 3600)
+    do { let r = host.passIfLate(now: now); #expect(r) }
+    #expect(host.match.state.active == 1 && host.match.timeouts == [2, 0, 0])
 }
 
 // MARK: - Leaving
 
-@Test func aPlayerWhoLeftIsPassedForAtOnce() {
+@Test func aPlayerWhoLeftIsPassedFor() throws {
     let engine = Engine(cards: cardSet)
-    var table = OnlineTable(engine: engine, setup: testSetup())
-    var log = TestLog()
-    table.apply(log.post(.action(.keepMission(0), at: 0), by: 0))
-    table.apply(log.post(.leave, by: 1))
-    // Seat 1's mission is kept for them, so it's seat 2's choice now.
-    #expect(table.state.phase == .choosingMission(seat: 2))
-    #expect(table.state.players[1].mission != nil)
-    table.apply(log.post(.action(.keepMission(0), at: table.decisions), by: 2))
-    table.apply(log.post(.action(.endTurn, at: table.decisions), by: 0))
-    // Seat 1's turn is ended at once: seat 2 is up.
-    #expect(table.state.active == 2 && table.state.decider == 2)
-    #expect(table.deadline != nil)
-    // A player who left can't act any more.
-    do { let applied = table.apply(log.post(.endVote(agree: true), by: 1)); #expect(!applied) }
+    var host = OnlineHost(engine: engine, match: newTestMatch(engine))
+    try host.receive(SeatMove(seat: 0, action: .keepMission(0), move: 0), from: 0, now: t0, watches: nil)
+    do { let r = host.passFor(1, now: t0); #expect(r) }
+    #expect(host.match.state.phase == .choosingMission(seat: 2))
+    #expect(host.match.state.players[1].mission != nil)
+    // Only the seat whose decision it is.
+    do { let r = host.passFor(0, now: t0); #expect(!r) }
 }
 
-// MARK: - Whole games through the log
+// MARK: - Whole games through Game Center
 
-/// Plays a game the way phones do: each phone replays the shared log into its own table, sees
-/// only its `SeatView`, and posts what its player does. Some posts come twice, from the wrong
-/// seat, or out of turn; some decisions run out of time and another phone posts the pass; the
-/// others change their watches in the middle of turns. Every phone ends with the same game.
+/// Plays a game the way phones do: the phone holding the game rebuilds the host from the saved
+/// match data, as with Game Center's turn-based matches, and each phone sees only its
+/// `SeatView`. The others set watches at any time (on the watch server, here `book`); before each
+/// move the host gets the book, and the watches that go off come back used up. Now and then the
+/// server can't be reached, a decision runs out of time, or a move comes from the wrong phone.
 @discardableResult
-private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64, eachDie: Bool, watches: Bool = false) throws -> OnlineTable {
-    let setup = testSetup(players: players, seed: seed, eachDie: eachDie, watches: watches)
-    var log = TestLog()
-    var phones = (0..<players).map { _ in OnlineTable(engine: engine, setup: setup) }
+private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64) throws -> OnlineMatch {
+    var now = t0
+    var saved = try newTestMatch(engine, players: players, seed: seed).encoded()
+    var book = [Watch?](repeating: nil, count: players)
     var chooser = SeededRandom(seed: seed &* 17 &+ 3)
-    var steps = 0
-    func catchUp(_ p: Int) { for e in log.entries.dropFirst(phones[p].seq) { phones[p].apply(e) } }
+    var moves = 0
+    var fired = 0
     while true {
-        // The deciding phone catches up with the log first.
-        let decider = phones[0].state.decider
-        guard let seat = decider, !phones[0].isFinished else { break }
-        catchUp(seat)
-        steps += 1
-        precondition(steps < 100_000, "online game \(seed) is stuck")
-        let view = phones[seat].view(for: seat)
+        var host = OnlineHost(engine: engine, match: try OnlineMatch.decoded(from: saved))
+        guard let seat = host.match.state.decider else { break }
+        moves += 1
+        precondition(moves < 100_000, "online game \(seed) is stuck")
+        let view = host.view(for: seat)
         #expect(view.state.players.indices.allSatisfy { $0 == seat || view.state.players[$0].mission == nil })
 
+        // Now and then another hive sets a watch from its own phone.
+        if chooser.int(below: 3) == 0 {
+            let other = (seat + 1 + chooser.int(below: players - 1)) % players
+            let options = engine.watchOptions(for: other, in: engine.view(host.match.state, for: other))
+            if !options.isEmpty { book[other] = options[chooser.int(below: options.count)] }
+        }
+
         if chooser.int(below: 40) == 0 {
-            // The phone goes quiet; another one posts the pass once the time is up.
-            log.now = view.deadline!
-            let other = (seat + 1) % players
-            catchUp(other)
-            #expect(phones[other].isLate(now: log.now))
-            log.post(.timeout(at: phones[other].decisions), by: other)
+            now = view.deadline!
+            do { let late = host.passIfLate(now: now); #expect(late) }
         } else {
             let action = randomAction(engine, view.state, seat, &chooser)
-            let post = OnlinePost.action(action, at: phones[seat].decisions)
-            if chooser.int(below: 25) == 0 {
-                // Someone else acts out of turn.
-                log.post(post, by: (seat + 1) % players)
+            let move = SeatMove(seat: seat, action: action, move: view.moves)
+            if case .watch(let w) = action {
+                // A watch goes to the watch server, not into the match.
+                #expect(rejection(host, move, from: seat) == .engine(.illegal(action)))
+                book[seat] = w
+                continue
             }
-            log.now = log.now.addingTimeInterval(Double(chooser.int(below: 600)))
-            log.post(post, by: seat)
-            if chooser.int(below: 25) == 0 { log.post(post, by: seat) }   // sent twice
+            if chooser.int(below: 25) == 0 {
+                #expect(rejection(host, move, from: (seat + 1) % players) == .notYourSeat)
+            }
+            now = now.addingTimeInterval(Double(chooser.int(below: 600)))
+            let reachable = chooser.int(below: 20) != 0
+            let expected = host.firesIf(move, watches: book)
+            let fires = try host.receive(move, from: seat, now: now, watches: reachable ? book : nil)
+            if reachable {
+                #expect(fires == expected)
+                // The server marks the ones that went off as used.
+                for f in fires {
+                    #expect(f.seat != seat && book[f.seat] == f.watch)
+                    book[f.seat] = nil
+                }
+                fired += fires.count
+                #expect(host.match.state.watches == book)
+            } else {
+                #expect(fires.isEmpty)
+            }
+            #expect(rejection(host, move, from: seat) == (host.match.isFinished ? .finished : .stale))
         }
-        // Now and then another hive changes its watch mid-turn.
-        if watches, chooser.int(below: 6) == 0 {
-            let other = (seat + 1 + chooser.int(below: players - 1)) % players
-            catchUp(other)
-            let options = engine.watchOptions(for: other, in: phones[other].state)
-            if !options.isEmpty { log.post(.action(.watch(options[chooser.int(below: options.count)]), at: 0), by: other) }
-        }
-        catchUp(0)
-        checkInvariants(engine, phones[0].state, seed: seed)
-        if !eachDie, !watches, case .following(_, let queue, _) = phones[0].state.phase { #expect(queue.count == 1) }
+        checkInvariants(engine, host.match.state, seed: seed)
+        #expect(!host.match.state.phase.isFollowing)
+        saved = try host.match.encoded()
+        #expect(saved.count < 64_000)
     }
-    for p in phones.indices {
-        catchUp(p)
-        #expect(phones[p].state == phones[0].state && phones[p].moves == phones[0].moves)
-    }
-    return phones[0]
+    #expect(fired > 0 || moves < 50, "seed \(seed): no watch went off in \(moves) moves")
+    return try OnlineMatch.decoded(from: saved)
 }
 
 @Test(arguments: 2...4)
 func randomOnlineGamesAlwaysFinish(players: Int) throws {
     let engine = Engine(cards: cardSet)
     for seed in TestDepth.seeds(100) {
-        // A third of the games follow after each die, a third after the turn, a third with watches.
-        let table = try playOnlineGame(engine, players: players, seed: seed &+ UInt64(players) * 70_000,
-                                       eachDie: seed % 3 == 0, watches: seed % 3 == 2)
-        guard let result = table.state.result else { Issue.record("seed \(seed) never ended"); return }
+        let match = try playOnlineGame(engine, players: players, seed: seed &+ UInt64(players) * 70_000)
+        guard let result = match.state.result else { Issue.record("seed \(seed) never ended"); return }
         #expect(!result.winners.isEmpty)
-        #expect(table.state.online != nil)
-        let s = table.state
+        let s = match.state
         let reachedTarget = s.firstToTarget != nil   // a met mission can count, then stop being met
         #expect(reachedTarget || (s.table.isEmpty && s.deck.isEmpty), "seed \(seed) ended early")
     }
 }
 
-@Test func entriesTravelAsJSON() throws {
-    let e = OnlineEntry(seq: 3, seat: 1, time: t0, id: "a",
-                        post: .action(.useDie(0, .fly(bee: 1, to: .track(4), power: .bee(2))), at: 12))
-    let data = try JSONEncoder().encode(e.post)
-    #expect(data.count < 200, "\(data.count) bytes")
-    #expect(try JSONDecoder().decode(OnlinePost.self, from: data) == e.post)
+@Test func matchDataFitsInGameCenter() throws {
+    let engine = Engine(cards: cardSet)
+    var match = OnlineHost.newMatch(engine: engine, hives: Array(hiveIDs.prefix(5)),
+                                    names: (1...5).map { "Player \($0)" }, seed: 1, now: t0)
+    match.state = playRandomGame(engine, players: 5, seed: 12)
+    match.recent = Array(repeating: SeatMove(seat: 0, action: .useDie(0, .fly(bee: 0, to: .track(1), power: nil)), move: 1),
+                         count: OnlineMatch.recentKept)
+    match.unwatched = Array(0..<50)
+    let data = try match.encoded()
+    #expect(data.count < 16_000, "\(data.count) bytes")
+    #expect(try OnlineMatch.decoded(from: data) == match)
+}
+
+@Test func aGameSavedByANewerAppIsRefused() throws {
+    let engine = Engine(cards: cardSet)
+    var match = newTestMatch(engine)
+    match.version = OnlineMatch.currentVersion + 1
+    #expect(throws: OnlineError.newerVersion) { try OnlineMatch.decoded(from: match.encoded()) }
 }
 
 @Test func savedGamesFromBeforeOnlinePlayStillLoad() throws {
@@ -381,42 +358,17 @@ func randomOnlineGamesAlwaysFinish(players: Int) throws {
 
 // MARK: - Ending early
 
-@Test func everyoneMustAgreeToEndEarly() {
+@Test func everyoneStillInMustAgreeToEndEarly() throws {
     let engine = Engine(cards: cardSet)
-    var table = OnlineTable(engine: engine, setup: testSetup(eachDie: true))
-    var log = TestLog()
-    table.apply(log.post(.endVote(agree: true), by: 0))
-    #expect(table.endVote == EndVote(proposer: 0, agreed: [0]))
-    #expect(!table.endVoteWaits(on: 0) && table.endVoteWaits(on: 1))
-    table.apply(log.post(.endVote(agree: true), by: 1))
-    #expect(!table.endedEarly)
-    // One "keep playing" drops it.
-    table.apply(log.post(.endVote(agree: false), by: 2))
-    #expect(table.endVote == nil && !table.endedEarly)
-    // "Keep playing" with nothing asked does nothing.
-    do { let applied = table.apply(log.post(.endVote(agree: false), by: 2)); #expect(!applied) }
-
-    table.apply(log.post(.endVote(agree: true), by: 2))
-    table.apply(log.post(.endVote(agree: true), by: 0))
-    table.apply(log.post(.endVote(agree: true), by: 1))
-    #expect(table.endedEarly && table.endVote == nil)
-    #expect(table.deadline == nil)
-    // Nothing more can be played, and nobody is passed for.
-    do { let applied = table.apply(log.post(.action(.keepMission(0), at: 0), by: 0)); #expect(!applied) }
-    log.now = t0.addingTimeInterval(1_000_000)
-    do { let applied = table.apply(log.post(.timeout(at: 0), by: 1)); #expect(!applied) }
-}
-
-@Test func playersWhoLeftDontHoldUpEndingEarly() {
-    let engine = Engine(cards: cardSet)
-    var table = OnlineTable(engine: engine, setup: testSetup(eachDie: true))
-    var log = TestLog()
-    table.apply(log.post(.endVote(agree: true), by: 0))
-    table.apply(log.post(.leave, by: 2))
-    #expect(!table.endedEarly)
-    // Seat 2 left: once seat 1 agrees, that's everyone still in.
-    table.apply(log.post(.endVote(agree: true), by: 1))
-    #expect(table.endedEarly)
+    let vote = EndVote(proposer: 0, agreed: [0, 1])
+    #expect(!vote.passes(stillIn: [0, 1, 2]))
+    // Seat 2 left: that's everyone still in.
+    #expect(vote.passes(stillIn: [0, 1]))
+    var host = OnlineHost(engine: engine, match: newTestMatch(engine))
+    host.endEarly()
+    #expect(host.match.isFinished && host.match.deadline == nil)
+    #expect(rejection(host, SeatMove(seat: 0, action: .keepMission(0), move: 0), from: 0) == .finished)
+    do { let r = host.passIfLate(now: t0.addingTimeInterval(1_000_000)); #expect(!r) }
 }
 
 /// Every hive with two bees on Pollen flowers and one at home, so gathering either (and following

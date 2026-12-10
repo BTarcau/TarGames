@@ -8,7 +8,8 @@ import Foundation
 // own, right after their die: the watcher pays the follow cost in Pollen and it happens. It
 // doesn't go off if they can't pay or what it names can't be done right now.
 //
-// A watch stays set until its hive changes it. Changing is free, can be done at any time, and
+// A watch stays set until its hive changes it (online, until it goes off: then it's used up and
+// its owner sets another). Changing is free, can be done at any time, and
 // counts at once, in the middle of someone else's turn too: as at the table, you keep an eye on
 // every die the others roll. A player who follows along has an edge on one who only drops in for
 // their own turn, which is the point: it pays to keep playing.
@@ -127,6 +128,7 @@ extension Engine {
             if !s.followedBy.contains(seat) { s.followedBy.append(seat) }
             resolve(w.effect, face: face, ctx: PowerContext(seat: seat, die: nil, depth: 0), in: &s)
             s.watchFires = (s.watchFires ?? []) + [WatchFire(seat: seat, watch: w, cost: cost)]
+            if s.watchesUsedUp == true { s.watches![seat] = nil }
             checkTarget(&s, actor: seat)
         }
     }

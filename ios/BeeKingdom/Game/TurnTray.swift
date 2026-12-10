@@ -31,9 +31,12 @@ struct TurnTray: View {
     var onIdle: () -> Void = {}
 
     /// The dice's size in the tray: as big as 52 points, smaller when there are many to fit across.
+    /// The row has the tray's padding on each side and, on a phone, the tray's inset from the
+    /// screen's edges as well: a row any wider would widen the whole table past the screen.
     static func dieSize(count: Int, across width: CGFloat? = nil) -> CGFloat {
         let n = CGFloat(max(1, count))
-        let room = (width ?? UIScreen.main.bounds.width) - 32 - spacing * (n - 1)
+        let margins: CGFloat = width == nil ? 2 * (16 + inset) : 2 * 16
+        let room = (width ?? UIScreen.main.bounds.width) - margins - spacing * (n - 1)
         return min(52, floor(room / n))
     }
     static let spacing: CGFloat = 8

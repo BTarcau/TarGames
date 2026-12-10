@@ -1,18 +1,17 @@
 import Foundation
 import SwiftUI
 import UserNotifications
-import GameKit
 import BeeKingdomCore
 
-/// Online play for the whole app: this phone's online games, the one open on screen, starting and
-/// joining games, and notifications.
+/// Online play for the whole app: the transport (Game Center, or the simulator test link), this
+/// player's online games, the one open on screen, and notifications.
 @MainActor @Observable
 final class OnlineHub {
-    /// This phone's online games, waiting on you first.
+    let transport: MatchTransport
+    /// This player's online games, waiting on you first.
     private(set) var games: [OnlineGame] = []
     private(set) var loading = false
     private(set) var problem: String?
-    /// The online game on screen.
     var open: OnlineGame? {
         didSet {
             guard oldValue !== open else { return }
@@ -22,44 +21,48 @@ final class OnlineHub {
     }
     private let cards: CardSet
     private var started = false
-    /// This phone's push token (hex), once iOS has given one.
+    /// This phone's push token (hex), once iOS has given one, for the watch server.
     private var deviceToken: String?
-    /// The Game Center player this phone has signed up for invites as, this launch.
-    private var invitablePlayer: String?
-    /// A game a Game Center friend invited this phone to (its code), from a tapped notification:
-    /// the online lobby opens with it.
-    var invitedTo: String?
 
     init(cards: CardSet) {
         self.cards = cards
-        for saved in OnlineSaves.load() { add(saved.seat, saved.game, saved.entries) }
-        // The list kept for Game Center's matches, before online games had their own server.
-        try? FileManager.default.removeItem(at: OnlineSaves.folder.deletingLastPathComponent().appendingPathComponent("bee-kingdom-online.json"))
-        sort()
+        #if DEBUG && targetEnvironment(simulator)
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-localOnline") {
+            let name = i + 1 < args.count && !args[i + 1].hasPrefix("-") ? args[i + 1] : UIDevice.current.name
+            transport = LocalTransport(playerName: name)
+            return
+        }
+        #endif
+        transport = GameCenterTransport()
     }
 
-    /// Called once when the app starts: loads the games and keeps them fresh while the app is open.
+    var isSignedIn: Bool { transport.isSignedIn }
+
+    /// Called once when the app starts: signs in, listens for turns, and keeps the games fresh.
     func start() async {
         guard !started else { return }
         started = true
-        if !games.isEmpty {
-            askForNotifications()
-        } else if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized {
-            // Already allowed: a fresh token each launch, so Game Center friends can invite this phone.
+        // The games saved for the server-log version (Dec 8 to 10) can't carry on: drop them.
+        if let docs = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            try? FileManager.default.removeItem(at: docs.appendingPathComponent("bee-kingdom-online", isDirectory: true))
+        }
+        for r in OnlineCache.load() { add(r) }
+        sort()
+        if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized {
             UIApplication.shared.registerForRemoteNotifications()
         }
+        await transport.signIn()
+        Task { [weak self] in
+            guard let events = self?.transport.events else { return }
+            for await event in events { self?.handle(event) }
+        }
         await refresh()
+        // Back from the background: turns may have been taken, or timed out, while the app was
+        // away and their turn events missed, so load the games again.
         Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
                 await self?.refresh()
-            }
-        }
-        // The list on the Play screen stays fresh too (the open game listens on its own).
-        Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
-                guard let self, UIApplication.shared.applicationState == .active else { continue }
-                await self.refresh(skipOpen: true)
             }
         }
         #if DEBUG
@@ -68,136 +71,79 @@ final class OnlineHub {
     }
 
     #if DEBUG
-    /// Testing: `-autoStart N -autoCode CCCCCC` starts an N-player game with that code (`-watches`
-    /// to follow with watches); `-autoJoin CCCCCC` joins it with the first free hive; `-autoOpen`
-    /// opens the first online game. `-shortLimits`: follows wait 20 s and turns 45 s. `-invitedTo
-    /// CCCCCC` acts as if a friend's invite to that game was tapped.
+    /// Testing: `-autoStart N -autoCode CCCC` starts an N-player game with that code; `-autoJoin
+    /// NCCCC` joins it; `-autoOpen` opens the first online game. `-shortLimits`: turns wait 45 s.
     private func debugStart() async {
         let args = ProcessInfo.processInfo.arguments
-        func value(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
-        let name = value("-onlineName") ?? OnlineName.current
+        func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
         do {
-            if let n = value("-autoStart").flatMap(Int.init) {
-                let short = args.contains("-shortLimits")
-                try await start(BeeServer.NewGame(players: n, followEachDie: !args.contains("-afterTurn"), watches: args.contains("-watches"),
-                                                  name: name, hive: "amber", followSeconds: short ? 20 : nil, turnSeconds: short ? 45 : nil,
-                                                  code: value("-autoCode")))
-            } else if let code = value("-autoJoin") {
-                var game: BeeServer.Game?
-                for _ in 0..<20 {
-                    if let g = try? await lookUp(code) { game = g; break }
-                    try? await Task.sleep(for: .seconds(1))
-                }
-                guard let game else { return }
-                let free = cards.hives.map(\.id).first { h in !game.seats.contains { $0.hive == h } } ?? "clover"
-                try await join(code: code, name: name, hive: free)
-            } else if let code = value("-invitedTo") {
-                invitedTo = code
+            if let n = value("-autoStart").flatMap(Int.init), let code = value("-autoCode").flatMap(Int.init) {
+                let record = try await transport.findMatch(players: n, code: code)
+                started(record, hive: "amber")
+            } else if let joined = value("-autoJoin"), let parsed = JoinCode.parse(joined) {
+                try await join(code: parsed.code, players: parsed.players)
             } else if args.contains("-autoOpen"), let first = games.first {
                 open = first
             }
         } catch {
-            print("Debug start failed: \(error)")
+            print("Online test start failed: \(error)")
         }
     }
     #endif
 
-    /// Fetches what's new in every game.
-    func refresh(skipOpen: Bool = false) async {
-        guard !games.isEmpty else { return }
+    /// Loads every game again from Game Center, and each one's watches and news.
+    func refresh() async {
+        guard transport.isSignedIn else { return }
         loading = true
         defer { loading = false }
+        do {
+            let loaded = try await transport.loadMatches()
+            let removed = Self.removed
+            for r in loaded where !removed.contains(r.id) {
+                if let g = games.first(where: { $0.id == r.id }) { if !g.sending { g.update(r) } } else { add(r) }
+            }
+            // Gone from Game Center (removed on another device, say).
+            let ids = Set(loaded.map(\.id))
+            games.removeAll { !ids.contains($0.id) && $0 !== open }
+            problem = nil
+        } catch {
+            problem = error.localizedDescription
+        }
         await withTaskGroup(of: Void.self) { group in
-            // Finished games don't change any more.
-            for g in games where !(skipOpen && g === open) && (!g.isFinished || g === open) {
-                group.addTask { await g.refresh() }
+            for g in games where !g.isFinished && g !== open {
+                group.addTask { await g.refreshWatchServer() }
             }
         }
         sort()
     }
 
-    private func sort() {
-        games.sort { $0.rank < $1.rank }
-        updateBadge()
-        noteRecentPlayers()
-    }
-
-    // MARK: - Recent players
-
-    /// People this phone has played online with, most recent first, to invite again without a
-    /// code. Only those whose phone proved their Game Center player; kept after games are removed.
-    private(set) var recentPlayers: [RecentPlayer] = RecentPlayer.load()
-
-    private func noteRecentPlayers() {
-        let me = GKLocalPlayer.local.isAuthenticated ? GKLocalPlayer.local.teamPlayerID : nil
-        var byPlayer = Dictionary(recentPlayers.map { ($0.player, $0) }, uniquingKeysWith: { a, _ in a })
-        for g in games {
-            let when = g.game.created / 1000
-            for (i, s) in g.game.seats.enumerated() where i != g.seat.seat {
-                guard let p = s.player, p != me else { continue }
-                if let known = byPlayer[p], known.last > when { continue }
-                byPlayer[p] = RecentPlayer(player: p, name: s.name, last: when)
-            }
+    private func handle(_ event: MatchEvent) {
+        let record: MatchRecord
+        switch event {
+        case .updated(let r, _), .ended(let r), .opened(let r): record = r
         }
-        let list = Array(byPlayer.values.sorted { $0.last > $1.last }.prefix(12))
-        guard list != recentPlayers else { return }
-        recentPlayers = list
-        RecentPlayer.save(list)
-    }
-
-
-    /// The number on the app icon: how many online games are waiting on this player's move.
-    private func updateBadge() {
-        let waiting = games.filter(\.waitsOnMe).count
-        guard waiting != shownBadge else { return }
-        shownBadge = waiting
-        UNUserNotificationCenter.current().setBadgeCount(waiting)
-    }
-    /// The number last put on the icon (nil: not yet this launch, so the first update always sets it).
-    private var shownBadge: Int?
-
-    // MARK: - Starting and joining
-
-    /// Starts a new game and opens it. Returns its code, for the others to join with.
-    @discardableResult
-    func start(_ new: BeeServer.NewGame) async throws -> String {
-        OnlineName.current = new.name
-        let (seat, game) = try await BeeServer.create(new)
-        let g = add(seat, game, [])
-        save(g)
+        if Self.removed.contains(record.id) { return }
+        let g: OnlineGame
+        if let known = games.first(where: { $0.id == record.id }) {
+            g = known
+            if !g.sending { g.update(record) }
+        } else {
+            g = add(record)
+        }
         sort()
-        open = g
-        askForNotifications()
-        await register(seat)
-        return seat.code
-    }
-
-    /// The game with this code, to see who's in it before joining.
-    func lookUp(_ code: String) async throws -> BeeServer.Game {
-        try await BeeServer.fetch(code, since: Int.max / 2).0
-    }
-
-    func join(code: String, name: String, hive: String) async throws {
-        if let mine = games.first(where: { $0.id == code }) { open = mine; return }
-        OnlineName.current = name
-        let (seat, game) = try await BeeServer.join(code: code, name: name, hive: hive)
-        let g = add(seat, game, [])
-        save(g)
-        sort()
-        open = g
-        askForNotifications()
-        await register(seat)
-        await g.refresh()
+        if case .opened = event { open = g }
+        if case .updated(_, let becameActive) = event, becameActive, record.isLocalTurn, open !== g {
+            // The player tapped Game Center's notification: take them to that game.
+            UserDefaults.standard.set(TGGame.bees.rawValue, forKey: "tg-game")
+            open = g
+        }
     }
 
     @discardableResult
-    private func add(_ seat: BeeServer.Seat, _ game: BeeServer.Game, _ entries: [OnlineEntry]) -> OnlineGame {
-        let g = OnlineGame(seat: seat, game: game, entries: entries, cards: cards)
-        g.onChange = { [weak self, weak g] in
-            guard let self, let g else { return }
-            self.save(g)
-            self.sort()
-        }
+    private func add(_ r: MatchRecord, startingHive: String? = nil) -> OnlineGame {
+        let g = OnlineGame(record: r, transport: transport, cards: cards, startingHive: startingHive)
+        g.deviceToken = deviceToken
+        g.onChange = { [weak self] in self?.changed() }
         g.onErased = { [weak self, weak g] in
             guard let self, let g else { return }
             // Everyone agreed to end it: close it and take it off the list, ready for a new game.
@@ -207,165 +153,136 @@ final class OnlineHub {
         return g
     }
 
-    /// Takes a game off this phone's list. An unfinished one is left first: the others carry on
-    /// and it's played for this seat.
+    /// A game changed: the list's order, the saved copy and the badge.
+    private func changed() {
+        sortSoon?.cancel()
+        sortSoon = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(50))
+            self?.sort()
+        }
+    }
+    private var sortSoon: Task<Void, Never>?
+
+    private func sort() {
+        games.sort { $0.rank < $1.rank }
+        OnlineCache.save(games.map(\.record))
+        updateBadge()
+    }
+
+    /// The number on the app icon: how many online games are waiting on this player.
+    private func updateBadge() {
+        let waiting = games.filter { $0.rank == 0 }.count
+        guard waiting != shownBadge else { return }
+        shownBadge = waiting
+        UNUserNotificationCenter.current().setBadgeCount(waiting)
+    }
+    private var shownBadge: Int?
+
+    // MARK: - Starting and joining
+
+    /// A new game, with a code for the others to join with.
+    func startWithCode(players: Int, hive: String) async throws -> Int {
+        let code = Int.random(in: 1000...9999)
+        let record = try await transport.findMatch(players: players, code: code)
+        started(record, hive: hive)
+        return code
+    }
+
+    func join(code: Int, players: Int) async throws {
+        let record = try await transport.findMatch(players: players, code: code)
+        askForNotifications()
+        if let g = games.first(where: { $0.id == record.id }) { g.update(record); open = g; return }
+        open = add(record)
+        sort()
+    }
+
+    /// A game started from Game Center's invite screen, or with a code.
+    func started(_ record: MatchRecord, hive: String) {
+        askForNotifications()
+        games.removeAll { $0.id == record.id }
+        let g = add(record, startingHive: hive)
+        sort()
+        open = g
+    }
+
+    /// Takes a game off this player's list. An unfinished one is left first (the others carry
+    /// on and the game is played for this seat). If Game Center won't let go of it, it stays hidden.
     func remove(_ g: OnlineGame) async {
-        if !g.isFinished { await g.quit() }
+        Self.removed.insert(g.id)
         forget(g)
+        if !g.isFinished { await g.quit() }
+        try? await transport.remove(g.id)
     }
 
     private func forget(_ g: OnlineGame) {
         if open === g { open = nil }
         games.removeAll { $0 === g }
-        OnlineSaves.delete(g.id)
-        updateBadge()
+        WatchServer.forget(g.id)
+        Task { try? await transport.remove(g.id) }
+        sort()
     }
 
-    private func save(_ g: OnlineGame) {
-        guard games.contains(where: { $0 === g }) else { return }
-        OnlineSaves.save(.init(seat: g.seat, game: g.game, entries: g.entries))
-    }
-
-    func open(code: String) {
-        if let g = games.first(where: { $0.id == code }) { open = g }
+    func open(id: String) {
+        if let g = games.first(where: { $0.id == id }) { open = g }
     }
 
     /// A game waiting on this phone, for the Play screen's "Your move" button.
-    var waitingOnMe: OnlineGame? { games.first { $0.waitsOnMe } }
+    var waitingOnMe: OnlineGame? { games.first { $0.rank == 0 } }
+
+    /// Games removed on this phone, kept off the list even if Game Center still sends them.
+    private static var removed: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "bee-online-removed") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: "bee-online-removed") }
+    }
 
     // MARK: - Notifications
 
     /// Asks once to show notifications (when the first online game starts), then registers.
+    /// Game Center's own turn notifications don't need it; the watch server's news does.
     func askForNotifications() {
         Task { await requestNotifications() }
     }
 
-    /// The same, waiting for the answer.
     func requestNotifications() async {
         let center = UNUserNotificationCenter.current()
         let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         if granted { UIApplication.shared.registerForRemoteNotifications() }
     }
 
-    /// iOS gave this phone a push token: every game's server learns it.
+    /// iOS gave this phone a push token: every game's seat on the watch server learns it.
     func gotDeviceToken(_ token: Data) {
         let hex = token.map { String(format: "%02x", $0) }.joined()
         guard hex != deviceToken else { return }
         deviceToken = hex
-        // Signed up first, so each game's server can also learn who sits in this seat (a fresh
-        // sign-up registers the games itself).
         Task {
-            if await !signUpForInvites() {
-                for g in games where !g.isFinished { await register(g.seat) }
-            }
+            for g in games where !g.isFinished { await g.register(token: hex) }
         }
     }
 
-    /// Asks once to see this player's Game Center friends. Game Center only lists a friend to
-    /// someone who has said yes here too, so every phone asks when Play online opens, not just
-    /// when someone goes to invite.
-    func askForFriends() async {
-        let me = GKLocalPlayer.local
-        guard me.isAuthenticated,
-              (try? await me.loadFriendsAuthorizationStatus()) == .notDetermined else { return }
-        _ = try? await me.loadFriends()
-    }
-
-    /// Lets Game Center friends invite this phone: the server learns its player and push token,
-    /// with Game Center's proof that it's really signed in as that player. Once per launch, when
-    /// both are known (called on each). Once signed up, every game's server learns who sits in
-    /// this phone's seat, so the others can invite it again. Returns whether it signed up.
-    @discardableResult
-    func signUpForInvites() async -> Bool {
-        let me = GKLocalPlayer.local
-        guard let deviceToken, me.isAuthenticated, invitablePlayer != me.teamPlayerID else { return false }
-        let player = me.teamPlayerID
-        invitablePlayer = player
-        do {
-            let (url, signature, salt, timestamp) = try await me.fetchItemsForIdentityVerificationSignature()
-            try await BeeServer.registerPlayer(player, name: me.displayName, token: deviceToken,
-                                               proof: .init(publicKeyURL: url.absoluteString, signature: signature.base64EncodedString(),
-                                                            salt: salt.base64EncodedString(), timestamp: timestamp))
-            signedUpPlayer = player
-            for g in games where !g.isFinished { await register(g.seat) }
-            return true
-        } catch {
-            invitablePlayer = nil
-            print("Couldn't sign up for invites: \(error.localizedDescription)")
-            return false
-        }
-    }
-
-    private func register(_ seat: BeeServer.Seat) async {
-        guard let deviceToken else { return }
-        try? await BeeServer.register(seat, token: deviceToken, player: signedUpPlayer)
-    }
-    /// The Game Center player the server has accepted this phone's sign-up for, this launch.
-    private var signedUpPlayer: String?
-
-    /// A notification arrived while the app is open: fresh news for that game. Returns whether to
-    /// show it (not when that game is already on screen).
-    func notified(code: String?) -> Bool {
-        guard let code, let g = games.first(where: { $0.id == code }) else { return true }
-        Task { await g.refresh(); sort() }
+    /// A watch-server notification arrived while the app is open: fresh news for that game.
+    /// Returns whether to show it (not when that game is already on screen).
+    func notified(match: String?) -> Bool {
+        guard let match, let g = games.first(where: { $0.id == match }) else { return true }
+        Task { await g.refreshWatchServer() }
         return open !== g
     }
 }
 
-/// Someone played with online: their Game Center player, the name they played under, and when
-/// (seconds since 1970) the latest game with them began.
-struct RecentPlayer: Codable, Hashable, Identifiable {
-    var player: String
-    var name: String
-    var last: Double
-    var id: String { player }
-
-    private static let key = "onlineRecentPlayers"
-    static func load() -> [RecentPlayer] {
-        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([RecentPlayer].self, from: $0) } ?? []
-    }
-    static func save(_ list: [RecentPlayer]) {
-        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: key)
-    }
-}
-
-/// The name this phone plays online under.
-@MainActor
-enum OnlineName {
-    static var current: String {
-        get { UserDefaults.standard.string(forKey: "onlineName") ?? OwnerName.suggestion }
-        set { UserDefaults.standard.set(String(newValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20)), forKey: "onlineName") }
-    }
-}
-
-/// Each online game's saved copy: this phone's seat key, and the game and its log as last seen,
-/// so the list shows (and the game opens) without the network. Pass-and-play and solo keep their own.
-enum OnlineSaves {
-    struct Saved: Codable {
-        var seat: BeeServer.Seat
-        var game: BeeServer.Game
-        var entries: [OnlineEntry]
-    }
-
-    static var folder: URL {
+/// The online games as last seen, so the list shows something when Game Center can't be reached.
+/// This is the online games' own saved slot; pass-and-play and solo keep theirs.
+enum OnlineCache {
+    static var url: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("bee-kingdom-online", isDirectory: true)
+            .appendingPathComponent("bee-kingdom-online.json")
     }
 
-    static func save(_ s: Saved) {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? JSONEncoder().encode(s).write(to: folder.appendingPathComponent("\(s.seat.code).json"), options: .atomic)
+    static func save(_ records: [MatchRecord]) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(records).write(to: url, options: .atomic)
     }
 
-    static func delete(_ code: String) {
-        try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(code).json"))
-    }
-
-    static func load() -> [Saved] {
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "json" }.compactMap { url in
-            guard let data = try? Data(contentsOf: url) else { return nil }
-            return try? JSONDecoder().decode(Saved.self, from: data)
-        }
+    static func load() -> [MatchRecord] {
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([MatchRecord].self, from: data)) ?? []
     }
 }

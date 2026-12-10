@@ -49,7 +49,8 @@ struct TarGamesApp: App {
     }
 }
 
-/// Push notifications for online games: "your turn", reminders, someone joined.
+/// Push notifications from the watch server: a watch went off, someone asked to end a game.
+/// (Turns and reminders come from Game Center, which opens the game through `OnlineHub`.)
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     @MainActor static var hub: OnlineHub?
 
@@ -69,32 +70,25 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// With the app open: news for that game, and a banner unless it's the game on screen.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
-        let code = notification.request.content.userInfo["code"] as? String
+        let match = notification.request.content.userInfo["match"] as? String
         let finish = UncheckedDone(done)
         Task { @MainActor in
-            let show = Self.hub?.notified(code: code) ?? true
+            let show = Self.hub?.notified(match: match) ?? true
             finish.call(show ? [.banner, .sound] : [])
         }
     }
 
-    /// The player tapped a notification: open that game, or the lobby for a game they're invited to.
+    /// The player tapped a notification: open that game.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
-        let info = response.notification.request.content.userInfo
-        let code = info["code"] as? String
-        let invite = info["invite"] as? String
+        let match = response.notification.request.content.userInfo["match"] as? String
         let finish = UncheckedDone(done)
         Task { @MainActor in
-            if let hub = Self.hub, code != nil || invite != nil {
+            if let hub = Self.hub, let match {
                 // Into Bee Kingdom, wherever the app was.
                 UserDefaults.standard.set(TGGame.bees.rawValue, forKey: "tg-game")
-                if let code {
-                    hub.open(code: code)
-                    Task { await hub.refresh() }
-                } else if let invite {
-                    // An invite to a game already on this phone just opens it.
-                    if hub.games.contains(where: { $0.id == invite }) { hub.open(code: invite) } else { hub.open = nil; hub.invitedTo = invite }
-                }
+                hub.open(id: match)
+                if let g = hub.open { Task { await g.refreshWatchServer() } }
             }
             finish.call()
         }

@@ -32,8 +32,13 @@ extension GameSession {
                prefixCounts[Array(path.dropLast())] == 1 {
                 path.removeLast()
             }
-            // Moves that read the same (two bees at home, two Fly dice) are the same move.
-            guard seen.insert(path.map(Step.words)).inserted else { return nil }
+            // Moves that read the same (two bees at home, two Fly dice) are the same move. Dice
+            // picked together all read "Set aside 2 dice", so for them the faces tell them apart.
+            let reads = path.map { step -> String in
+                if case .dice(_, let faces, let words) = Step(step) { return faces.map(\.rawValue).sorted().joined(separator: ",") + "|" + words }
+                return Step.words(step)
+            }
+            guard seen.insert(reads).inserted else { return nil }
             let outcome = preview(a, by: seat).map { d.outcome(for: seat, from: state, to: $0) } ?? ""
             return Choice(id: i, action: a, path: path, outcome: outcome)
         }

@@ -777,7 +777,7 @@ struct BeeFlightLayer: View {
             if let me = holder {
                 HoldingsStrip(player: me, session: session, size: 15)
             }
-            Text("Tap the bee to send")
+            Text("Tap a bee to send")
                 .font(.fellItalic(15, .subheadline))
                 .foregroundStyle(Theme.muted)
             ScrollView {
