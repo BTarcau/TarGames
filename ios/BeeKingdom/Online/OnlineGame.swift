@@ -167,7 +167,10 @@ final class OnlineGame: Identifiable {
             problem = "That move couldn't be made: \(error)"
             return false
         }
+        // An earlier move's trouble is behind us (a failed save is tried again with this one), and
+        // a Fly shown on the table ahead of the watch check takes a problem to mean this move failed.
         notice = nil
+        problem = nil
         if case .useDie = action, m.state.usesWatches {
             checkingWatches = true
             Task {
