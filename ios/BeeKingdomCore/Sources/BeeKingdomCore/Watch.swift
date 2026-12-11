@@ -107,6 +107,19 @@ extension Engine {
             && followEffects(w.face, seat: seat, cost: cost, in: s).contains(w.effect)
     }
 
+    /// The ones of `watches` that could go off now (`watchCanGoOff` for each, but what a face can
+    /// do when followed is worked out once per face, not once per watch).
+    public func watchesThatCanGoOff(_ watches: [Watch], seat: Int, in s: GameState) -> [Watch] {
+        let cost = rules.followCost
+        guard s.players.indices.contains(seat), s.players[seat].pollen >= cost else { return [] }
+        var open: [Face: [Effect]] = [:]
+        return watches.filter { w in
+            guard stillAimed(w, seat: seat, in: s) else { return false }
+            if open[w.face] == nil { open[w.face] = followEffects(w.face, seat: seat, cost: cost, in: s) }
+            return open[w.face]!.contains(w.effect)
+        }
+    }
+
     /// A climb watch only goes off while its bee is still on the meadow it was set for.
     func stillAimed(_ w: Watch, seat: Int, in s: GameState) -> Bool {
         guard case .advance(let b) = w.effect, let m = w.meadow else { return true }

@@ -163,7 +163,17 @@ final class GameSession: Identifiable {
         isNest(seat) ? Theme.wasp : Color(hexString: hive(seat).color)
     }
 
-    func legal(for seat: Int) -> [Action] { engine.legalActions(in: state, for: seat) }
+    /// The moves open to `seat`. The table asks many times each time it's drawn (the tray, each
+    /// die, each meadow card), and at a full table the list runs to thousands: worked out once
+    /// for the game as it stands.
+    func legal(for seat: Int) -> [Action] {
+        if let known = legalKnown, known.seat == seat, known.state == state { return known.actions }
+        let actions = engine.legalActions(in: state, for: seat)
+        legalKnown = (state, seat, actions)
+        return actions
+    }
+
+    @ObservationIgnored private var legalKnown: (state: GameState, seat: Int, actions: [Action])?
 
     // MARK: - Watches
 
@@ -185,7 +195,7 @@ final class GameSession: Identifiable {
     /// move that changes nothing in any hive or on the table.
     func wastedWarning(_ action: Action, by seat: Int) -> String? {
         guard case .useDie(let i, let effect) = action, state.dice.indices.contains(i),
-              let after = preview(action, by: seat) else { return nil }
+              let after = preview(action, by: seat, isLegal: legal(for: seat).contains(action)) else { return nil }
         let face = state.dice[i].face
         let d = describer
         let p = state.players[seat]
@@ -227,6 +237,8 @@ final class GameSession: Identifiable {
     }
 
     @ObservationIgnored private var usefulFollowsKnown: (state: GameState, seat: Int, actions: [Action])?
+    /// The last choices worked out (`choices(_:seat:steps:)`).
+    @ObservationIgnored var choicesKnown: (state: GameState, seat: Int, actions: [Action], choices: [Choice])?
 
     /// Whether `after` differs from now only in `seat`'s Pollen (and the tallies).
     private func onlyPays(_ after: GameState, seat: Int) -> Bool {
@@ -241,16 +253,19 @@ final class GameSession: Identifiable {
     }
 
     /// The state `action` would lead to, without making the move (for previews).
-    /// A follow in the middle of the wasps' turn is shown without the rest of their turn, which
-    /// would give away dice not yet rolled.
+    /// A follow is shown as that follow only, before the next hive decides: in the middle of the
+    /// wasps' turn the rest of their turn would give away dice not yet rolled, and at a full table
+    /// working out who may follow next, for every follow, was slow.
+    /// A die is shown as its own move only, before anyone follows it or a watch goes off: that
+    /// is what the move brings, and working out the others' follows for every move was slow.
     /// `isLegal`: the action is one of the legal ones (from `legal(for:)`), so it isn't checked
     /// again. Checking a follow means working out every follow, which for each of a thousand
     /// follows in turn took seconds.
     func preview(_ action: Action, by seat: Int, isLegal: Bool = false) -> GameState? {
-        if isSolo, case .follow(let e) = action, isLegal || engine.isLegal(action, in: state, for: seat) {
+        if case .follow(let e) = action, isLegal || engine.isLegal(action, in: state, for: seat) {
             return engine.followed(e, by: seat, in: state)
         }
-        return try? engine.apply(action, by: seat, to: state)
+        return try? engine.apply(action, by: seat, to: state, knownLegal: isLegal, beforeFollows: true)
     }
 
     /// Makes a move. Returns false if the engine refused it.

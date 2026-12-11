@@ -140,6 +140,10 @@ struct PlayScreen: View {
         // (with -strength 0…3 for the nest, -players 2…4, -firstHive 0…4).
         let args = ProcessInfo.processInfo.arguments
         #if DEBUG
+        if let i = args.firstIndex(of: "-stress"), i + 1 < args.count, let n = Int(args[i + 1]) {
+            GameSession.stress(cards: data.cards, games: n)
+            exit(0)
+        }
         if args.contains("-describe-powers") {
             GameSession.printPowerWording(cards: data.cards)
             exit(0)

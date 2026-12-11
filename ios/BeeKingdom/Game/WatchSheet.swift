@@ -25,8 +25,8 @@ struct WatchSheet: View {
     /// Only watches that could go off now are listed (none without Pollen, no grow they can't
     /// afford), so the list never offers a move that couldn't happen.
     private var groups: [(face: Face, rows: [Row])] {
-        let options = session.engine.watchOptions(for: seat, in: session.state)
-            .filter { session.engine.watchCanGoOff($0, seat: seat, in: session.state) }
+        let options = session.engine.watchesThatCanGoOff(session.engine.watchOptions(for: seat, in: session.state),
+                                                         seat: seat, in: session.state)
         return Self.order.compactMap { face in
             var seen = Set<String>()
             let rows = options.filter { $0.face == face }.compactMap { w -> Row? in

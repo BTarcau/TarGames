@@ -208,6 +208,22 @@ struct GameScreen: View {
         .onChange(of: state.followingFace) { followAsList = false; followPage = nil }
         .onChange(of: session.showingNest) { _, showing in if showing { aiming = nil; browsing = nil } }
         .onAppear { session.reduceMotion = reduceMotion }
+        #if DEBUG
+        // -aim N: picks die N up as the table appears and prints how long its moves took to work
+        // out, to measure a game taken from a phone.
+        .onAppear {
+            let args = ProcessInfo.processInfo.arguments
+            guard let k = args.firstIndex(of: "-aim"), k + 1 < args.count, let i = Int(args[k + 1]) else { return }
+            let clock = ContinuousClock()
+            var n = 0
+            let t1 = clock.measure { n = legal.count }
+            var pageCount = 0, choiceCount = 0
+            let t2 = clock.measure { let p = pages(forDie: i); pageCount = p.count; choiceCount = p.reduce(0) { $0 + $1.choices.count } }
+            print("TIMING legal \(n) moves \(t1); pages(forDie: \(i)) \(pageCount) pages \(choiceCount) choices \(t2)")
+            session.thrownTurn = state.turn
+            pick(die: i, at: nil)
+        }
+        #endif
         .onChange(of: reduceMotion) { session.reduceMotion = reduceMotion }
         .sheet(isPresented: waspDieBinding) {
             waspDieSheet
@@ -760,11 +776,14 @@ struct GameScreen: View {
 
     private func dieSheet(_ i: Int, page: String? = nil) -> some View {
         let face = state.dice.indices.contains(i) ? state.dice[i].face : .fly
-        let actions = dieActions(i).filter { page == nil || pageKey($0) == page }
-        let choices = session.choices(actions, seat: viewer) { a in
+        // The whole die's choices are the ones the deck behind already worked out; a card's are
+        // picked from them (worked out by themselves they'd push the deck's out of the session's
+        // memory, and both would be worked out again each time the table is drawn).
+        let choices = session.choices(dieActions(i), seat: viewer) { a in
             if case .useDie(_, let e) = a { return d.steps(e, face: face, seat: viewer) }
             return []
         }
+        .filter { page == nil || pageKey($0.action) == page }
         return ChoicePicker(choices: choices, onPick: { action in
             pickingDie = nil
             use(action, die: i)

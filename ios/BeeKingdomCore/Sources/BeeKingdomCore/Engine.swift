@@ -254,10 +254,17 @@ public struct Engine: Sendable {
     // MARK: - Applying actions
 
     /// The state after `seat` takes `action`. Throws if it isn't legal.
-    public func apply(_ action: Action, by seat: Int, to state: GameState) throws -> GameState {
+    /// `knownLegal`: the action came from `legalActions` for this very state, so it isn't checked
+    /// again. Checking a die's move means working out every move of that die, so previewing each
+    /// of a Fly's thousand moves in turn (to say what it brings) took seconds with the check.
+    /// `beforeFollows`: for a die, stop once its own move is made, before working out who may
+    /// follow it (or whose watch goes off). That means listing every follow open to every other
+    /// hive, so with it a preview of each of a Fly's moves took seconds at a full table.
+    public func apply(_ action: Action, by seat: Int, to state: GameState, knownLegal: Bool = false,
+                      beforeFollows: Bool = false) throws -> GameState {
         if state.isOver { throw EngineError.gameOver }
         guard state.decider == seat || action.isWatch else { throw EngineError.notYourTurn }
-        guard isLegal(action, in: state, for: seat) else { throw EngineError.illegal(action) }
+        guard knownLegal || isLegal(action, in: state, for: seat) else { throw EngineError.illegal(action) }
         var s = state
 
         switch action {
@@ -276,7 +283,9 @@ public struct Engine: Sendable {
             let anyAction = resolve(effect, face: face, ctx: PowerContext(seat: seat, die: i, depth: 0), in: &s)
             checkTarget(&s, actor: seat)
             // Orange Grove: the others follow the action it took, for free.
-            if s.usesWatches {
+            if beforeFollows {
+                break
+            } else if s.usesWatches {
                 fireWatches(anyAction ?? face, free: anyAction != nil, in: &s)
             } else if s.followsAfterTurn {
                 // Online, following after the turn: the others decide then, all of its dice at once.

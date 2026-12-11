@@ -13,6 +13,15 @@ struct Choice: Identifiable {
 extension GameSession {
     /// Turns legal actions into picker choices. `steps` gives each action's path.
     func choices(_ actions: [Action], seat: Int, steps: (Action) -> [String]) -> [Choice] {
+        // The table asks again each time it's drawn while a die is in hand, and a Fly can have
+        // over a thousand moves, each previewed: kept for the game and the moves as they stand.
+        if let known = choicesKnown, known.seat == seat, known.state == state, known.actions == actions { return known.choices }
+        let made = makeChoices(actions, seat: seat, steps: steps)
+        choicesKnown = (state, seat, actions, made)
+        return made
+    }
+
+    private func makeChoices(_ actions: [Action], seat: Int, steps: (Action) -> [String]) -> [Choice] {
         let d = describer
         let paths = actions.map(steps)
         // How many different moves go on from each prefix: a power's own choices count too, so
