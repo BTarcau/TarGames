@@ -149,6 +149,11 @@ struct PlayScreen: View {
             if args[i + 1] == "rules" { showingRules = true } else if args[i + 1] == "walkthrough" { showingWalkthrough = true }
             return
         }
+        // -carryOn opens the saved game straight away, to check a save taken from a phone.
+        if args.contains("-carryOn"), let saved, saved.state.result == nil {
+            session = saved
+            return
+        }
         #endif
         if let i = args.firstIndex(of: "-demo"), i + 1 < args.count {
             let demo = args[i + 1]

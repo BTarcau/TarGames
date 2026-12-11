@@ -123,11 +123,13 @@ enum WatchServer {
         return try await bookCall(path(match, "vote"), Body(key: key, agree: agree))
     }
 
-    /// Tells the phones with the game open that the match changed.
-    static func moved(match: String, key: String) async throws {
-        struct Body: Encodable { var key: String }
+    /// Tells the phones with the game open that the match changed. With `next` (the seat the turn
+    /// went to) and `text`, the server also pushes "your turn" to that seat's phones: Game Center
+    /// sends its own, but it doesn't always show.
+    static func moved(match: String, key: String, next: Int? = nil, text: String? = nil) async throws {
+        struct Body: Encodable { var key: String; var next: Int?; var text: String? }
         struct Ok: Decodable { var ok: Bool }
-        let _: Ok = try await call(path(match, "moved"), body: Body(key: key))
+        let _: Ok = try await call(path(match, "moved"), body: Body(key: key, next: next, text: text))
     }
 
     /// Where this seat's notifications go.

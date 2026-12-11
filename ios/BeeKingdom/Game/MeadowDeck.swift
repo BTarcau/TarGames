@@ -300,8 +300,12 @@ struct MeadowDeck: View {
 /// then, only if there's more to decide, which bee and whether to use the power.
 struct PageMoves: View {
     let choices: [Choice]
-    /// The moves worth offering: a gather that brings in nothing isn't one.
-    private var live: [Choice] { choices.filter(\.doesSomething) }
+    /// The moves worth offering: a gather that brings in nothing isn't one. Worked out once, with
+    /// `paths`: a card can have well over a thousand moves (a Fly with Yarrow Bank on the table),
+    /// and working them out again for every move, every time one was looked up, froze the app.
+    private let live: [Choice]
+    /// Each live move's steps, in the order they're asked.
+    private let paths: [[String]]
     let face: Face?
     let describer: Describer
     /// iPad, under a small card on the table: small buttons one above the other, four at most.
@@ -336,7 +340,28 @@ struct PageMoves: View {
         var id: String { key }
     }
 
-    private var paths: [[String]] { live.map { MoveWords.steps(for: $0, alone: live.count == 1) } }
+    init(choices: [Choice], face: Face?, describer: Describer, stacked: Bool = false, session: GameSession? = nil,
+         slot: (meadow: Int, frame: () -> CGRect?)? = nil, slotCompact: Bool = false, onFlew: @escaping () -> Void = {},
+         onPick: @escaping (Action) -> Void, onList: @escaping () -> Void) {
+        self.choices = choices
+        let live = choices.filter(\.doesSomething)
+        self.live = live
+        self.paths = live.map { MoveWords.steps(for: $0, alone: live.count == 1) }
+        self.face = face
+        self.describer = describer
+        self.stacked = stacked
+        self.session = session
+        self.slot = slot
+        self.slotCompact = slotCompact
+        self.onFlew = onFlew
+        self.onPick = onPick
+        self.onList = onList
+    }
+
+    /// The live moves still open after `path`'s steps.
+    private func stillOpen(after path: [String]) -> [Choice] {
+        live.indices.filter { paths[$0].starts(with: path) }.map { live[$0] }
+    }
 
     private var options: [Option] {
         let k = prefix.count
@@ -465,7 +490,7 @@ struct PageMoves: View {
     /// Where the bee is going, when every move here goes to the same place: "Land on the Lavender Rows flower".
     private var destination: String? {
         // The moves still open after the steps picked so far.
-        let open = live.indices.filter { Array(paths[$0].prefix(prefix.count)) == prefix }.map { live[$0] }
+        let open = stillOpen(after: prefix)
         let places = Set(open.compactMap { c -> String? in
             if case .fly(_, let to, _) = MoveWords.effect(c.action) { return describer.destination(to) }
             return nil
@@ -503,7 +528,7 @@ struct PageMoves: View {
     private func landing(after key: String) -> (point: CGPoint, size: CGFloat)? {
         guard let slot, let frame = slot.frame() else { return nil }
         let path = prefix + [key]
-        let open = live.indices.filter { Array(paths[$0].prefix(path.count)) == path }.map { live[$0] }
+        let open = stillOpen(after: path)
         let places = Set(open.compactMap { c -> Destination? in
             if case .fly(_, let to, _) = MoveWords.effect(c.action) { return to }
             return nil
@@ -544,7 +569,7 @@ struct PageMoves: View {
 
     /// Every move still open sends a bee somewhere, so picking a bee means it leaves.
     private var flying: Bool {
-        let open = live.indices.filter { Array(paths[$0].prefix(prefix.count)) == prefix }.map { live[$0] }
+        let open = stillOpen(after: prefix)
         return !open.isEmpty && open.allSatisfy(\.flies)
     }
 
@@ -553,7 +578,7 @@ struct PageMoves: View {
     /// way on shares, if they share one.
     private func brings(_ option: Option) -> String {
         let path = prefix + [option.key]
-        let open = live.indices.filter { Array(paths[$0].prefix(path.count)) == path }.map { live[$0] }
+        let open = stillOpen(after: path)
         if option.key == "Land on the flower" || option.key == "Join the claim track" {
             let places = Set(open.compactMap { c -> Destination? in
                 if case .fly(_, let to, _) = MoveWords.effect(c.action) { return to }

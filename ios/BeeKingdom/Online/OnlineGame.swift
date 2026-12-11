@@ -312,6 +312,8 @@ final class OnlineGame: Identifiable {
 
     /// What the last send was doing, for the error shown when it fails.
     private var sendStep = ""
+    /// The seat the last send handed the turn to, and their "your turn" words.
+    private var passedTo: (seat: Int, text: String)?
 
     private func send(_ m: OnlineMatch) async throws {
         let data = try m.encoded()
@@ -329,13 +331,20 @@ final class OnlineGame: Identifiable {
             let timeout = max(60, (m.deadline ?? .now).timeIntervalSinceNow)
             sendStep = "passing the turn"
             try await transport.pass(data, in: id, to: next, timeout: timeout, message: message(for: next, in: m))
+            passedTo = (next, message(for: next, in: m))
         } else {
             sendStep = "saving the move"
             try await transport.save(data, in: id)
         }
         problem = nil
-        // Phones watching the game load it again at once.
-        if let key = WatchServer.key(for: id) { Task { try? await WatchServer.moved(match: id, key: key) } }
+        // Phones watching the game load it again at once, and the player whose turn it is now
+        // hears from our server as well as from Game Center.
+        let passed = passedTo
+        passedTo = nil
+        Task {
+            guard let key = await seatKey() else { return }
+            try? await WatchServer.moved(match: id, key: key, next: passed?.seat, text: passed?.text)
+        }
         if let fresh = try? await transport.reload(id) {
             record = fresh
             if fresh.isLocalTurn, match != m { submitAgain = true }

@@ -1,1 +1,4 @@
 /* Bee Kingdom: notifications for online games come from the TarGames server, already worded. */
+
+/* The Remind bell (Game Center shows this to the player the game is waiting on). */
+"REMINDER" = "Your Bee Kingdom game is waiting on you.";

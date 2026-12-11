@@ -292,7 +292,8 @@ final class OnlineHub {
     /// Returns whether to show it (not when that game is already on screen).
     func notified(match: String?) -> Bool {
         guard let match, let g = games.first(where: { $0.id == match }) else { return true }
-        Task { await g.refreshWatchServer() }
+        // It may be "your turn" from the server: the game itself is loaded again too.
+        Task { await g.reload(); await g.refreshWatchServer() }
         return open !== g
     }
 }

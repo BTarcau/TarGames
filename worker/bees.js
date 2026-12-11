@@ -25,7 +25,10 @@
 // POST /bees/matches/:id/news   {key} -> {news: [{id, move, text, time}]}   your watches that went off
 // POST /bees/matches/:id/seen   {key, ids} -> {ok}                    shown: forget them
 // POST /bees/matches/:id/vote   {key, agree} -> {book}                ask/agree to end, or keep playing
-// POST /bees/matches/:id/moved  {key} -> {ok}                         the match changed: tell open phones
+// POST /bees/matches/:id/moved  {key, next?, text?} -> {ok, pushes, sent}
+//                               the match changed: tell open phones; with `next` (a seat) and
+//                               `text`, also push "your turn" to that seat. `pushes`: the server
+//                               can push at all; `sent`: how many of that seat's phones took it.
 // POST /bees/matches/:id/device {key, token, env} -> {ok}             for pushes
 // GET  /bees/matches/:id/live   WebSocket: {"changed": "book"|"match"|"news", book}
 //
@@ -93,7 +96,7 @@ export class BeeGame {
     if (action === 'news') return json({ news: (await this.ctx.storage.get('news:' + seat)) || [] });
     if (action === 'seen') return this.seen(seat, b);
     if (action === 'vote') return this.vote(meta, seat, b);
-    if (action === 'moved') { this.broadcast('match', meta); return json({ ok: true }); }
+    if (action === 'moved') return this.moved(meta, seat, b);
     if (action === 'device') return this.device(meta, seat, b);
     return json({ error: 'Not found.' }, 404);
   }
@@ -195,6 +198,24 @@ export class BeeGame {
     return json({ book: this.book(meta) });
   }
 
+  // The holder's phone saved a move. Phones with the game open load it again; and when the turn
+  // went to another seat, that seat's phones get "your turn" from here too. Game Center sends its
+  // own, but it doesn't always show (builds 10 and 11: often only the icon number changed).
+  async moved(meta, seat, b) {
+    this.broadcast('match', meta);
+    const pushes = this.canPush();
+    let sent = 0;
+    const next = Number.isInteger(b.next) ? b.next : -1;
+    const text = clean(b.text, 200);
+    if (pushes && text && next !== seat && meta.seats[next]) {
+      // The same id as the app's own "your turn" for this match, so the two never stack up.
+      sent = await this.push(meta, [next], text, { turn: true }, ('turn-' + meta.id).slice(0, 64));
+    }
+    return json({ ok: true, pushes, sent });
+  }
+
+  canPush() { return !!(this.env.APNS_KEY && this.env.APNS_KEY_ID && this.env.APNS_TEAM_ID); }
+
   async device(meta, seat, b) {
     if (!addDevice(meta.seats[seat], b)) return json({ error: 'Not a device token.' }, 400);
     await this.ctx.storage.put('meta', meta);
@@ -224,15 +245,17 @@ export class BeeGame {
   webSocketClose(ws, code) { try { ws.close(code, 'bye'); } catch { } }
   webSocketError() { }
 
-  async push(meta, seats, text, extra = {}) {
-    if (!text || !this.env.APNS_KEY || !this.env.APNS_KEY_ID || !this.env.APNS_TEAM_ID) return;
-    let changed = false;
+  // Returns how many phones Apple accepted it for.
+  async push(meta, seats, text, extra = {}, collapse = null) {
+    if (!text || !this.canPush()) return 0;
+    let changed = false, sent = 0;
     for (const seat of seats) {
       const s = meta.seats[seat];
       if (!s) continue;
       for (const d of [...(s.devices || [])]) {
         const payload = { aps: { alert: { title: 'Bee Kingdom', body: text }, sound: 'default', 'thread-id': meta.id }, match: meta.id, ...extra };
-        const status = await sendPush(this.env, d, payload);
+        const status = await sendPush(this.env, d, payload, collapse);
+        if (status === 200) sent++;
         if (status === 410 || status === 400) { s.devices = s.devices.filter(x => x.token !== d.token); changed = true; }
       }
     }
@@ -242,6 +265,7 @@ export class BeeGame {
       for (const [i, s] of meta.seats.entries()) if (s && latest.seats[i]) latest.seats[i].devices = s.devices;
       await this.ctx.storage.put('meta', latest);
     }
+    return sent;
   }
 }
 
@@ -330,7 +354,7 @@ async function apnsJWT(env) {
   return cachedJWT.token;
 }
 
-async function sendPush(env, device, payload) {
+async function sendPush(env, device, payload, collapse = null) {
   try {
     const host = device.env === 'sandbox' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
     const res = await fetch(`https://${host}/3/device/${device.token}`, {
@@ -338,7 +362,8 @@ async function sendPush(env, device, payload) {
       headers: {
         authorization: 'bearer ' + await apnsJWT(env),
         'apns-topic': TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10',
-        'content-type': 'application/json'
+        'content-type': 'application/json',
+        ...(collapse ? { 'apns-collapse-id': collapse } : {})
       },
       body: JSON.stringify(payload)
     });

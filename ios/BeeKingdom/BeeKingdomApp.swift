@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 // Into Bee Kingdom, wherever the app was.
                 UserDefaults.standard.set(TGGame.bees.rawValue, forKey: "tg-game")
                 hub.open(id: match)
-                if let g = hub.open { Task { await g.refreshWatchServer() } }
+                if let g = hub.open { Task { await g.reload(); await g.refreshWatchServer() } }
             }
             finish.call()
         }

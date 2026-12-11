@@ -39,7 +39,7 @@ extension GameSession {
                 return Step.words(step)
             }
             guard seen.insert(reads).inserted else { return nil }
-            let outcome = preview(a, by: seat).map { d.outcome(for: seat, from: state, to: $0) } ?? ""
+            let outcome = preview(a, by: seat, isLegal: true).map { d.outcome(for: seat, from: state, to: $0) } ?? ""
             return Choice(id: i, action: a, path: path, outcome: outcome)
         }
     }

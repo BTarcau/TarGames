@@ -214,12 +214,19 @@ final class GameSession: Identifiable {
     /// already leaves out follows that change nothing; this also leaves out any whose only change
     /// is the Pollen paid, so a follow is never offered for nothing.
     func usefulFollows(for seat: Int) -> [Action] {
-        legal(for: seat).filter { a in
+        // Asked several times each time the table is drawn, and a Fly can have over a thousand
+        // ways to copy it: worked out once for the game as it stands.
+        if let known = usefulFollowsKnown, known.seat == seat, known.state == state { return known.actions }
+        let actions = legal(for: seat).filter { a in
             guard case .follow = a else { return false }
-            guard let after = preview(a, by: seat) else { return true }
+            guard let after = preview(a, by: seat, isLegal: true) else { return true }
             return !onlyPays(after, seat: seat)
         }
+        usefulFollowsKnown = (state, seat, actions)
+        return actions
     }
+
+    @ObservationIgnored private var usefulFollowsKnown: (state: GameState, seat: Int, actions: [Action])?
 
     /// Whether `after` differs from now only in `seat`'s Pollen (and the tallies).
     private func onlyPays(_ after: GameState, seat: Int) -> Bool {
@@ -236,8 +243,11 @@ final class GameSession: Identifiable {
     /// The state `action` would lead to, without making the move (for previews).
     /// A follow in the middle of the wasps' turn is shown without the rest of their turn, which
     /// would give away dice not yet rolled.
-    func preview(_ action: Action, by seat: Int) -> GameState? {
-        if isSolo, case .follow(let e) = action, engine.isLegal(action, in: state, for: seat) {
+    /// `isLegal`: the action is one of the legal ones (from `legal(for:)`), so it isn't checked
+    /// again. Checking a follow means working out every follow, which for each of a thousand
+    /// follows in turn took seconds.
+    func preview(_ action: Action, by seat: Int, isLegal: Bool = false) -> GameState? {
+        if isSolo, case .follow(let e) = action, isLegal || engine.isLegal(action, in: state, for: seat) {
             return engine.followed(e, by: seat, in: state)
         }
         return try? engine.apply(action, by: seat, to: state)
