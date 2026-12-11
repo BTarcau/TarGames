@@ -152,14 +152,22 @@ enum WatchServer {
         return URLSession.shared.webSocketTask(with: comps.url!)
     }
 
-    /// Debug builds get their pushes from Apple's sandbox.
-    private static var pushEnvironment: String {
+    /// Which of Apple's push services this build's token belongs to. A build installed from the
+    /// Mac (debug or release) is signed for development and gets sandbox pushes; TestFlight and
+    /// App Store builds get production ones. The signing profile inside the app says which; App
+    /// Store builds carry none.
+    private static let pushEnvironment: String = {
+        if let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+           let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .isoLatin1),
+           let key = text.range(of: "<key>aps-environment</key>") {
+            return text[key.upperBound...].prefix(80).contains("development") ? "sandbox" : "production"
+        }
         #if DEBUG
-        "sandbox"
+        return "sandbox"
         #else
-        "production"
+        return "production"
         #endif
-    }
+    }()
 
     // MARK: Plumbing
 
