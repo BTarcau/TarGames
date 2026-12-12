@@ -101,20 +101,25 @@ struct TurnTray: View {
         .overlay(alignment: .top) {
             if !side { Capsule().fill(Theme.Card.honeyLine.opacity(0.6)).frame(width: 40, height: 4).padding(.top, 5) }
         }
-        // What each face of the die is for floats above the tray until a die is picked.
+        // What each face of the die is for floats above the tray until the dice are thrown.
         .overlay(alignment: .top) {
-            // Only for everyone's first turn: after that it would cover the table every turn, and
-            // How to play (in the game menu) and the die in hand say what each face does.
-            if showsLegend && needsThrow && !deckOpen && state.turn <= state.players.count {
-                DiceLegend(describer: session.describer)
-                    .padding(.horizontal, side ? 0 : 12)
-                    .fixedSize(horizontal: false, vertical: true)
-                    // A zero-high frame on the tray's top edge: the legend hangs up from it.
-                    .frame(height: 0, alignment: .bottom)
-                    .offset(y: -10)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
+            ZStack(alignment: .top) {
+                // Only for everyone's first turn: after that it would cover the table every turn, and
+                // How to play (in the game menu) and the die in hand say what each face does.
+                if showsLegend && needsThrow && inTheAir.isEmpty && !deckOpen && state.turn <= state.players.count {
+                    DiceLegend(describer: session.describer)
+                        .padding(.horizontal, side ? 0 : 12)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // A zero-high frame on the tray's top edge: the legend hangs up from it.
+                        .frame(height: 0, alignment: .bottom)
+                        .offset(y: -10)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
             }
+            // Gone the moment the dice leave the tray, not once they've landed. Only the legend
+            // fades with it: the dice themselves leave the tray at once.
+            .animation(.easeOut(duration: 0.15), value: inTheAir.isEmpty)
         }
         .animation(.easeOut(duration: 0.25), value: showsLegend)
     }

@@ -2,7 +2,7 @@ import SwiftUI
 import BeeKingdomCore
 
 /// Shown above the tray while this turn's dice wait to be thrown: each face of the die and what
-/// it's for. It fades away as soon as the throw starts.
+/// it's for. It fades away the moment the dice leave the tray.
 struct DiceLegend: View {
     let describer: Describer
     @Environment(\.dynamicTypeSize) private var typeSize
