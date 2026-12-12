@@ -7,6 +7,11 @@ Some are real recordings instead, from Kenney's free packs (kenney.nl, CC0), cho
 design/sound-picker: the dice (die-1…die-6.wav, single clacks cut from "Casino Audio"), step
 ("Impact Sounds", impactWood_light_000) and turn ("Interface Sounds", confirmation_001).
 
+Nectar and pollen are Freesound recordings (CC0), kept in design/sound-picker/orig/ and cut here
+with ffmpeg: nectar, "Water Drip Free" by AardsReal (freesound.org/s/842164), whole; pollen,
+"Plant_C4_01" by scholzi982 (freesound.org/s/566192), just its last 0.35 s, where the shake is.
+Both are quiet recordings, so they're brought up to the same peak as the other sounds.
+
 buzz   a bee flying to a meadow
 claim  a seal pressed down, then a little bell
 win    a rising run of bells
@@ -116,9 +121,25 @@ def turn():
     return track
 
 
+def recording(name, source, start=None, end=None, peak_db=-2.0):
+    """Cut a recording with ffmpeg (short fades so it doesn't click), mono 44.1 kHz, at `peak_db`."""
+    import subprocess
+    src = os.path.join(os.path.dirname(__file__), "sound-picker", "orig", source)
+    cut = (["-ss", str(start)] if start is not None else []) + (["-to", str(end)] if end is not None else [])
+    fades = "afade=t=in:d=0.02,areverse,afade=t=in:d=0.06,areverse"
+    probe = subprocess.run(["ffmpeg", "-i", src, *cut, "-ac", "1", "-af", fades + ",volumedetect", "-f", "null", "-"],
+                           capture_output=True, text=True).stderr
+    top = float(probe.split("max_volume: ")[1].split(" dB")[0])
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, *cut, "-ac", "1", "-ar", "44100",
+                    "-af", f"{fades},volume={peak_db - top}dB", "-c:a", "pcm_s16le",
+                    os.path.join(OUT, name + ".wav")], check=True)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     save("buzz", buzz(), peak=0.5)
     save("claim", claim())
     save("win", win())
+    recording("nectar", "nectar-water-drip-AardsReal-842164.mp3")
+    recording("pollen", "pollen-plant-shaken-scholzi982-566192.mp3", start=1.15, end=1.5)
     print("wrote", sorted(os.listdir(OUT)))

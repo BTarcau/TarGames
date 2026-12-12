@@ -24,6 +24,9 @@ final class GameSession: Identifiable {
     private(set) var winTick = 0
     /// A bee stepped along a claim track (for the step sound).
     private(set) var stepTick = 0
+    /// Someone gained nectar (a drip) or pollen (flowers shaken), for their sounds.
+    private(set) var nectarTick = 0
+    private(set) var pollenTick = 0
     /// The latest claim, for the seal stamped on the table; set with `claimTick`.
     private(set) var lastClaim: Claim?
 
@@ -50,6 +53,13 @@ final class GameSession: Identifiable {
         } else if stepped {
             stepTick += 1
         }
+    }
+
+    /// Bumps `nectarTick` or `pollenTick` if anyone has more of it than before.
+    private func noteGains(_ before: GameState, _ after: GameState) {
+        let seats = after.players.indices.filter { before.players.indices.contains($0) }
+        if seats.contains(where: { after.players[$0].nectar > before.players[$0].nectar }) { nectarTick += 1 }
+        if seats.contains(where: { after.players[$0].pollen > before.players[$0].pollen }) { pollenTick += 1 }
     }
 
     /// The turn whose dice this phone has thrown on screen. The engine rolls when a turn starts;
@@ -336,6 +346,7 @@ final class GameSession: Identifiable {
 
         if (after.turn != before.turn || isReroll(action)) && nestEvents.isEmpty { rollTick += 1 }
         noteClaims(before, after)
+        noteGains(before, after)
         if after.result != nil && before.result == nil {
             winTick += 1
             if savesToDisk && showsNest { recordFinish(after, seat: ownerSeat, gameID: UUID().uuidString) }
@@ -423,6 +434,7 @@ final class GameSession: Identifiable {
         if after.turn != before.turn || after.dice.map(\.face) != before.dice.map(\.face) && after.turn == before.turn && !after.dice.isEmpty
             && new.contains(where: { isReroll($0.action) }) { rollTick += 1 }
         noteClaims(before, after)
+        noteGains(before, after)
         if after.result != nil && before.result == nil { winTick += 1 }
         // Counted once per match, however often the finished game is opened again.
         if after.result != nil, let online { recordFinish(after, seat: online.localSeat, gameID: "online:" + online.id) }

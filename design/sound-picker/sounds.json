@@ -1,216 +1,42 @@
 [
  {
-  "key": "buzz",
-  "title": "Buzz",
-  "when": "A bee flies from the die to a meadow.",
+  "key": "pollen",
+  "title": "Pollen, trimmed",
+  "when": "A player gains pollen: the plant shaken, cut down to its loud ending.",
   "items": [
    {
-    "key": "buzz-new",
-    "name": "New: longer, fading out",
-    "src": "made here",
-    "secs": 1.9
+    "key": "pollen-cut-a",
+    "name": "Just the shake",
+    "src": "trimmed from scholzi982's recording (CC0)",
+    "secs": 0.35
    },
    {
-    "key": "buzz-old",
-    "name": "The one on your phones now",
-    "src": "made here",
-    "secs": 0.8
+    "key": "pollen-cut-b",
+    "name": "A little rustle, then the shake",
+    "src": "trimmed from scholzi982's recording (CC0)",
+    "secs": 0.55
+   },
+   {
+    "key": "pollen-fs-5",
+    "name": "The whole recording, as you picked it",
+    "src": "Freesound, scholzi982 (CC0)",
+    "secs": 1.5,
+    "url": "https://cdn.freesound.org/previews/566/566192_5547093-lq.mp3",
+    "page": "https://freesound.org/people/scholzi982/sounds/566192/"
    }
   ]
  },
  {
-  "key": "step",
-  "title": "Step",
-  "when": "A bee climbs one space up a claim track.",
+  "key": "nectar",
+  "title": "Nectar",
+  "when": "A player gains nectar: a drip. Your pick, here to hear the two side by side.",
   "items": [
    {
-    "key": "step-a",
-    "name": "Light wood knock",
-    "src": "Kenney Impact",
-    "secs": 0.3
-   },
-   {
-    "key": "step-b",
-    "name": "Light wood knock, softer",
-    "src": "Kenney Impact",
-    "secs": 0.3
-   },
-   {
-    "key": "step-c",
-    "name": "Wooden footstep",
-    "src": "Kenney Impact",
-    "secs": 0.2
-   },
-   {
-    "key": "step-d",
-    "name": "Book set down",
-    "src": "Kenney RPG",
-    "secs": 0.3
-   },
-   {
-    "key": "step-e",
-    "name": "Small tick",
-    "src": "Kenney Interface",
-    "secs": 0.0
-   },
-   {
-    "key": "step-f",
-    "name": "Leather drop",
-    "src": "Kenney RPG",
-    "secs": 0.4
-   },
-   {
-    "key": "step-now",
-    "name": "The one on your phones now",
-    "src": "made here",
-    "secs": 0.1
-   }
-  ]
- },
- {
-  "key": "claim",
-  "title": "Claim",
-  "when": "A meadow is claimed: the seal is stamped.",
-  "items": [
-   {
-    "key": "claim-a",
-    "name": "Book shut",
-    "src": "Kenney RPG",
-    "secs": 0.2
-   },
-   {
-    "key": "claim-b",
-    "name": "Book shut, then a small bell",
-    "src": "Kenney RPG + Impact",
-    "secs": 0.4
-   },
-   {
-    "key": "claim-c",
-    "name": "Heavy wood knock, then glass",
-    "src": "Kenney Impact + Interface",
-    "secs": 0.8
-   },
-   {
-    "key": "claim-d",
-    "name": "Wooden plank thump",
-    "src": "Kenney Impact",
-    "secs": 0.8
-   },
-   {
-    "key": "claim-e",
-    "name": "Metal latch",
-    "src": "Kenney RPG",
-    "secs": 0.3
-   },
-   {
-    "key": "claim-f",
-    "name": "Heavy bell",
-    "src": "Kenney Impact",
-    "secs": 1.5
-   },
-   {
-    "key": "claim-now",
-    "name": "The one on your phones now",
-    "src": "made here",
-    "secs": 1.3
-   }
-  ]
- },
- {
-  "key": "win",
-  "title": "Win",
-  "when": "Someone wins the game.",
-  "items": [
-   {
-    "key": "win-a",
-    "name": "Pizzicato strings",
-    "src": "Kenney Jingles",
-    "secs": 1.3
-   },
-   {
-    "key": "win-b",
-    "name": "Pizzicato strings, short",
-    "src": "Kenney Jingles",
-    "secs": 1.1
-   },
-   {
-    "key": "win-c",
-    "name": "Steel drum",
-    "src": "Kenney Jingles",
-    "secs": 1.6
-   },
-   {
-    "key": "win-d",
-    "name": "Steel drum, rising",
-    "src": "Kenney Jingles",
-    "secs": 1.4
-   },
-   {
-    "key": "win-e",
-    "name": "Saxophone",
-    "src": "Kenney Jingles",
-    "secs": 1.7
-   },
-   {
-    "key": "win-f",
-    "name": "Heavy bell, rung twice",
-    "src": "Kenney Impact",
-    "secs": 1.9
-   },
-   {
-    "key": "win-now",
-    "name": "The one on your phones now",
-    "src": "made here",
-    "secs": 2.2
-   }
-  ]
- },
- {
-  "key": "turn",
-  "title": "Your turn",
-  "when": "It becomes your turn in an online game.",
-  "items": [
-   {
-    "key": "turn-a",
-    "name": "Soft confirm",
-    "src": "Kenney Interface",
-    "secs": 0.3
-   },
-   {
-    "key": "turn-b",
-    "name": "Two-note confirm",
-    "src": "Kenney Interface",
-    "secs": 0.5
-   },
-   {
-    "key": "turn-c",
-    "name": "Rising confirm",
-    "src": "Kenney Interface",
-    "secs": 0.5
-   },
-   {
-    "key": "turn-d",
-    "name": "Glass ring",
-    "src": "Kenney Interface",
-    "secs": 0.7
-   },
-   {
-    "key": "turn-e",
-    "name": "Small bell",
-    "src": "Kenney Impact",
-    "secs": 0.3
-   },
-   {
-    "key": "turn-f",
-    "name": "Strings, two notes",
-    "src": "Kenney Jingles",
-    "secs": 0.5
-   },
-   {
-    "key": "turn-now",
-    "name": "The one on your phones now",
-    "src": "made here",
-    "secs": 1.2
+    "key": "nectar-pick",
+    "name": "Water drip",
+    "src": "Freesound, AardsReal (CC0)",
+    "secs": 0.7,
+    "page": "https://freesound.org/people/AardsReal/sounds/842164/"
    }
   ]
  }

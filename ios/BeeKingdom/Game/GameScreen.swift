@@ -48,6 +48,8 @@ struct GameFlowView: View {
             if session.showingNest { Sound.dice([(0, 0.6), (0.07, 0.4), (0.16, 0.25)]) }
         }
         .onChange(of: session.stepTick) { Sound.step.play() }
+        .onChange(of: session.nectarTick) { Sound.nectar.play() }
+        .onChange(of: session.pollenTick) { Sound.pollen.play() }
         .onChange(of: session.claimTick) { Sound.claim.play() }
         .onChange(of: session.winTick) { Sound.win.play() }
     }

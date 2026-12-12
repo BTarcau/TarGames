@@ -2,12 +2,13 @@ import AVFoundation
 import SwiftUI
 
 /// Bee Kingdom's sounds (made by design/make-sounds.py; the dice, step and turn are real
-/// recordings by Kenney, kenney.nl, CC0). They play as "ambient" audio: quiet
+/// recordings by Kenney, kenney.nl, CC0; nectar's drip and pollen's shaken plant are Freesound
+/// recordings by AardsReal and scholzi982, CC0, see design/make-sounds.py). They play as "ambient" audio: quiet
 /// when the ring switch is on silent, and mixed with any music playing. Off with the Sound switch
 /// in the game menu (`Sound.isOn`).
 @MainActor
 enum Sound: String, CaseIterable {
-    case die, buzz, step, claim, win, turn
+    case die, buzz, step, claim, win, turn, nectar, pollen
 
     static let key = "beeKingdom.sound"
     static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
