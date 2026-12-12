@@ -64,7 +64,7 @@ struct OnlineLobbyView: View {
             }
             .paperConfirm("Remove this game?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                           message: removing?.isFinished == false
-                              ? "You leave the game for good and it goes from your list. Anyone else in it carries on, and the game passes for you."
+                              ? "You leave the game and it goes from your list. Anyone else in it carries on, and the game passes for you. If it was a mistake, someone still playing can give you a code to get back in."
                               : "It goes from your list of online games. This can't be undone.",
                           confirm: "Remove", cancel: "Keep it") {
                 if let g = removing { Task { await hub.remove(g) } }
@@ -269,8 +269,12 @@ struct InviteScreen: UIViewControllerRepresentable {
 
 /// Online: who the game is waiting on, how long they have, and ways to nudge them.
 struct OnlineBar: View {
+    @Environment(OnlineHub.self) private var hub
     let game: OnlineGame
     @State private var reminded: Set<Int> = []
+    @State private var confirmBringBack = false
+    @State private var bringingBack = false
+    @State private var bringBackProblem: String?
 
     var body: some View {
         let s = game.session.state
@@ -293,6 +297,7 @@ struct OnlineBar: View {
                 }
             }
             if let vote = game.endVote { endVoteRow(vote) }
+            if !game.isFinished, !game.leftSeats.isEmpty { leftRow }
             if !game.isSetUp {
                 Label(game.openSeats.count == 1 ? "Waiting for 1 more player to join" : "Waiting for \(game.openSeats.count) more players to join",
                       systemImage: "hourglass").font(.fell(16, .subheadline))
@@ -339,6 +344,10 @@ struct OnlineBar: View {
                         .accessibilityHint("Write \(name) a message that it's their go")
                     }
                 }
+            } else if s.decider == game.localSeat, !game.isLocalTurn, !game.openSeats.isEmpty {
+                // A moved game, waiting a little for the player coming back before it carries on.
+                Label("Your game carries on as soon as \(openNames) \(game.openSeats.count == 1 ? "joins" : "join") with the code, or in \(Int(OnlineHub.rejoinWait / 60)) minutes if they don't.",
+                      systemImage: "hourglass").font(.fell(16, .subheadline))
             } else if s.decider == game.localSeat, let deadline = game.deadline, s.phase == .playing {
                 Countdown(deadline: deadline, prefix: "Your turn ends by itself in")
             }
@@ -370,6 +379,54 @@ struct OnlineBar: View {
         .foregroundStyle(Theme.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
         .paperPanel()
+        // A system alert: the bar sits inside the scrolling table, where a paper one would be cut off.
+        .alert("Let \(leftNames) back in?", isPresented: $confirmBringBack) {
+            Button("Get a code") {
+                Task {
+                    bringingBack = true
+                    defer { bringingBack = false }
+                    do { try await hub.bringBack(game); bringBackProblem = nil }
+                    catch { bringBackProblem = error.localizedDescription }
+                }
+            }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("Game Center can't put someone back into a game they left, so the game moves to a new one, just as it is now, with a code for \(leftNames) to join. Everyone still playing moves with it by themselves.")
+        }
+    }
+
+    private var leftNames: String { ListFormatter.localizedString(byJoining: game.leftSeats.map { game.session.names[$0] }) }
+    private var openNames: String { ListFormatter.localizedString(byJoining: game.openSeats.map { game.session.names[$0] }) }
+
+    /// Someone left (removed the game, maybe by mistake): the phone holding the game can give them
+    /// a code to get back in.
+    private var leftRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("\(leftNames) left the game, so it plays for them. Left by mistake? You can give them a code to get back in.",
+                  systemImage: "person.crop.circle.badge.xmark")
+                .font(.fell(16, .subheadline))
+                .fixedSize(horizontal: false, vertical: true)
+            if let bringBackProblem {
+                Text(bringBackProblem).font(.fellItalic(15, .footnote)).foregroundStyle(Theme.accent)
+            }
+            if game.canBringBack {
+                Button {
+                    confirmBringBack = true
+                } label: {
+                    HStack(spacing: 8) {
+                        if bringingBack { ProgressView() }
+                        Label("Let \(leftNames) back in", systemImage: "arrow.uturn.backward.circle")
+                    }
+                }
+                .buttonStyle(PaperButtonStyle(kind: .outline))
+                .disabled(bringingBack)
+                .accessibilityHint("Moves the game to a new one with a code for them to join")
+            } else {
+                Text("You can make the code when it's your turn.")
+                    .font(.fellItalic(15, .footnote))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
     }
 
     /// Someone asked to end the game: this player's answer, or who it's still waiting on.

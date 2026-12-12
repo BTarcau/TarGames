@@ -190,11 +190,40 @@ public struct OnlineMatch: Codable, Hashable, Sendable {
     /// Moves (counted as `moves` was before them) made while the watch server couldn't be
     /// reached, so no watches went off for them.
     public var unwatched: [Int]? = nil
+    /// A game moved to a new match so someone who left could get back in (Game Center never lets
+    /// a player who quit back into the same match): each seat's player ID there, since the new
+    /// match lists its players in the order they joined, not by seat.
+    public var seatPlayers: [String?]? = nil
+    /// Seats of the moved game that whoever joins with the code may take, whatever their player ID
+    /// (the players who had left).
+    public var reopened: [Int]? = nil
+    /// This game carries on in a new match, joined with this code: nobody plays this one any more.
+    public var movedTo: String? = nil
 
     public var isEndedEarly: Bool { endedEarly == true }
     public var isFinished: Bool { state.isOver || isEndedEarly }
 
     public static let recentKept = 40
+
+    /// Where each seat's player is in a match's list of `players` (their IDs, in the match's
+    /// order; nil for a seat nobody has taken yet). A game that never moved keeps the match's
+    /// order. A moved one finds each seat's player by ID; anyone else who joined takes the
+    /// reopened seats, in the order they're listed, so every phone works out the same seats.
+    public func places(of players: [String?]) -> [Int?] {
+        guard let seats = seatPlayers, seats.count == players.count else { return players.indices.map { $0 } }
+        var place = [Int?](repeating: nil, count: seats.count)
+        var taken = Set<Int>()
+        for (seat, id) in seats.enumerated() {
+            guard let id, let i = players.indices.first(where: { players[$0] == id && !taken.contains($0) }) else { continue }
+            place[seat] = i
+            taken.insert(i)
+        }
+        var free = (reopened ?? []).filter { seats.indices.contains($0) && place[$0] == nil }
+        for i in players.indices where players[i] != nil && !taken.contains(i) && !free.isEmpty {
+            place[free.removeFirst()] = i
+        }
+        return place
+    }
 
     public init(state: GameState, names: [String], now: Date) {
         self.state = state

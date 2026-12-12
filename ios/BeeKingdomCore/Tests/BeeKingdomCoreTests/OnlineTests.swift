@@ -382,3 +382,28 @@ func onPollenFlowers(_ engine: Engine, _ s: GameState) throws -> GameState {
     }
     return s
 }
+
+// MARK: - Moved to a new match, so someone who left can get back in
+
+@Test func aGameThatNeverMovedKeepsTheMatchsOrder() {
+    let m = newTestMatch(Engine(cards: cardSet))
+    #expect(m.places(of: ["a", nil, "c"]) == [0, 1, 2])
+}
+
+@Test func aMovedGameFindsEachSeatByPlayer() throws {
+    var m = newTestMatch(Engine(cards: cardSet))
+    m.seatPlayers = ["ann", "bob", "cy"]
+    m.reopened = [2]
+    // Bob made the code; Cy (who left) and Ann haven't joined yet.
+    #expect(m.places(of: ["bob", nil, nil]) == [nil, 0, nil])
+    // Cy came back on another Game Center account: the reopened seat is theirs, not Ann's.
+    #expect(m.places(of: ["bob", "cy2", nil]) == [nil, 0, 1])
+    #expect(m.places(of: ["bob", "cy2", "ann"]) == [2, 0, 1])
+    // On the same account, in any order.
+    #expect(m.places(of: ["bob", "ann", "cy"]) == [1, 0, 2])
+    // A stranger with the code can't take a seat that wasn't reopened.
+    #expect(m.places(of: ["bob", "cy", "zed"]) == [nil, 0, 1])
+    // Encoded and back.
+    let back = try OnlineMatch.decoded(from: m.encoded())
+    #expect(back.seatPlayers == m.seatPlayers && back.reopened == [2])
+}

@@ -16,7 +16,13 @@ import BeeKingdomCore
 @MainActor @Observable
 final class OnlineGame: Identifiable {
     let session: GameSession
+    /// The match by game seat: as Game Center has it, except in a game that moved to a new match
+    /// (see `OnlineMatch.seatPlayers`), where a seat nobody has taken yet shows as waiting.
     private(set) var record: MatchRecord
+    /// The match as Game Center has it (the order players joined in), for the saved list.
+    private(set) var transportRecord: MatchRecord
+    /// Each game seat's place in Game Center's list (nil: not joined yet).
+    private var places: [Int?] = []
     private(set) var match: OnlineMatch?
     /// Everyone's watches and the vote to end, as the watch server has them.
     private(set) var book: WatchServer.Book?
@@ -37,6 +43,8 @@ final class OnlineGame: Identifiable {
     private(set) var isLive = false
     /// Everyone agreed to end the game: the hub takes it off the list.
     var onErased: (() -> Void)?
+    /// The game moved to a new match (someone made a code to let a player back in): join it with this code.
+    var onMoved: ((String) -> Void)?
     /// Anything changed, for the hub's list and badge.
     var onChange: (() -> Void)?
 
@@ -53,7 +61,9 @@ final class OnlineGame: Identifiable {
     var deadline: Date? { match?.deadline }
     var isSetUp: Bool { match != nil }
     var joinCode: String? { match?.joinCode }
-    var isFinished: Bool { record.isOver || match?.isFinished == true }
+    var isFinished: Bool { record.isOver || match?.isFinished == true || isMoved }
+    /// Carries on in a new match: this one is only waiting to be left.
+    var isMoved: Bool { match?.movedTo != nil }
     var isEndedEarly: Bool { match?.isEndedEarly == true }
 
     private var ticker: Task<Void, Never>?
@@ -62,6 +72,8 @@ final class OnlineGame: Identifiable {
 
     init(record: MatchRecord, transport: MatchTransport, cards: CardSet, startingHive: String? = nil) {
         self.record = record
+        self.transportRecord = record
+        self.places = record.participants.indices.map { $0 }
         self.id = record.id
         self.transport = transport
         self.engine = Engine(cards: cards)
@@ -97,7 +109,8 @@ final class OnlineGame: Identifiable {
     }
 
     private func load(_ r: MatchRecord) {
-        record = r
+        transportRecord = r
+        arrange(r, by: match)
         if r.data.isEmpty {
             // Nobody has set the game up yet: the player who started it does, on their turn.
             if r.isLocalTurn { setUp() }
@@ -113,6 +126,8 @@ final class OnlineGame: Identifiable {
                 : "This game can't be read."
             return
         }
+        arrange(r, by: decoded)
+        let r = record
         // While this phone holds the game its own copy is the latest: a copy from the network
         // with fewer moves (sent before this phone's last move was saved) doesn't replace it.
         if r.isLocalTurn, let current = match, decoded.moves < current.moves {
@@ -120,12 +135,51 @@ final class OnlineGame: Identifiable {
         } else {
             match = decoded
         }
+        if let code = match?.movedTo {
+            problem = nil
+            publish()
+            onChange?()
+            onMoved?(code)
+            return
+        }
+        if r.localSeat == nil, match?.seatPlayers != nil {
+            problem = "You don't have a seat in this game."
+        }
         // The game is on another phone now, so whatever went wrong sending from here is over.
         if !r.isLocalTurn && !sending { problem = nil }
-        if r.isLocalTurn, hostStep() { Task { await submit() } }
+        if r.isLocalTurn, hostStep() || needsHandOff { Task { await submit() } }
         if isEndedEarly || (r.isOver && match?.isEndedEarly == true) { onErased?() }
         publish()
         onChange?()
+    }
+
+    /// `record`: Game Center's match by game seat (see `OnlineMatch.places(of:)`).
+    private func arrange(_ r: MatchRecord, by m: OnlineMatch?) {
+        let p = m?.places(of: r.participants.map(\.playerID)) ?? r.participants.indices.map { $0 }
+        places = p
+        guard m?.seatPlayers != nil else { record = r; return }
+        var out = r
+        out.participants = p.map { i in
+            i.map { r.participants[$0] } ?? MatchParticipant(playerID: nil, name: nil, status: .waiting, isLocal: false, lastTurn: nil)
+        }
+        out.currentSeat = r.currentSeat.flatMap { c in p.firstIndex { $0 == c } }
+        record = out
+    }
+
+    /// Where Game Center lists `seat`'s player. A seat nobody has taken yet (in a moved game)
+    /// gets Game Center's next free place, which whoever joins next fills.
+    private func transportSeat(_ seat: Int) -> Int? {
+        if places.indices.contains(seat), let i = places[seat] { return i }
+        let parts = transportRecord.participants
+        return parts.indices.first { i in parts[i].playerID == nil && !places.contains { $0 == i } }
+    }
+
+    /// In a moved game Game Center's turn can reach a phone whose player isn't deciding (they
+    /// just joined, or a turn timed out): hand it on to whoever is.
+    private var needsHandOff: Bool {
+        guard let m = match, m.seatPlayers != nil, !m.isFinished, record.isLocalTurn,
+              let d = m.state.decider else { return false }
+        return d != localSeat
     }
 
     private func setUp() {
@@ -320,17 +374,17 @@ final class OnlineGame: Identifiable {
         if m.isEndedEarly {
             // No winner: every seat counts as tied with Game Center. Then it comes off everyone's list.
             sendStep = "ending the game"
-            try await transport.end(data, in: id, winners: Array(record.participants.indices))
+            try await transport.end(data, in: id, winners: Array(transportRecord.participants.indices))
             try? await transport.remove(id)
             onErased?()
             return
         } else if let result = m.state.result {
             sendStep = "ending the game"
-            try await transport.end(data, in: id, winners: result.winners)
-        } else if let next = m.state.decider, next != localSeat {
+            try await transport.end(data, in: id, winners: result.winners.compactMap(transportSeat))
+        } else if let next = m.state.decider, next != localSeat, let place = transportSeat(next) {
             let timeout = max(60, (m.deadline ?? .now).timeIntervalSinceNow)
             sendStep = "passing the turn"
-            try await transport.pass(data, in: id, to: next, timeout: timeout, message: message(for: next, in: m))
+            try await transport.pass(data, in: id, to: place, timeout: timeout, message: message(for: next, in: m))
             passedTo = (next, message(for: next, in: m))
         } else {
             sendStep = "saving the move"
@@ -346,8 +400,9 @@ final class OnlineGame: Identifiable {
             try? await WatchServer.moved(match: id, key: key, next: passed?.seat, text: passed?.text)
         }
         if let fresh = try? await transport.reload(id) {
-            record = fresh
-            if fresh.isLocalTurn, match != m { submitAgain = true }
+            transportRecord = fresh
+            arrange(fresh, by: match)
+            if record.isLocalTurn, match != m || needsHandOff { submitAgain = true }
         }
         onChange?()
     }
@@ -494,7 +549,7 @@ final class OnlineGame: Identifiable {
         } catch {
             return
         }
-        if record.isLocalTurn, hostStep() { Task { await submit() } }
+        if record.isLocalTurn, hostStep() || needsHandOff { Task { await submit() } }
         publish()
         onChange?()
     }
@@ -629,7 +684,8 @@ final class OnlineGame: Identifiable {
     // MARK: - Nudges and leaving
 
     func remind(_ seat: Int) async -> Bool {
-        do { try await transport.remind(seat: seat, in: id); return true } catch { return false }
+        guard places.indices.contains(seat), let place = places[seat] else { return false }
+        do { try await transport.remind(seat: place, in: id); return true } catch { return false }
     }
 
     /// Leaves the game for good: from now on it's played for this seat.
@@ -641,9 +697,55 @@ final class OnlineGame: Identifiable {
             while host.passFor(localSeat, now: .now) {}
             m = host.match
             data = try? m.encoded()
-            next = m.state.decider
+            next = m.state.decider.flatMap(transportSeat)
         }
         try? await transport.quit(id, data: data, nextSeat: next)
+    }
+
+    // MARK: - Letting a player who left back in
+
+    /// Seats whose player left the game (it plays for them).
+    var leftSeats: [Int] { record.participants.indices.filter { record.participants[$0].status == .left } }
+
+    /// Someone left and this phone holds the game, so it can move the game to a new match they
+    /// can join with a code. (Game Center never lets a player who quit back into the same match.)
+    var canBringBack: Bool {
+        isSetUp && !isFinished && record.isLocalTurn && !sending && !checkingWatches && !leftSeats.isEmpty
+    }
+
+    /// The game as it is now, to carry on in a new match joined with `code`: the players still in
+    /// keep their seats, and whoever joins with the code takes the seats of those who left.
+    func copyForReturn(code: String) -> OnlineMatch? {
+        guard canBringBack, var m = match else { return nil }
+        m.seatPlayers = record.participants.map(\.playerID)
+        m.reopened = record.participants.indices.filter { !record.participants[$0].isLocal && record.participants[$0].status != .joined }
+        m.joinCode = code
+        m.movedTo = nil
+        m.since = .now
+        return m
+    }
+
+    /// Leaves this match for good because the game moved to the one joined with `code`: the
+    /// others' phones see where it went and follow. The last one out ends it.
+    func leave(movedTo code: String) async {
+        var data: Data?
+        if var m = match {
+            m.movedTo = code
+            match = m
+            data = try? m.encoded()
+        }
+        let others = record.participants.indices.filter { $0 != localSeat && record.participants[$0].status == .joined }
+        if record.isLocalTurn, let data {
+            if let next = others.first {
+                try? await transport.quit(id, data: data, nextSeat: transportSeat(next))
+            } else {
+                try? await transport.end(data, in: id, winners: Array(transportRecord.participants.indices))
+            }
+        } else {
+            try? await transport.quit(id, data: nil, nextSeat: nil)
+        }
+        if let key = WatchServer.key(for: id) { try? await WatchServer.moved(match: id, key: key, next: nil, text: nil) }
+        onChange?()
     }
 
     // MARK: - Who's here
@@ -660,7 +762,9 @@ final class OnlineGame: Identifiable {
         let p = record.participants[seat]
         if p.isLocal { return Presence(text: "you", symbol: "person.fill", isHere: true) }
         switch p.status {
-        case .waiting: return Presence(text: p.playerID == nil ? "seat open" : "invited", symbol: "envelope", isHere: false)
+        case .waiting:
+            if match?.reopened?.contains(seat) == true { return Presence(text: "can rejoin with the code", symbol: "arrow.uturn.backward.circle", isHere: false) }
+            return Presence(text: p.playerID == nil ? "seat open" : "invited", symbol: "envelope", isHere: false)
         case .left: return Presence(text: "left · played for them", symbol: "xmark.circle", isHere: false)
         case .done: return Presence(text: "finished", symbol: "checkmark.circle", isHere: true)
         case .joined:
@@ -681,6 +785,7 @@ final class OnlineGame: Identifiable {
         let others = names.enumerated().filter { $0.offset != localSeat }.map(\.element)
         let title = "With " + ListFormatter.localizedString(byJoining: others)
         if isEndedEarly { return (title, "Ended early · everyone agreed") }
+        if let code = match?.movedTo { return (title, "Moved to a new game · join code \(code)") }
         if let result = match?.state.result {
             return (title, "Finished · won by " + ListFormatter.localizedString(byJoining: result.winners.map { names.indices.contains($0) ? names[$0] : "?" }))
         }

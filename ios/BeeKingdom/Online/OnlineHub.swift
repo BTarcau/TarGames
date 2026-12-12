@@ -157,6 +157,10 @@ final class OnlineHub {
             // Everyone agreed to end it: close it and take it off the list, ready for a new game.
             Task { @MainActor in self.forget(g) }
         }
+        g.onMoved = { [weak self, weak g] code in
+            guard let self, let g else { return }
+            Task { @MainActor in await self.follow(g, to: code) }
+        }
         games.append(g)
         return g
     }
@@ -173,7 +177,7 @@ final class OnlineHub {
 
     private func sort() {
         games.sort { $0.rank < $1.rank }
-        OnlineCache.save(games.map(\.record))
+        OnlineCache.save(games.map(\.transportRecord))
         updateBadge()
     }
 
@@ -197,12 +201,95 @@ final class OnlineHub {
     }
 
     func join(code: Int, players: Int) async throws {
-        let record = try await transport.findMatch(players: players, code: code)
+        let record = try await findWaiting(code: code, players: players)
         askForNotifications()
         if let g = games.first(where: { $0.id == record.id }) { g.update(record); open = g; return }
         open = add(record)
         sort()
     }
+
+    /// The game waiting for players with `code`. If there's none, Game Center starts a new one
+    /// instead, with this player alone in it: that one is closed again and it says so.
+    private func findWaiting(code: Int, players: Int) async throws -> MatchRecord {
+        let record = try await transport.findMatch(players: players, code: code)
+        let alone = record.participants.allSatisfy { $0.isLocal || $0.playerID == nil }
+        if record.data.isEmpty, record.isLocalTurn, alone {
+            try? await transport.end(Data(), in: record.id, winners: [])
+            try? await transport.remove(record.id)
+            throw MatchTransportError.failed("No game is waiting for that code right now. A game lets someone join while it's their turn to play, so try again in a little while.")
+        }
+        return record
+    }
+
+    // MARK: - Letting a player who left back in
+
+    /// How long a moved game waits for the player coming back before it carries on without them
+    /// (they can still join when their turn comes round).
+    static let rejoinWait: TimeInterval = 20 * 60
+
+    /// Someone left `g` (removed it by mistake, say): moves the game to a new match they can join
+    /// with a code, since Game Center never lets a player who quit back into the same one. Only
+    /// the phone holding the game can, so nobody plays on in the old match meanwhile. Opens the
+    /// new game, which shows the code to send them. The others still in follow by themselves.
+    func bringBack(_ g: OnlineGame) async throws {
+        guard g.canBringBack else { throw MatchTransportError.notYourTurn }
+        let n = g.record.participants.count
+        let code = Int.random(in: 1000...9999)
+        let shown = JoinCode.text(players: n, code: code)
+        guard let carried = g.copyForReturn(code: shown) else { throw MatchTransportError.notYourTurn }
+        let record = try await transport.findMatch(players: n, code: code)
+        guard record.data.isEmpty, record.isLocalTurn else {
+            throw MatchTransportError.failed("Game Center couldn't start a new game for that. Try again.")
+        }
+        // Game Center lets someone join only while the turn is with a free place, so it goes there
+        // at once: the first to join with the code brings it back to whoever is deciding.
+        guard let free = record.participants.firstIndex(where: { !$0.isLocal && $0.playerID == nil }) else {
+            throw MatchTransportError.failed("Game Center couldn't start a new game for that. Try again.")
+        }
+        let returning = g.leftSeats.map { g.session.names[$0] }
+        try await transport.pass(carried.encoded(), in: record.id, to: free, timeout: Self.rejoinWait,
+                                 message: "\(ListFormatter.localizedString(byJoining: returning)), come back to Bee Kingdom.")
+        let fresh = (try? await transport.reload(record.id)) ?? record
+        Self.removed.insert(g.id)
+        await g.leave(movedTo: shown)
+        forget(g)
+        games.removeAll { $0.id == fresh.id }
+        let moved = add(fresh)
+        sort()
+        openAfterClosing(moved)
+    }
+
+    /// Opens `g` in place of the game on screen. The screen holding the old game has to close
+    /// first: swapped while it's up, it closes and takes the new one with it.
+    private func openAfterClosing(_ g: OnlineGame) {
+        open = nil
+        Task { @MainActor [weak self, weak g] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard let self, let g, self.open == nil, self.games.contains(where: { $0 === g }) else { return }
+            self.open = g
+        }
+    }
+
+    /// Another phone moved `g` to a new match: join that one in its place.
+    private func follow(_ g: OnlineGame, to code: String) async {
+        guard !following.contains(g.id), let parsed = JoinCode.parse(code) else { return }
+        following.insert(g.id)
+        defer { following.remove(g.id) }
+        let wasOpen = open === g
+        do {
+            let record = try await findWaiting(code: parsed.code, players: parsed.players)
+            Self.removed.insert(g.id)
+            await g.leave(movedTo: code)
+            forget(g)
+            let moved = games.first { $0.id == record.id } ?? add(record)
+            sort()
+            if wasOpen { openAfterClosing(moved) }
+        } catch {
+            // Not open to join right now: the list says where it went, and the next refresh tries again.
+            print("Couldn't follow the moved game yet: \(error.localizedDescription)")
+        }
+    }
+    private var following: Set<String> = []
 
     /// A game started from Game Center's invite screen, or with a code.
     func started(_ record: MatchRecord, hive: String) {
@@ -218,7 +305,7 @@ final class OnlineHub {
     func remove(_ g: OnlineGame) async {
         Self.removed.insert(g.id)
         forget(g)
-        if !g.isFinished { await g.quit() }
+        if let code = g.match?.movedTo { await g.leave(movedTo: code) } else if !g.isFinished { await g.quit() }
         try? await transport.remove(g.id)
     }
 

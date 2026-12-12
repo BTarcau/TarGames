@@ -86,7 +86,9 @@ final class LocalTransport: MatchTransport {
             }
             // A game with this code and a free seat: take the first free seat.
             if var open = allStored().first(where: { $0.code == code && !$0.over && $0.players.contains { $0.playerID == nil } }) {
-                let seat = open.players.firstIndex { $0.playerID == nil }!
+                // The free seat holding the turn first, as Game Center fills it.
+                let seat = open.current.flatMap { open.players[$0].playerID == nil ? $0 : nil }
+                    ?? open.players.firstIndex { $0.playerID == nil }!
                 open.players[seat] = Slot(playerID: me, name: playerName, status: .joined)
                 store(open)
                 return record(open)

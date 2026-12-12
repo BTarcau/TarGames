@@ -302,7 +302,7 @@ struct GameScreen: View {
             session.online?.proposeEnd()
         }
         .paperConfirm("Quit this game?", isPresented: $confirmQuit,
-                      message: "You leave the online game for good. The others carry on, and the game passes for you from now on.",
+                      message: "You leave the online game. The others carry on, and the game passes for you from now on. If you change your mind, someone still playing can give you a code to get back in.",
                       confirm: "Quit the game", cancel: "Stay in") {
             Task { await session.online?.quit(); onLeave() }
         }
