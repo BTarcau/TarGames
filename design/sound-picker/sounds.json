@@ -1,42 +1,81 @@
 [
  {
-  "key": "pollen",
-  "title": "Pollen, trimmed",
-  "when": "A player gains pollen: the plant shaken, cut down to its loud ending.",
+  "key": "all",
+  "title": "All the sounds in a row",
+  "when": "Step, two dice clacks, claim, buzz, nectar, pollen, your turn, win, half a second apart.",
   "items": [
    {
-    "key": "pollen-cut-a",
-    "name": "Just the shake",
-    "src": "trimmed from scholzi982's recording (CC0)",
-    "secs": 0.35
+    "key": "level-before",
+    "name": "Before: as on your phones now",
+    "src": "",
+    "secs": 11.8
    },
    {
-    "key": "pollen-cut-b",
-    "name": "A little rustle, then the shake",
-    "src": "trimmed from scholzi982's recording (CC0)",
-    "secs": 0.55
-   },
-   {
-    "key": "pollen-fs-5",
-    "name": "The whole recording, as you picked it",
-    "src": "Freesound, scholzi982 (CC0)",
-    "secs": 1.5,
-    "url": "https://cdn.freesound.org/previews/566/566192_5547093-lq.mp3",
-    "page": "https://freesound.org/people/scholzi982/sounds/566192/"
+    "key": "level-after",
+    "name": "After: all at the same loudness",
+    "src": "",
+    "secs": 11.8
    }
   ]
  },
  {
-  "key": "nectar",
-  "title": "Nectar",
-  "when": "A player gains nectar: a drip. Your pick, here to hear the two side by side.",
+  "key": "each",
+  "title": "Each one, evened out",
+  "when": "To hear any one on its own.",
   "items": [
    {
-    "key": "nectar-pick",
-    "name": "Water drip",
-    "src": "Freesound, AardsReal (CC0)",
-    "secs": 0.7,
-    "page": "https://freesound.org/people/AardsReal/sounds/842164/"
+    "key": "level-step",
+    "name": "Step",
+    "src": "levelled",
+    "secs": 0.26
+   },
+   {
+    "key": "level-die-3",
+    "name": "A die clack",
+    "src": "levelled",
+    "secs": 0.16
+   },
+   {
+    "key": "level-die-6",
+    "name": "The die clack that was loudest",
+    "src": "levelled",
+    "secs": 0.16
+   },
+   {
+    "key": "level-claim",
+    "name": "Claim",
+    "src": "levelled",
+    "secs": 1.3
+   },
+   {
+    "key": "level-buzz",
+    "name": "Buzz",
+    "src": "levelled",
+    "secs": 1.9
+   },
+   {
+    "key": "level-nectar",
+    "name": "Nectar drip",
+    "src": "levelled",
+    "secs": 0.71
+   },
+   {
+    "key": "level-pollen",
+    "name": "Pollen shake",
+    "src": "levelled",
+    "secs": 0.35
+   },
+   {
+    "key": "level-turn",
+    "name": "Your turn",
+    "src": "levelled",
+    "secs": 0.29
+   },
+   {
+    "key": "level-win",
+    "name": "Win",
+    "src": "levelled",
+    "secs": 2.2
    }
   ]
  }

@@ -2,6 +2,7 @@
 """Makes Bee Kingdom's sounds (ios/BeeKingdom/Sounds/*.wav), synthesized here so they're our own.
 
     python3 design/make-sounds.py
+    python3 design/level-sounds.py   # then even out their loudness
 
 Some are real recordings instead, from Kenney's free packs (kenney.nl, CC0), chosen on
 design/sound-picker: the dice (die-1…die-6.wav, single clacks cut from "Casino Audio"), step
