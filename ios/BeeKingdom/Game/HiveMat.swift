@@ -14,6 +14,10 @@ struct HiveMat: View {
     var large = false
     /// The last thing this hive did. The iPad has the log beside it, so it isn't said twice there.
     var showsLastMove = true
+    /// The store the die in hand gathers into (Sip Nectar or Dust Pollen): it glows, so how much
+    /// is already there, and how much room is left, is seen before the die is used.
+    var gathering: Resource? = nil
+    static let storesID = "hive-stores"
 
     /// A font size, bigger on the iPad's card.
     private func z(_ size: CGFloat) -> CGFloat { large ? (size * 1.2).rounded() : size }
@@ -36,9 +40,17 @@ struct HiveMat: View {
             HStack(spacing: 10) {
                 BeeToken(color: session.color(seat), size: large ? 44 : 34)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(session.names[seat])'s \(session.hive(seat).name)")
+                    // The name on a line of its own, smaller rather than broken inside a word.
+                    Text("\(session.names[seat])'s")
                         .font(.fellCaps(z(22), .title3))
                         .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    Text(session.hive(seat).name)
+                        .font(.fellCaps(z(22), .title3))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                     Text(d.stage(seat: seat, full: true))
                         .font(.fellItalic(z(15), .subheadline))
                         .foregroundStyle(soft)
@@ -104,6 +116,8 @@ struct HiveMat: View {
                 HStack(spacing: 34) { stores(p) }
                 VStack(alignment: .leading, spacing: 6) { stores(p) }
             }
+            // For the iPad's hive panel to scroll to, when a die in hand gathers into them.
+            .id(HiveMat.storesID)
 
             if s.usesWatches { watchRow(s) }
 
@@ -129,7 +143,7 @@ struct HiveMat: View {
         .modifier(PaperGlow(on: large))
         .frame(maxWidth: .infinity, minHeight: large ? 470 : nil, alignment: .topLeading)
         // The hive's painting, faint, down the right side of the card behind everything.
-        .background { HiveWatermark(hive: session.hive(seat).id).padding(large ? -18 : -14) }
+        .background { HiveWatermark(hive: session.hive(seat).id, large: large).padding(large ? -18 : -14) }
         .paperPanel(padding: large ? 18 : 14)
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(session.color(seat).opacity(0.55), lineWidth: 1.5))
         .animation(.spring(duration: 0.45 * Pace.slow, bounce: 0.2), value: p.bees)
@@ -138,8 +152,8 @@ struct HiveMat: View {
 
     @ViewBuilder
     private func stores(_ p: PlayerState) -> some View {
-        GainRow(resource: .nectar, amount: p.nectar, max: session.cards.maxResource, large: large)
-        GainRow(resource: .pollen, amount: p.pollen, max: session.cards.maxResource, large: large)
+        GainRow(resource: .nectar, amount: p.nectar, max: session.cards.maxResource, large: large, glows: gathering == .nectar)
+        GainRow(resource: .pollen, amount: p.pollen, max: session.cards.maxResource, large: large, glows: gathering == .pollen)
     }
 
     /// A bee out on a meadow: the meadow's Nectar drop or Pollen grain (it gathers there, on the
@@ -290,6 +304,10 @@ private struct PaperGlow: ViewModifier {
 /// the right and fading slowly across the whole painting to nothing at its left edge.
 private struct HiveWatermark: View {
     let hive: String
+    /// The iPad's card, far taller than it is wide: the painting is sized by its width, as on
+    /// the iPhone's near-square card, and sits at its top, so the same part of it meets the
+    /// right edge on both.
+    var large = false
     @Environment(\.colorScheme) private var scheme
 
     /// How far each painting is pushed off the card's right edge, as a share of its width, so
@@ -312,8 +330,10 @@ private struct HiveWatermark: View {
             GeometryReader { geo in
                 // `width` is the part of the painting the shifts are measured in; the whole square
                 // painting is drawn, so the picture carries on to the left of it across the card.
-                let width = min(geo.size.width * 0.72, max(geo.size.height, geo.size.width * 0.5))
-                let whole = max(width, geo.size.height)
+                let tall = large && geo.size.height > geo.size.width
+                let height = tall ? geo.size.width : geo.size.height
+                let width = min(geo.size.width * 0.72, max(height, geo.size.width * 0.5))
+                let whole = max(width, height)
                 Group {
                     if scheme == .dark {
                         // On dark paper the painting is laid over dimly, in its own colors. (Multiplying
@@ -321,14 +341,14 @@ private struct HiveWatermark: View {
                         // Clover's white box became a black hole.) It runs off the card on three
                         // sides and fades out on the fourth, so its white paper shows no edge.
                         Image(uiImage: image).resizable().scaledToFill()
-                            .frame(width: whole, height: geo.size.height)
+                            .frame(width: whole, height: height)
                             .scaleEffect(Self.closeUp[hive]?.zoom ?? 1, anchor: Self.closeUp[hive]?.on ?? .center)
                             .clipped()
                             .saturation(0.85)
                             .opacity(Self.dimmed)
                     } else {
                         Image(uiImage: image).resizable().scaledToFill()
-                            .frame(width: whole, height: geo.size.height)
+                            .frame(width: whole, height: height)
                             .scaleEffect(Self.closeUp[hive]?.zoom ?? 1, anchor: Self.closeUp[hive]?.on ?? .center)
                             .clipped()
                             .blendMode(.multiply)
@@ -340,8 +360,14 @@ private struct HiveWatermark: View {
                     LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.92)],
                                    startPoint: .leading, endPoint: .trailing)
                 }
+                // On the iPad's tall card it fades out downward too, so it has no bottom edge.
+                .mask {
+                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: tall ? 0.7 : 1),
+                                           .init(color: tall ? .clear : .black, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
                 .offset(x: width * (Self.pastTheEdge[hive] ?? 0) + (whole - width) / 2)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .allowsHitTesting(false)
@@ -357,6 +383,8 @@ private struct GainRow: View {
     let amount: Int
     let max: Int
     var large = false
+    /// Pulses with a soft glow while a die that gathers into it is in hand.
+    var glows = false
     @State private var change = 0
     @State private var showing = false
     @State private var tick = 0
@@ -370,6 +398,7 @@ private struct GainRow: View {
                 .accessibilityHidden(true)
             ResourceTrack(resource: resource, amount: amount, max: max)
                 .scaleEffect(showing && !reduceMotion ? 1.06 : 1, anchor: .leading)
+                .modifier(StoreGlow(on: glows, color: resource == .nectar ? Theme.Card.nectarTop : Theme.Card.pollenTop))
         }
         // The gain floats just past the row's end, so the row keeps its width (and Nectar and
         // Pollen stay side by side) while it shows.
@@ -397,6 +426,31 @@ private struct GainRow: View {
                 try? await Task.sleep(for: .seconds(2.2 * Pace.slow))
                 if mine == tick { withAnimation(.easeOut(duration: 0.4)) { showing = false } }
             }
+        }
+    }
+}
+
+/// A soft glow that swells and fades, over and over, while `on`. Held steady with Reduce Motion.
+private struct StoreGlow: ViewModifier {
+    let on: Bool
+    let color: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func band(_ strength: Double) -> some View {
+        Capsule().fill(color.opacity(strength)).padding(.horizontal, -8).padding(.vertical, -4)
+    }
+
+    func body(content: Content) -> some View {
+        if !on {
+            content
+        } else if reduceMotion {
+            content.background(band(0.3))
+        } else {
+            content.phaseAnimator([false, true]) { view, bright in
+                view
+                    .background(band(bright ? 0.42 : 0.1).shadow(color: color.opacity(bright ? 0.8 : 0), radius: bright ? 10 : 0))
+                    .scaleEffect(bright ? 1.05 : 1, anchor: .leading)
+            } animation: { _ in .easeInOut(duration: 0.75) }
         }
     }
 }

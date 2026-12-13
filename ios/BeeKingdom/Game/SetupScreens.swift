@@ -261,52 +261,86 @@ struct HandoffView: View {
     @Environment(\.horizontalSizeClass) private var hSize
 
     var body: some View {
-        // The iPad has the room for everything bigger, held together in the middle.
-        let big = hSize == .regular
-        VStack(spacing: big ? 28 : 22) {
-            Spacer()
-            BeeToken(color: color, size: big ? 150 : 76)
-            Text("Hand the \(Device.name) to")
-                .font(.fellItalic(big ? 34 : 22, .title3))
-                .foregroundStyle(big ? Theme.ink.opacity(0.75) : Theme.muted)
-            Text(name)
-                .font(Fell.title(big ? 84 : 44, relativeTo: .largeTitle))
-                .foregroundStyle(color)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.6)
-            Text(reason)
-                .font(.fell(big ? 30 : 19))
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 24)
-            if big {
-                buttons.padding(.top, 24)
-                Spacer()
+        Group {
+            if hSize == .regular {
+                // The iPad has the room for everything bigger, held together in the middle: as big
+                // as fits, smaller for a long reason, and scrolling only if even that doesn't fit.
+                ViewThatFits(in: .vertical) {
+                    padContent(1)
+                    padContent(0.8)
+                    padContent(0.65)
+                    ScrollView { padContent(0.65).padding(.vertical, 24) }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Already big: the accessibility sizes would push it off the screen.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             } else {
-                Spacer()
-                buttons
-                Spacer().frame(height: 12)
+                VStack(spacing: 22) {
+                    Spacer()
+                    BeeToken(color: color, size: 76)
+                    Text("Hand the \(Device.name) to")
+                        .font(.fellItalic(22, .title3))
+                        .foregroundStyle(Theme.muted)
+                    Text(name)
+                        .font(Fell.title(44, relativeTo: .largeTitle))
+                        .foregroundStyle(color)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.6)
+                    Text(reason)
+                        .font(.fell(19))
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 24)
+                    Spacer()
+                    buttons(1)
+                    Spacer().frame(height: 12)
+                }
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .frame(maxWidth: big ? 760 : 520)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background.ignoresSafeArea())
         .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder private var buttons: some View {
+    /// The iPad's hand-off, everything at `k` times its full size.
+    private func padContent(_ k: CGFloat) -> some View {
+        VStack(spacing: 28 * k) {
+            BeeToken(color: color, size: 150 * k)
+            Text("Hand the \(Device.name) to")
+                .font(.fellItalic(34 * k, .title3))
+                .foregroundStyle(Theme.ink.opacity(0.75))
+            Text(name)
+                .font(Fell.title(84 * k, relativeTo: .largeTitle))
+                .foregroundStyle(color)
+                .multilineTextAlignment(.center)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            Text(reason)
+                .font(.fell(30 * k))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 24)
+            buttons(k).padding(.top, 24 * k)
+        }
+        .frame(maxWidth: 760)
+        .padding(.vertical, 16)
+    }
+
+    @ViewBuilder private func buttons(_ k: CGFloat) -> some View {
         let big = hSize == .regular
         VStack(spacing: 12) {
             Button(action: onReady) {
                 Text("I'm \(name) — show me").frame(maxWidth: .infinity)
             }
-            .buttonStyle(PaperButtonStyle(kind: .primary, fontSize: big ? 26 : 18))
+            .buttonStyle(PaperButtonStyle(kind: .primary, fontSize: big ? 26 * k : 18))
             if let passLabel {
                 Button(action: onPass) {
                     Text(passLabel).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PaperButtonStyle(kind: .outline, fontSize: big ? 24 : 18))
+                .buttonStyle(PaperButtonStyle(kind: .outline, fontSize: big ? 24 * k : 18))
                 .accessibilityHint("Skips following without handing the \(Device.name) over")
             }
         }

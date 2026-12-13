@@ -14,6 +14,7 @@ with ffmpeg: nectar, "Water Drip Free" by AardsReal (freesound.org/s/842164), wh
 Both are quiet recordings, so they're brought up to the same peak as the other sounds.
 
 buzz   a bee flying to a meadow
+hop    a bee hopping up a claim track: a short, higher buzz that rises as it hops
 claim  a seal pressed down, then a little bell
 win    a rising run of bells
 """
@@ -92,6 +93,18 @@ def buzz(seconds=1.9, flight=1.0):
     return lowpass(saw * wings * rise * fall, 2600)
 
 
+def hop(seconds=0.32):
+    """The flying buzz, shorter and higher: it lifts as the bee hops up a step, then settles."""
+    x = t(seconds)
+    lift = np.sin(np.pi * np.clip(x / 0.2, 0, 1))                  # up and back down over the hop
+    freq = 360 * (1 + 0.03 * np.sin(2 * np.pi * 9 * x)) * (1 + 0.22 * lift)
+    phase = 2 * np.pi * np.cumsum(freq) / RATE
+    saw = sum(np.sin(k * phase) / k for k in range(1, 10))
+    wings = 1 + 0.3 * np.sin(2 * np.pi * 61 * x)
+    shape = np.minimum(1, x / 0.025) * np.exp(-np.maximum(0, x - 0.12) / 0.07)
+    return lowpass(saw * wings * shape, 3400)
+
+
 def step():
     return wood(freqs=(980, 1500, 520), seconds=0.12, decay=0.03)
 
@@ -139,6 +152,7 @@ def recording(name, source, start=None, end=None, peak_db=-2.0):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     save("buzz", buzz(), peak=0.5)
+    save("hop", hop(), peak=0.5)
     save("claim", claim())
     save("win", win())
     recording("nectar", "nectar-water-drip-AardsReal-842164.mp3")

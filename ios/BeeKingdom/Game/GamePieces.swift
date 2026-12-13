@@ -353,6 +353,7 @@ struct PaperConfirm: ViewModifier {
             HStack(spacing: 6) {
                 Hexagon().fill(Theme.honey).frame(width: 14, height: 16)
                 Text(title).font(.fellCaps(24, .title2)).foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
                 Hexagon().fill(Theme.honey).frame(width: 14, height: 16)
             }
             .accessibilityElement(children: .combine)

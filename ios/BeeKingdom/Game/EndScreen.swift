@@ -7,6 +7,8 @@ struct EndScreen: View {
     let onDone: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
+    /// The room across, for as many hives side by side as fit.
+    @State private var across: CGFloat = 0
 
     var body: some View {
         let s = session.state
@@ -19,9 +21,12 @@ struct EndScreen: View {
                     winnerBanner(result)
                     if !session.newAwards.isEmpty { newAwards }
                     // One hive to a row on a phone; side by side where there's room.
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .top)], spacing: 16) {
+                    // The hives share the width: no empty column beside them.
+                    let columns = max(1, min(order.count, Int((across + 16) / (340 + 16))))
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: columns), spacing: 16) {
                         ForEach(order, id: \.self) { seat in row(seat, result: result) }
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { across = $0 }
                     if result.wonOnTiebreak || result.winners.count > 1 {
                         Text(tiebreakNote(result))
                             .font(.fellItalic(16, .footnote))
@@ -118,6 +123,8 @@ struct EndScreen: View {
             HStack(spacing: 10) {
                 HiveToken(session: session, seat: seat, size: 30)
                 Text(session.names[seat]).font(.fellCaps(24, .title2)).foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                 if isWinner {
                     Image(systemName: "crown.fill").foregroundStyle(Theme.honey).accessibilityLabel("Winner")
                 }

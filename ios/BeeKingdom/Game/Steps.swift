@@ -296,6 +296,9 @@ struct BeePicker: View {
     let session: GameSession
     /// The bee picked flies off, so each bee says (to VoiceOver) what leaving costs.
     var flying = false
+    /// The iPad's card size, the cards big and side by side in the middle; nil: three across, as
+    /// on the iPhone's table.
+    var cardWidth: CGFloat? = nil
     /// The key picked, and where on screen (global) its bee was.
     let onPick: (String, CGPoint?) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -345,6 +348,7 @@ struct BeePicker: View {
 
     /// Three cards across, as on the table.
     private var width: CGFloat {
+        if let cardWidth { return cardWidth }
         let screen = min(UIScreen.main.bounds.width, 520) - 32
         return floor((screen - 16) / 3)
     }
@@ -352,7 +356,9 @@ struct BeePicker: View {
     private var height: CGFloat { width * 7 / 5 + 4 + MeadowSlot.trackHeight }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: 8, alignment: .top), count: 3), alignment: .leading, spacing: 12) {
+        let across = cardWidth == nil ? 3 : max(1, min(places.count, 4))
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: cardWidth == nil ? 8 : 20, alignment: .top), count: across),
+                  alignment: cardWidth == nil ? .leading : .center, spacing: 12) {
             ForEach(places) { place in
                 ZStack(alignment: .topLeading) {
                     Group {

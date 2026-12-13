@@ -41,13 +41,14 @@ struct TurnTray: View {
             return min(52, floor(room / n))
         }
         let n = CGFloat(perRow(count: count, across: width))
-        return min(68, floor((width - 2 * 16 - spacing * (n - 1)) / n))
+        // A few points spare on each side: the dice tilt a little.
+        return min(68, floor((width - 2 * 24 - spacing * (n - 1)) / n))
     }
 
     /// iPad: how many dice to a row. One row unless that would make them smaller than 52 points.
     static func perRow(count: Int, across width: CGFloat) -> Int {
         let n = max(1, count)
-        let one = (width - 2 * 16 - spacing * CGFloat(n - 1)) / CGFloat(n)
+        let one = (width - 2 * 24 - spacing * CGFloat(n - 1)) / CGFloat(n)
         return one >= 52 || n <= 4 ? n : (n + 1) / 2
     }
     static let spacing: CGFloat = 8

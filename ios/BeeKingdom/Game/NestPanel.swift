@@ -8,6 +8,9 @@ struct NestPanel: View {
     let waspSpace: Namespace.ID
     @State private var showRules = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The nest track's width, to size its level names to fit.
+    @State private var trackWidth: CGFloat = 0
+    @ScaledMetric(relativeTo: .caption2) private var labelSize: CGFloat = 12
 
     var body: some View {
         let s = session.shown
@@ -88,6 +91,11 @@ struct NestPanel: View {
     private func track(strength: NestStrength, level: Int, d: Describer) -> some View {
         let names = session.cards.paperNest.levelNames
         let columns = typeSize.isAccessibilitySize ? 3 : strength.levels.count + 1
+        // Every name at one size: the size the longest fits its cell at (about half a point a
+        // letter per point of size).
+        let cell = (trackWidth - CGFloat(columns - 1) * 3) / CGFloat(columns) - 6
+        let longest = CGFloat((names + [session.cards.paperNest.topName]).map(\.count).max() ?? 6)
+        let nameSize = trackWidth > 0 ? min(labelSize, max(8, cell / (longest * 0.5))) : labelSize
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: columns), spacing: 3) {
             ForEach(strength.levels.indices, id: \.self) { i in
                 let here = i == level
@@ -96,9 +104,9 @@ struct NestPanel: View {
                         .font(.fellCaps(18, .headline))
                         .monospacedDigit()
                     Text(names.indices.contains(i) ? names[i] : "\(i + 1)")
-                        .font(.fell(12, .caption2))
+                        .font(.custom(Fell.roman, fixedSize: nameSize))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        .minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(here ? Color(hex: 0x2a1f08) : Theme.ink)
                 .frame(maxWidth: .infinity, minHeight: 42)
@@ -108,12 +116,13 @@ struct NestPanel: View {
             }
             VStack(spacing: 0) {
                 Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 15))
-                Text(session.cards.paperNest.topName).font(.fell(12, .caption2)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(session.cards.paperNest.topName).font(.custom(Fell.roman, fixedSize: nameSize)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(Theme.onAccent)
             .frame(maxWidth: .infinity, minHeight: 42)
             .background(Color(hex: 0x8c2f1c), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { trackWidth = $0 }
         .animation(.spring(duration: 0.5 * Pace.slow), value: level)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Nest track: \(d.nestLevelName(level)), level \(level + 1) of \(strength.levels.count), worth \(strength.levels[level].points) points. Past the last level the wasps win.")

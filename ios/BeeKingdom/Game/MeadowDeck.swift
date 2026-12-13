@@ -23,7 +23,21 @@ struct MeadowDeck: View {
     /// False when whatever holds the deck says what it's for (following).
     var showsHeader = true
     /// iPad: each meadow's power in everyday words under its card, not only behind its (i).
+    /// The iPad's middle: each card with its plain-English tip, and the tip and moves as wide as
+    /// the middle, the card as big as what's under it leaves room for.
     var showsPlain = false
+    /// How tall what's under each card is (its track, who's there, the tip and the moves), measured.
+    @State private var under: [String: CGFloat] = [:]
+    /// The card's flower or track was tapped: its moves make that move.
+    @State private var cardTap: CardTap?
+    struct CardTap: Equatable {
+        let page: String
+        let flower: Bool
+        let id = UUID()
+    }
+    /// The iPad's middle: the card is the thing to look at. The die's words, the card's tip and
+    /// who's there are in the dice panel beside it; only the moves stay under the card.
+    private var hero: Bool { showsPlain && showsHeader }
     /// Looking around: the unused dice that could do something at this meadow.
     var diceFor: (Int) -> [Int] = { _ in [] }
     let onPick: (Action) -> Void
@@ -66,10 +80,11 @@ struct MeadowDeck: View {
         let shown = shownPages
         ScrollViewReader { proxy in
         VStack(spacing: 6) {
-            if showsHeader { header }
+            if showsHeader && !hero { header }
             // With a die in hand (or one being copied) the deck covers the table: what you have
             // stays in sight here.
-            if face != nil, let me = holder {
+            // On the iPad the hive beside the deck already shows what you have.
+            if face != nil, !showsPlain, let me = holder {
                 HoldingsStrip(player: me, session: session, size: 15)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
@@ -77,26 +92,40 @@ struct MeadowDeck: View {
             GeometryReader { geo in
                 // The card takes what's left once its track, who's there and the buttons have room.
                 // Looking around there are no move buttons, so the card can be bigger still.
-                let below: CGFloat = (face == nil ? 128 : 236) + (showsPlain ? 100 : 0)
-                let width = max(170, min(geo.size.width - (face == nil ? 52 : 84), (geo.size.height - below) * 5 / 7))
+                let below: CGFloat = face == nil ? 128 : 236
+                let beside = showsPlain && geo.size.width > geo.size.height * 1.3
+                let width = beside ? floor(min(geo.size.width * 0.4, (geo.size.height - 8 - MeadowSlot.trackHeight - 20) * 5 / 7))
+                    : showsPlain ? padCard(in: geo.size, pages: shown)
+                    : max(170, min(geo.size.width - (face == nil ? 52 : 84), (geo.size.height - below) * 5 / 7))
+                // The iPad's copy sheet: the cards in a carousel on the left, the front one's words and
+                // moves beside it.
+                let carousel = hero || beside
+                let column = beside ? min(geo.size.width * 0.5, width * 1.75) : geo.size.width
+                let pageWidth = carousel ? width : showsPlain ? geo.size.width - 24 : width
+                let front = shown.first { $0.id == page } ?? shown.first
+                HStack(spacing: 20) {
                 ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: face == nil ? 10 : 16) {
+                    // On the iPad the cards beside the front one are shrunk by a fifth, so they're drawn
+                    // in by that much: they fill the room either side of it, just clear of it.
+                    HStack(alignment: .top, spacing: carousel ? -(pageWidth * 0.1) + 4 : face == nil ? 10 : 16) {
                         ForEach(shown) { p in
                             // A card with more moves than fit scrolls, resting on its last button.
                             ScrollView(.vertical) {
-                                pageView(p, width: width)
-                                    .frame(width: width)
-                                    .frame(minHeight: geo.size.height - 8, alignment: .top)
+                                pageView(p, width: width, cardOnly: beside)
+                                    .frame(width: pageWidth)
+                                    .frame(minHeight: geo.size.height - 8, alignment: beside ? .center : .top)
                             }
-                            .defaultScrollAnchor(.bottom)
+                            .defaultScrollAnchor(showsPlain ? .top : .bottom)
                             .scrollBounceBehavior(.basedOnSize)
                             .scrollClipDisabled()
-                            .frame(width: width, height: geo.size.height - 8)
+                            .frame(width: pageWidth, height: geo.size.height - 8)
                                 .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                                    // On the iPad the cards either side are smaller and paler, a
+                                    // carousel to swipe through.
                                     content
-                                        .scaleEffect(phase.isIdentity ? 1 : 0.9)
-                                        .rotation3DEffect(.degrees(reduceMotion ? 0 : phase.value * -22), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
-                                        .opacity(phase.isIdentity ? 1 : 0.6)
+                                        .scaleEffect(phase.isIdentity ? 1 : carousel ? 0.8 : 0.9)
+                                        .rotation3DEffect(.degrees(reduceMotion ? 0 : phase.value * (carousel ? -14 : -22)), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+                                        .opacity(phase.isIdentity ? 1 : carousel ? 0.7 : 0.6)
                                 }
                                 .id(p.id)
                         }
@@ -105,18 +134,67 @@ struct MeadowDeck: View {
                     .padding(.top, 8)
                     .frame(minHeight: geo.size.height, alignment: .top)
                 }
-                .contentMargins(.horizontal, max(0, (geo.size.width - width) / 2), for: .scrollContent)
+                .contentMargins(.horizontal, max(0, (column - pageWidth) / 2), for: .scrollContent)
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $page)
                 .scrollIndicators(.hidden)
+                // The cards beside it fade out toward the column's edges.
+                .mask {
+                    if carousel {
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2),
+                                               .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
+                                       startPoint: .leading, endPoint: .trailing)
+                    } else {
+                        Color.black
+                    }
+                }
                 // Opened on a card that isn't the first: bring it to the front.
                 .onAppear { if let page, page != shown.first?.id { proxy.scrollTo(page, anchor: .center) } }
+                .frame(width: column)
+                if beside, let front {
+                    ScrollView(.vertical) {
+                        pageWords(front, beside: true)
+                            .frame(minHeight: geo.size.height - 8)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .id(front.id)
+                    .transition(.opacity)
+                }
+                }
+                .frame(width: geo.size.width, alignment: .leading)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: front?.id)
             }
-            if shown.count > 1 { chips(shown, proxy: proxy) }
+            if hero {
+                // Off the card, so nothing covers it: the dots, and the way back beside them.
+                ZStack {
+                    if shown.count > 1 { dots(shown, proxy: proxy) }
+                    HStack {
+                        Spacer()
+                        CloseButton(hint: face == nil ? "Back to the table" : "Puts the die back", action: onClose)
+                    }
+                }
+                .padding(.horizontal, 12)
+            } else if shown.count > 1 { chips(shown, proxy: proxy) }
         }
         .padding(.bottom, 6)
-        .background(Theme.background.ignoresSafeArea())
+        .background {
+            Theme.background.ignoresSafeArea()
+            // A soft light on the card.
+            if hero {
+                RadialGradient(colors: [Theme.Card.honey.opacity(0.32), Theme.Card.honey.opacity(0)],
+                               center: UnitPoint(x: 0.5, y: 0.4), startRadius: 20, endRadius: 420)
+            }
         }
+        }
+    }
+
+    /// The card's width on the iPad: as big as the tallest page's words and moves leave room for,
+    /// so no card is pushed out of sight and swiping doesn't change its size.
+    private func padCard(in size: CGSize, pages: [DeckPage]) -> CGFloat {
+        let words = pages.compactMap { under[$0.id] }.max() ?? 220
+        let room = size.height - 8 - MeadowSlot.trackHeight - 2 * 10 - words
+        // The iPad's middle leaves room either side for the cards beside it to peek in.
+        return floor(max(130, min(hero ? size.width * 0.66 : size.width - 40, hero ? 440 : 340, room * (hero ? 0.63 : 5 / 7))))
     }
 
     // MARK: header and chips
@@ -124,14 +202,18 @@ struct MeadowDeck: View {
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
             if let face {
-                DieView(face: face, size: 46)
+                DieView(face: face, size: showsPlain ? 36 : 46)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(d.faceName(face)).font(.fellCaps(22, .title3)).foregroundStyle(Theme.ink)
-                    Text(d.faceText(face))
-                        .font(.fell(15, .subheadline))
-                        .foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // On the iPad the dice beside the deck already say what this die does.
+                    if !showsPlain {
+                        Text(d.faceText(face))
+                            .font(.fell(15, .subheadline))
+                            .foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .frame(minHeight: showsPlain ? 36 : 0)
                 .accessibilityElement(children: .combine)
             } else {
                 VStack(alignment: .leading, spacing: 1) {
@@ -179,6 +261,37 @@ struct MeadowDeck: View {
         .animation(.easeOut(duration: 0.15), value: page)
     }
 
+    /// The iPad's middle: a dot per card instead of the chips, the cards beside it peeking in.
+    private func dots(_ shown: [DeckPage], proxy: ScrollViewProxy) -> some View {
+        let front = shown.contains { $0.id == page } ? page : shown.first?.id
+        return HStack(spacing: 10) {
+            ForEach(shown) { p in
+                Button {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+                        page = p.id
+                        proxy.scrollTo(p.id, anchor: .center)
+                    }
+                } label: {
+                    Group {
+                        if p.meadow == nil, let face {
+                            DieView(face: face, size: 14)
+                        } else {
+                            Circle().fill(p.id == front ? Theme.accent : Theme.Card.honeyLine.opacity(0.6))
+                                .frame(width: p.id == front ? 10 : 8, height: p.id == front ? 10 : 8)
+                        }
+                    }
+                    .frame(width: 22, height: 28)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(chipLabel(p))
+                .accessibilityHint("Brings this card to the front")
+                .accessibilityAddTraits(p.id == front ? .isSelected : [])
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: page)
+    }
+
     private func chip(_ p: DeckPage, front: Bool) -> some View {
         chipFace(p)
             .frame(width: 50, height: 46)
@@ -221,26 +334,24 @@ struct MeadowDeck: View {
     // MARK: a card and what can be done there
 
     @ViewBuilder
-    private func pageView(_ p: DeckPage, width: CGFloat) -> some View {
+    private func pageView(_ p: DeckPage, width: CGFloat, cardOnly: Bool = false) -> some View {
+        // The iPad's copy sheet has just the card here; its words and moves are beside the carousel.
         VStack(spacing: 10) {
             if let m = p.meadow {
-                MeadowSlot(session: session, meadow: m, width: width, compact: false)
+                MeadowSlot(session: session, meadow: m, width: width, table: session.shown, compact: false)
+                    .frame(width: width)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slotFrames.rects[m] = $0 }
-                whoIsHere(m)
-                if showsPlain, let plain = session.engine.meadow(m).plain {
-                    Text(plain)
-                        .font(.fell(18, .body))
-                        .foregroundStyle(Theme.ink)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 6)
-                }
+                    // The iPad's big card is its own control: its flower to land there, its track to climb.
+                    .onTapGesture(coordinateSpace: .local) { at in
+                        guard hero || cardOnly, face != nil, !p.choices.isEmpty else { return }
+                        let h = slotFrames.rects[m]?.height ?? (width * 7 / 5 + MeadowSlot.trackHeight)
+                        cardTap = CardTap(page: p.id, flower: at.y < h - MeadowSlot.trackHeight - 6)
+                    }
             } else if let face {
                 dieCard(face, width: width, nothing: p.choices.isEmpty)
             }
-            if face != nil {
-                moves(p)
-            } else if let m = p.meadow {
+            if !cardOnly { pageWords(p, beside: false) }
+            if !cardOnly, face == nil, let m = p.meadow {
                 let dice = diceFor(m)
                 if !dice.isEmpty {
                     HStack(spacing: 8) {
@@ -260,9 +371,30 @@ struct MeadowDeck: View {
         }
     }
 
+    /// A card's words and moves: under it, or beside the carousel on the iPad's copy sheet.
+    private func pageWords(_ p: DeckPage, beside: Bool) -> some View {
+        VStack(spacing: 10) {
+            if !hero, let m = p.meadow {
+                whoIsHere(m)
+                if showsPlain, let plain = session.engine.meadow(m).plain {
+                    Text(plain)
+                        .font(.fell(17, .callout))
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 6)
+                }
+            }
+            if face != nil { moves(p) }
+        }
+        .frame(maxWidth: beside ? 520 : .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+            if showsPlain, !beside, abs((under[p.id] ?? 0) - h) > 1 { under[p.id] = h }
+        }
+    }
+
     /// Who has a bee on this meadow, in words (the tokens are on the card and its track).
-    @ViewBuilder
-    private func whoIsHere(_ m: Int) -> some View {
+    static func whoIsHere(_ m: Int, session: GameSession) -> String {
         let s = session.shown
         let lines = s.players.indices.flatMap { who in
             s.players[who].bees.compactMap { spot -> String? in
@@ -273,7 +405,12 @@ struct MeadowDeck: View {
                 }
             }
         }
-        Text(lines.isEmpty ? "Nobody here yet" : lines.joined(separator: " · "))
+        return lines.isEmpty ? "Nobody here yet" : lines.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private func whoIsHere(_ m: Int) -> some View {
+        Text(Self.whoIsHere(m, session: session))
             .font(.fellItalic(14, .footnote))
             .foregroundStyle(Theme.muted)
             .lineLimit(2)
@@ -284,14 +421,19 @@ struct MeadowDeck: View {
     /// For moves that aren't about one meadow (Sip Nectar, flying home): the die, large.
     private func dieCard(_ face: Face, width: CGFloat, nothing: Bool) -> some View {
         VStack(spacing: 14) {
-            DieView(face: face, size: width * 0.36)
+            DieView(face: face, size: width * 0.3)
             Text(d.faceName(face)).font(.fellCaps(26, .title2)).foregroundStyle(Theme.Card.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, 12)
             Text(nothing ? d.whyNothing(face, seat: seat) : d.faceText(face))
                 .font(.fell(17))
                 .foregroundStyle(Theme.Card.soft)
                 .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.5)
                 .padding(.horizontal, 18)
         }
+        .padding(.vertical, 12)
         .frame(width: width, height: width * 1.05)
         .background(LinearGradient(colors: [Theme.Card.paperMid, Theme.Card.paperEdge], startPoint: .top, endPoint: .bottom),
                     in: RoundedRectangle(cornerRadius: width * 0.045, style: .continuous))
@@ -300,7 +442,8 @@ struct MeadowDeck: View {
     }
 
     private func moves(_ p: DeckPage) -> some View {
-        PageMoves(choices: p.choices, face: face, describer: d, session: session,
+        PageMoves(choices: p.choices, face: face, describer: d, pills: hero,
+                  tapped: cardTap?.page == p.id ? cardTap : nil, session: session,
                   slot: p.meadow.map { m in (m, { [slotFrames] in slotFrames.rects[m] }) }, onFlew: onFlew, onPick: onPick, onList: { onList(p) })
             .id(p.choices.map(\.id))
     }
@@ -320,6 +463,10 @@ struct PageMoves: View {
     let describer: Describer
     /// iPad, under a small card on the table: small buttons one above the other, four at most.
     var stacked = false
+    /// iPad, under the big card in the middle: light pills, so the card stays the thing to look at.
+    var pills = false
+    /// The card's flower or track was tapped: make the move that goes there, if there's one.
+    var tapped: MeadowDeck.CardTap? = nil
     /// For showing which bee as cards: the meadows the bees are on, and the hive.
     var session: GameSession? = nil
     /// The card these moves are for and where it is on screen, for a picked bee to fly to.
@@ -350,7 +497,8 @@ struct PageMoves: View {
         var id: String { key }
     }
 
-    init(choices: [Choice], face: Face?, describer: Describer, stacked: Bool = false, session: GameSession? = nil,
+    init(choices: [Choice], face: Face?, describer: Describer, stacked: Bool = false, pills: Bool = false,
+         tapped: MeadowDeck.CardTap? = nil, session: GameSession? = nil,
          slot: (meadow: Int, frame: () -> CGRect?)? = nil, slotCompact: Bool = false, onFlew: @escaping () -> Void = {},
          onPick: @escaping (Action) -> Void, onList: @escaping () -> Void) {
         self.choices = choices
@@ -360,6 +508,8 @@ struct PageMoves: View {
         self.face = face
         self.describer = describer
         self.stacked = stacked
+        self.pills = pills
+        self.tapped = tapped
         self.session = session
         self.slot = slot
         self.slotCompact = slotCompact
@@ -476,6 +626,7 @@ struct PageMoves: View {
         }
         .onAppear(perform: skipSingleSteps)
         .onChange(of: prefix) { skipSingleSteps() }
+        .onChange(of: tapped?.id) { if let tapped { tapCard(flower: tapped.flower) } }
         // Opened by itself only after a tap here ("Land on the flower"), not as a card comes
         // into view, so the cards beside it in the deck don't open it too.
         .overlay {
@@ -569,10 +720,12 @@ struct PageMoves: View {
                     Text(brings(option)).font(.fellItalic(compact ? 12 : 14, .footnote)).opacity(0.85)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.vertical, stacked ? 3 : compact ? 6 : 3)
+            // Side by side, two buttons are the same height; one alone is only as tall as its words.
+            .frame(maxWidth: .infinity, maxHeight: compact && !stacked ? .infinity : nil)
+            .padding(.vertical, stacked ? 3 : pills ? 2 : compact ? 6 : 3)
         }
-        .buttonStyle(PaperButtonStyle(kind: primary ? .primary : .outline, corner: 12, fontSize: compact ? 15 : 18))
+        .buttonStyle(PaperButtonStyle(kind: pills ? (primary ? .honey : .outline) : primary ? .primary : .outline,
+                                      corner: pills ? 22 : 12, fontSize: pills ? 15 : compact ? 15 : 18))
         .accessibilityLabel(Step.words(option.key))
         .accessibilityHint(option.leaf == nil ? "More to choose" : "Does it now")
     }
@@ -614,6 +767,22 @@ struct PageMoves: View {
     /// The landed bee still belongs to the steps picked so far.
     private func waiting(_ l: Landed) -> Bool {
         prefix.count > l.depth && prefix[l.depth] == l.key
+    }
+
+    /// The card's flower or its track was tapped: the one option going there is chosen. Nothing
+    /// happens when no move (or more than one) goes there.
+    private func tapCard(flower: Bool) {
+        let going = options.filter { option in
+            let open = stillOpen(after: prefix + [option.key])
+            return !open.isEmpty && open.allSatisfy { c in
+                switch MoveWords.effect(c.action) {
+                case .fly(_, .flower, _): flower
+                case .fly(_, .track, _), .advance: !flower
+                default: false
+                }
+            }
+        }
+        if going.count == 1 { choose(going[0]) }
     }
 
     private func choose(_ option: Option) {
@@ -741,6 +910,7 @@ struct BeeFlightLayer: View {
     /// The key picked (nil for Cancel), and whether its bee flew; called once it has landed.
     let onDone: (String?, Bool) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var shown = false
     @State private var fading = false
     @State private var flight: Flight?
@@ -761,7 +931,9 @@ struct BeeFlightLayer: View {
                     .ignoresSafeArea()
                     .onTapGesture(perform: cancel)
                     .accessibilityHidden(true)
-                panel
+                Group {
+                    if sizeClass == .regular { padPanel(height: geo.size.height * 0.86, width: geo.size.width) } else { panel }
+                }
                     .frame(maxHeight: geo.size.height * 0.82)
                     .offset(y: shown ? 0 : geo.size.height)
                     .opacity(fading ? 0 : 1)
@@ -825,6 +997,54 @@ struct BeeFlightLayer: View {
         .padding(.top, 8)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 2)
+        .padding(.horizontal, 6)
+        .padding(.bottom, 6)
+    }
+
+    /// The iPad: the cards first, big and side by side in the middle, and what the move is in a
+    /// few quiet lines under them.
+    private func padPanel(height: CGFloat, width: CGFloat) -> some View {
+        // The cards take what the words under them leave; their height is a card and its track.
+        let room = height - 250
+        let count = CGFloat(max(1, min(keys.count, 4)))
+        let card = floor(max(140, min(300, (room - 4 - MeadowSlot.trackHeight) * 5 / 7, (width - 80 - (count - 1) * 20) / count)))
+        return VStack(spacing: 10) {
+            ZStack {
+                Text("Which bee?").font(.fellCaps(20, .headline)).foregroundStyle(Theme.ink)
+                HStack {
+                    Spacer()
+                    CloseButton(hint: "Back to the card", action: cancel)
+                }
+            }
+            ScrollView {
+                BeePicker(keys: keys, session: session, flying: flying, cardWidth: card, onPick: pick)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 4) {
+                Text(title.map { "Tap a bee to send · \($0)" } ?? "Tap a bee to send")
+                    .font(.fellItalic(17, .subheadline))
+                    .foregroundStyle(Theme.ink)
+                if flying, let about {
+                    Text(about.line).font(.fellItalic(15, .footnote)).foregroundStyle(Theme.muted)
+                }
+                if let me = holder {
+                    HoldingsStrip(player: me, session: session, size: 15)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 22)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
         .background(Theme.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .shadow(color: .black.opacity(0.18), radius: 12, y: 2)
         .padding(.horizontal, 6)

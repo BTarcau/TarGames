@@ -8,7 +8,7 @@ import SwiftUI
 /// in the game menu (`Sound.isOn`).
 @MainActor
 enum Sound: String, CaseIterable {
-    case die, buzz, step, claim, win, turn, nectar, pollen
+    case die, buzz, hop, step, claim, win, turn, nectar, pollen
 
     static let key = "beeKingdom.sound"
     static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }

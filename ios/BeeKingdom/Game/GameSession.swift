@@ -643,6 +643,13 @@ final class GameSession: Identifiable {
         }
     }
 
+    /// Testing bees climbing (`-demo climb`): bees on the tracks, and dice that climb them.
+    func stageClimb() {
+        stageCrowd()
+        let faces: [Face] = [.dance, .buzz]
+        for i in state.dice.indices { state.dice[i].face = faces[i % 2]; state.dice[i].used = false }
+    }
+
     /// Testing a card with many long choices (`-demo callhome`): Yarrow Bank on the table, the
     /// first hive's bees a step up another meadow's track and on its flower, and a Fly die to use.
     /// The active hive has claimed the meadows whose powers pick dice, faces and amounts

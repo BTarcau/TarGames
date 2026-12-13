@@ -47,7 +47,14 @@ struct GameFlowView: View {
             // The wasps' dice aren't thrown on screen; give them a rattle.
             if session.showingNest { Sound.dice([(0, 0.6), (0.07, 0.4), (0.16, 0.25)]) }
         }
-        .onChange(of: session.stepTick) { Sound.step.play() }
+        // A bee hops up a claim track: a short, high buzz, and the tap of it landing on the step.
+        .onChange(of: session.stepTick) {
+            Sound.hop.play()
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.2))
+                Sound.step.play()
+            }
+        }
         .onChange(of: session.nectarTick) { Sound.nectar.play() }
         .onChange(of: session.pollenTick) { Sound.pollen.play() }
         .onChange(of: session.claimTick) { Sound.claim.play() }
@@ -108,6 +115,8 @@ struct GameScreen: View {
     /// The hive whose watch is being set.
     @State private var watching: WatchPick?
     @State private var showReroll = false
+    /// The raid box opens at half height, and goes tall when its words need the room.
+    @State private var waspSheetDetent: PresentationDetent = .medium
     @State private var showPress = false
     @State private var showLog = false
     @State private var showRules = false
@@ -150,6 +159,8 @@ struct GameScreen: View {
     @State private var stamp: (id: Int, claim: GameSession.Claim)?
     /// The height of your hive on the phone's table, to scroll it into view whole.
     @State private var hiveHeight: CGFloat = 0
+    /// How much of the hive the iPad shows above the dice.
+    @State private var hiveShown: CGFloat = 0
     /// iPad: the die in hand's cards are shown big in the middle (a card was tapped), not the table.
     @State private var bigDeck = false
 
@@ -162,7 +173,9 @@ struct GameScreen: View {
 
     var body: some View {
         Group {
-            if wide { padTable } else { phoneTable }
+            // Three columns can't hold the accessibility text sizes: the iPad's table stops at the
+            // largest ordinary one.
+            if wide { padTable.dynamicTypeSize(...DynamicTypeSize.xxxLarge) } else { phoneTable }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { room = $0 }
         .background(Theme.background.ignoresSafeArea())
@@ -230,8 +243,10 @@ struct GameScreen: View {
         #endif
         .onChange(of: reduceMotion) { session.reduceMotion = reduceMotion }
         .sheet(isPresented: waspDieBinding) {
+            // Half height, unless big type makes it taller: then it opens as tall as it needs,
+            // and scrolls if even that isn't enough.
             waspDieSheet
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large], selection: $waspSheetDetent)
                 .presentationBackground(Theme.panel)
                 .interactiveDismissDisabled()
         }
@@ -243,6 +258,8 @@ struct GameScreen: View {
         .sheet(isPresented: followBinding) {
             followSheet
                 .presentationDetents(followUsesDeck ? [.large] : [.medium, .large])
+                // iPad: the cards to copy onto get a page's room, not a small form's.
+                .modifier(PageSized(on: wide && followUsesDeck))
                 .presentationBackground(Theme.panel)
                 .interactiveDismissDisabled()
         }
@@ -338,7 +355,8 @@ struct GameScreen: View {
                 if !isMyTurn { diceTable }
                 // Your own hive is what you watch: what you have, and what your moves bring in.
                 HiveMat(session: session, seat: viewer, missionShown: $missionShown, onMeadow: tapMeadow,
-                        onWatch: session.canChangeWatch(viewer) ? { watching = WatchPick(seat: viewer) } : nil)
+                        onWatch: session.canChangeWatch(viewer) ? { watching = WatchPick(seat: viewer) } : nil,
+                        gathering: gatheringInHand)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hiveHeight = $0 }
                     .id("hive")
                 scoreChips
@@ -424,16 +442,39 @@ struct GameScreen: View {
             VStack(spacing: 12) {
                 // The hive as tall as it is, the dice right under it; a hive too tall for the
                 // room scrolls.
+                ScrollViewReader { hiveScroll in
                 ScrollView {
                     HiveMat(session: session, seat: viewer, missionShown: $missionShown, onMeadow: tapMeadow,
                             onWatch: session.canChangeWatch(viewer) ? { watching = WatchPick(seat: viewer) } : nil,
-                            large: true, showsLastMove: false)
+                            large: true, showsLastMove: false, gathering: gatheringInHand)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hiveHeight = $0 }
+                        .id("hive-top")
                         .padding(.horizontal, 4)
                         .padding(.vertical, 6)
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(hiveCut ? .visible : .hidden)
                 .scrollBounceBehavior(.basedOnSize)
+                // Cut short by the dice: it fades out at the bottom instead of ending mid-line,
+                // and scrolls for the rest.
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        if hiveCut {
+                            LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 44)
+                        }
+                    }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hiveShown = $0 }
+                // A die that gathers in hand: the Nectar and Pollen rows come into view, where
+                // they glow; put back, the hive goes back to its top.
+                .onChange(of: gatheringInHand) { _, now in
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
+                        if now != nil { hiveScroll.scrollTo(HiveMat.storesID, anchor: .center) }
+                        else { hiveScroll.scrollTo("hive-top", anchor: .top) }
+                    }
+                }
+                }
                 .padding(.horizontal, -4)
                 .frame(maxHeight: hiveHeight > 0 ? hiveHeight + 12 : .infinity)
                 padDice
@@ -446,6 +487,19 @@ struct GameScreen: View {
         .padding(.top, 6)
         .padding(.bottom, 8)
     }
+
+    /// The store the die in hand gathers into, for the hive card to light up.
+    private var gatheringInHand: Resource? {
+        guard let i = aiming, state.dice.indices.contains(i), !session.showingNest else { return nil }
+        switch state.dice[i].face {
+        case .nectar: return .nectar
+        case .pollen: return .pollen
+        default: return nil
+        }
+    }
+
+    /// The hive on the iPad is taller than the room above the dice.
+    private var hiveCut: Bool { hiveHeight > 0 && hiveShown > 0 && hiveShown < hiveHeight + 11 }
 
     /// The middle of the iPad: the meadows, or one card at a time, big, to swipe through.
     @ViewBuilder private var padCentre: some View {
@@ -518,7 +572,7 @@ struct GameScreen: View {
                                     tapMeadow(m)
                                 }
                             } label: {
-                                MeadowSlot(session: session, meadow: m, width: w, waspSpace: waspSpace)
+                                MeadowSlot(session: session, meadow: m, width: w, waspSpace: waspSpace, table: session.shown)
                                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { meadowFrames[m] = $0 }
                             }
                             .buttonStyle(.plain)
@@ -552,7 +606,7 @@ struct GameScreen: View {
                 .font(.fell(16, .subheadline))
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, maxHeight: underCard, alignment: .top)
                 .accessibilityHidden(true)
         }
@@ -595,7 +649,35 @@ struct GameScreen: View {
         if let i = aiming, state.dice.indices.contains(i) {
             let face = state.dice[i].face
             let pages = pages(forDie: i)
+            // With the cards big in the middle, the card in front is described here: the card
+            // itself is for looking at.
+            let front = pages.first { $0.id == deckPage } ?? pages.first
             VStack(alignment: .leading, spacing: 8) {
+                if padDeckShown, let m = front?.meadow {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            DieView(face: face, size: 22)
+                            Text("\(d.faceName(face)) · \(d.meadowName(m))")
+                                .font(.fellCaps(20, .title3))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                        }
+                        if let plain = session.engine.meadow(m).plain {
+                            Text(plain)
+                                .font(.fell(17, .body))
+                                .foregroundStyle(Theme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text(MeadowDeck.whoIsHere(m, session: session))
+                            .font(.fellItalic(15, .subheadline))
+                            .foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .id(m)
+                    .transition(.opacity)
+                } else {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(d.faceName(face)).font(.fellCaps(20, .title3)).foregroundStyle(Theme.ink)
                     // A die with no move is never in hand (the tray says why instead).
@@ -605,6 +687,7 @@ struct GameScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
+                }
                 // With the cards big in the middle, these are on the deck's last card.
                 if !padDeckShown { padMovesElsewhere(pages) }
             }
@@ -783,7 +866,7 @@ struct GameScreen: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: 8), count: 3), spacing: 12) {
                     ForEach(state.table, id: \.self) { m in
                         Button { tapMeadow(m) } label: {
-                            MeadowSlot(session: session, meadow: m, width: w, waspSpace: waspSpace)
+                            MeadowSlot(session: session, meadow: m, width: w, waspSpace: waspSpace, table: session.shown)
                                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { meadowFrames[m] = $0 }
                         }
                         .buttonStyle(.plain)
@@ -1194,7 +1277,7 @@ struct GameScreen: View {
                         .padding(.horizontal, 18)
                         .padding(.top, 18)
                     MeadowDeck(session: session, seat: seat, face: face, pages: pages(of: choices), page: $followPage,
-                               showsHeader: false,
+                               showsHeader: false, showsPlain: wide,
                                onPick: { session.apply($0, by: seat) },
                                onList: { _ in followAsList = true },
                                onClose: {})
@@ -1343,6 +1426,8 @@ struct GameScreen: View {
             let face = real.dice[die].face
             let you = real.players[session.soloPlayer]
             let canReroll = session.legal(for: session.soloPlayer).contains(.rerollWasp)
+            GeometryReader { outer in
+            ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top, spacing: 12) {
                     DieView(face: face, size: 52)
@@ -1378,6 +1463,13 @@ struct GameScreen: View {
                 }
             }
             .padding(20)
+            .frame(minHeight: outer.size.height, alignment: .top)
+            .onGeometryChange(for: Bool.self) { $0.size.height > outer.size.height + 1 } action: { tooTall in
+                if tooTall { waspSheetDetent = .large }
+            }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            }
         }
     }
 
@@ -1532,6 +1624,9 @@ struct MeadowSlot: View {
     let meadow: Int
     let width: CGFloat
     var waspSpace: Namespace.ID? = nil
+    /// The table being drawn, handed in by the screen around it. Read from the session alone, a
+    /// card on the iPad's table missed a bee climbing its track and kept showing it where it was.
+    var table: GameState? = nil
     /// The small card on the table; false is the full card in the deck, with everything bigger.
     var compact = true
     static let trackHeight: CGFloat = 24
@@ -1572,7 +1667,7 @@ struct MeadowSlot: View {
 
     var body: some View {
         let m = session.engine.meadow(meadow)
-        let s = session.shown
+        let s = table ?? session.shown
         // Each piece is seat × 100 + bee, so a bee keeps its identity as it climbs and steps.
         let onFlower = s.players.indices.flatMap { seat in
             s.players[seat].bees.indices.filter { s.players[seat].bees[$0] == .flower(meadow) }.map { seat * 100 + $0 }
@@ -1613,25 +1708,6 @@ struct MeadowSlot: View {
                             .foregroundStyle(Theme.Card.honeyLine.opacity(0.75))
                             .accessibilityHidden(true)
                         }
-                        // Up to two bees sit side by side; more stack in two rows of smaller
-                        // tokens, so a crowded box keeps its width and every bee shows.
-                        let rows = here.count > 2 ? [Array(here.prefix((here.count + 1) / 2)), Array(here.dropFirst((here.count + 1) / 2))] : [here]
-                        let size: CGFloat = here.count > 2 ? (compact ? 11 : 15) : here.count == 2 ? (compact ? 14 : 21) : (compact ? 16 : 24)
-                        VStack(spacing: -1) {
-                            ForEach(rows.indices, id: \.self) { r in
-                                HStack(spacing: -size * 0.25) {
-                                    // Each piece is seat × 100 + bee, so wasps keep their identity as they fly.
-                                    ForEach(rows[r], id: \.self) { piece in
-                                        if session.isNest(piece / 100), let waspSpace {
-                                            WaspToken(size: size + 2).matchedGeometryEffect(id: piece % 100, in: waspSpace)
-                                        } else {
-                                            HiveToken(session: session, seat: piece / 100, size: size)
-                                                .stepping(piece, in: compact ? waspSpace : nil, flown: session.flownPiece == piece)
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                     // Every box the same width, however many bees are in it.
                     .frame(minWidth: 0, maxWidth: .infinity)
@@ -1639,14 +1715,58 @@ struct MeadowSlot: View {
                 TrackIcon(isDance: m.track == .waggleDance, size: compact ? 18 : 24)
             }
             .frame(height: compact ? Self.trackHeight : 32)
+            // The bees on the track, in one layer over the boxes: each is one view that moves
+            // from box to box as it climbs. Drawn inside each box, a climbing bee was taken out
+            // of one box and put in the next, and the table kept showing it where it was.
+            .overlay { trackBees(s, length: length) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label(m, onFlower: onFlower, length: length))
         .accessibilityHint("Shows the card")
     }
 
+    private func trackBees(_ s: GameState, length: Int) -> some View {
+        GeometryReader { geo in
+            let gap: CGFloat = compact ? 2 : 4, icon: CGFloat = compact ? 18 : 24
+            let n = CGFloat(length + 1)
+            let box = (geo.size.width - icon - gap * n) / n
+            let placed = (0...length).flatMap { step -> [(piece: Int, point: CGPoint, size: CGFloat)] in
+                let here = s.players.indices.flatMap { seat in
+                    s.players[seat].bees.indices.filter { s.players[seat].bees[$0] == .track(meadow, step: step) }.map { seat * 100 + $0 }
+                }
+                // Up to two bees sit side by side; more stack in two rows of smaller tokens, so
+                // a crowded box keeps its width and every bee shows.
+                let size: CGFloat = here.count > 2 ? (compact ? 11 : 15) : here.count == 2 ? (compact ? 14 : 21) : (compact ? 16 : 24)
+                let rows = here.count > 2 ? [Array(here.prefix((here.count + 1) / 2)), Array(here.dropFirst((here.count + 1) / 2))] : [here]
+                let midX = box / 2 + CGFloat(step) * (box + gap)
+                return rows.indices.flatMap { r in
+                    rows[r].indices.map { i in
+                        let x = midX + (CGFloat(i) - CGFloat(rows[r].count - 1) / 2) * size * 0.75
+                        let y = geo.size.height / 2 + (rows.count == 1 ? 0 : (CGFloat(r) - 0.5) * (size - 1))
+                        return (rows[r][i], CGPoint(x: x, y: y), size)
+                    }
+                }
+            }
+            ZStack {
+                // Each piece is seat × 100 + bee, so a bee keeps its identity as it climbs.
+                ForEach(placed, id: \.piece) { p in
+                    Group {
+                        if session.isNest(p.piece / 100), let waspSpace {
+                            WaspToken(size: p.size + 2).matchedGeometryEffect(id: p.piece % 100, in: waspSpace)
+                        } else {
+                            HiveToken(session: session, seat: p.piece / 100, size: p.size)
+                                .stepping(p.piece, in: compact ? waspSpace : nil, flown: session.flownPiece == p.piece)
+                        }
+                    }
+                    .position(p.point)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
     private func label(_ m: Meadow, onFlower: [Int], length: Int) -> String {
-        let s = session.shown
+        let s = table ?? session.shown
         var parts = ["\(m.name), \(m.res == .nectar ? "Nectar" : "Pollen") meadow, \(m.track.name) track: \(length) \(length == 1 ? "climb" : "climbs") from the start to claim"]
         if !onFlower.isEmpty { parts.append("on the flower: " + onFlower.map { session.names[$0 / 100] }.joined(separator: ", ")) }
         for seat in s.players.indices {
@@ -1704,4 +1824,12 @@ struct WastedDie {
     let action: Action
     let die: Int
     let why: String
+}
+
+/// A sheet given a page's room on the iPad instead of a small form's.
+private struct PageSized: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.presentationSizing(.page) } else { content }
+    }
 }

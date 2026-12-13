@@ -136,7 +136,7 @@ struct PlayScreen: View {
         saved = GameSession.restore(cards: data.cards)
         guard session == nil, !launchArgsRead else { return }
         launchArgsRead = true
-        // Launch arguments for testing: -demo end | game | mid | crowd | callhome, or solo | solo-mid | solo-end
+        // Launch arguments for testing: -demo end | game | mid | crowd | climb | callhome, or solo | solo-mid | solo-end
         // (with -strength 0…3 for the nest, -players 2…4, -firstHive 0…4).
         let args = ProcessInfo.processInfo.arguments
         #if DEBUG
@@ -161,14 +161,17 @@ struct PlayScreen: View {
         #endif
         if let i = args.firstIndex(of: "-demo"), i + 1 < args.count {
             let demo = args[i + 1]
-            let names = ["Ann", "Mia", "Sam", "Lou"]
+            // -name gives the first player another name, to try a long one.
+            var names = ["Ann", "Mia", "Sam", "Lou"]
+            if let n = args.firstIndex(of: "-name"), n + 1 < args.count { names[0] = args[n + 1] }
             let count = Int(args.firstIndex(of: "-players").map { args[$0 + 1] } ?? "") ?? 3
             if demo.hasPrefix("solo") {
                 let strength = Int(args.firstIndex(of: "-strength").map { args[$0 + 1] } ?? "") ?? 0
-                let s = GameSession.newSolo(cards: data.cards, name: "Ann", hive: "amber", strength: strength, seed: 7)
+                let s = GameSession.newSolo(cards: data.cards, name: names[0], hive: "amber", strength: strength, seed: 7)
                 switch demo {
                 case "solo-mid": s.autoplay(turns: 6)
                 case "solo-end": s.autoplay(); s.recordDemoFinish()
+                case "solo-climb": s.stageClimb()
                 default: break
                 }
                 saved = s
@@ -187,6 +190,7 @@ struct PlayScreen: View {
             case "mid": s.autoplay(turns: 3 * count)
             #if DEBUG
             case "crowd": s.autoplay(turns: 1); s.stageCrowd()
+            case "climb": s.autoplay(turns: 1); s.stageClimb()
             case "callhome": s.autoplay(turns: 1); s.stageCallHome()
             case "powers": s.autoplay(turns: 1); s.stagePowers()
             case "follow": s.autoplay(turns: 1); s.stageFollowFlower()
