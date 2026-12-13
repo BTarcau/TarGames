@@ -171,7 +171,9 @@ struct PlayScreen: View {
                 switch demo {
                 case "solo-mid": s.autoplay(turns: 6)
                 case "solo-end": s.autoplay(); s.recordDemoFinish()
+                #if DEBUG
                 case "solo-climb": s.stageClimb()
+                #endif
                 default: break
                 }
                 saved = s
