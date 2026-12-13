@@ -150,6 +150,8 @@ struct GameScreen: View {
     @State private var stamp: (id: Int, claim: GameSession.Claim)?
     /// The height of your hive on the phone's table, to scroll it into view whole.
     @State private var hiveHeight: CGFloat = 0
+    /// iPad: the die in hand's cards are shown big in the middle (a card was tapped), not the table.
+    @State private var bigDeck = false
 
     /// What's drawn: partway through the wasps' turn while it plays out.
     private var state: GameState { session.shown }
@@ -206,7 +208,7 @@ struct GameScreen: View {
         .onChange(of: session.claimTick) { stampClaim() }
         .onReceive(NotificationCenter.default.publisher(for: .deviceShaken)) { _ in throwDice() }
         .onChange(of: session.rerollTick) { throwRerolled() }
-        .onChange(of: state.turn) { aiming = nil; browsing = nil }
+        .onChange(of: state.turn) { aiming = nil; browsing = nil; bigDeck = false }
         .onChange(of: state.followingFace) { followAsList = false; followPage = nil }
         .onChange(of: session.showingNest) { _, showing in if showing { aiming = nil; browsing = nil } }
         .onAppear { session.reduceMotion = reduceMotion }
@@ -267,9 +269,14 @@ struct GameScreen: View {
                 .presentationBackground(Theme.panel)
         }
         .sheet(isPresented: $showReroll) {
-            RerollSheet(session: session, seat: viewer) { showReroll = false }
-                .presentationDetents([.medium])
+            let sheet = RerollSheet(session: session, seat: viewer, big: wide) { showReroll = false }
                 .presentationBackground(Theme.panel)
+            // iPad: bigger, and only as tall as the sheet's words and dice.
+            if wide {
+                sheet.presentationSizing(.form.fitted(horizontal: false, vertical: true))
+            } else {
+                sheet.presentationDetents([.medium])
+            }
         }
         .sheet(isPresented: $showPress) {
             PressSheet(session: session, seat: viewer) { showPress = false }
@@ -367,47 +374,98 @@ struct GameScreen: View {
 
     private var wide: Bool { hSize == .regular && room.width >= 900 && room.width > room.height }
 
-    /// What's under each meadow on the iPad: its power in words, or the moves of the die in hand.
-    private static let underCard: CGFloat = 100
+    private var padColumns: Int { let n = state.table.count; return n <= 3 ? max(1, n) : (n + 1) / 2 }
+    private var padRows: Int { state.table.count <= 3 ? 1 : 2 }
 
-    /// The meadows get what two rows of cards can use; the columns either side share the rest.
-    private var sideWidth: CGFloat {
-        let row = (room.height - 60) / 2
-        let card = floor((row - Self.underCard - 34) * 5 / 7)
-        return min(400, max(300, floor((room.width - 64 - (card * 3 + 28)) / 2)))
+    /// The card width the room's height allows, with `under` points below each card.
+    private func cardByHeight(under: CGFloat) -> CGFloat {
+        let row = (room.height - 60 - CGFloat(padRows - 1) * 12) / CGFloat(padRows)
+        return floor((row - MeadowSlot.trackHeight - 10 - under) * 5 / 7)
     }
 
-    /// Scores, the log and the dice on the left; the meadows in the middle; your hive on the right.
+    /// Too little room under each card for a die's moves (every iPad but the biggest): a die in
+    /// hand opens its cards big in the middle instead, so no button ends up under the next card.
+    private var padCrowded: Bool { cardByHeight(under: 100) < 200 }
+
+    /// What's under each meadow on the iPad: its power in words, and on the biggest iPad the
+    /// moves of the die in hand.
+    private var underCard: CGFloat { padCrowded ? 74 : 100 }
+
+    /// The meadows get what their cards can use; the columns either side share the rest, the
+    /// right one (your hive and dice) the larger share.
+    private var padSides: (left: CGFloat, right: CGFloat) {
+        let card = min(250, cardByHeight(under: underCard))
+        let need = CGFloat(padColumns) * card + CGFloat(padColumns - 1) * 14
+        // Where a die's cards open big in the middle, the middle keeps room for a good-sized card.
+        let spare = room.width - 64 - max(need, padCrowded ? 400 : 0)
+        let left = min(380, max(280, floor(spare * 0.45)))
+        let right = min(520, max(300, floor(spare - left)))
+        return (left, right)
+    }
+
+    /// Scores and the log on the left; the meadows in the middle; your hive and dice on the right.
     private var padTable: some View {
-        HStack(alignment: .top, spacing: 16) {
-            VStack(spacing: 10) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        header
-                        if let online = session.online { OnlineBar(game: online) }
-                        scoreChips
-                        if session.isSolo { NestPanel(session: session, waspSpace: waspSpace) }
-                        recentLog
-                    }
-                    .padding(.bottom, 8)
-                }
-                .scrollIndicators(.hidden)
-                padDice
-            }
-            .frame(width: sideWidth)
-            padMeadows
+        let sides = padSides
+        return HStack(alignment: .top, spacing: 16) {
             ScrollView {
-                HiveMat(session: session, seat: viewer, missionShown: $missionShown, onMeadow: tapMeadow,
-                        onWatch: session.canChangeWatch(viewer) ? { watching = WatchPick(seat: viewer) } : nil)
-                    .padding(.top, 6)
+                VStack(alignment: .leading, spacing: 12) {
+                    header
+                    if let online = session.online { OnlineBar(game: online) }
+                    scoreChips
+                    if session.isSolo { NestPanel(session: session, waspSpace: waspSpace) }
+                    recentLog
+                }
+                .padding(.bottom, 8)
             }
             .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-            .frame(width: sideWidth)
+            .frame(width: sides.left)
+            padCentre
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: padDeckShown)
+            VStack(spacing: 12) {
+                // The hive as tall as it is, the dice right under it; a hive too tall for the
+                // room scrolls.
+                ScrollView {
+                    HiveMat(session: session, seat: viewer, missionShown: $missionShown, onMeadow: tapMeadow,
+                            onWatch: session.canChangeWatch(viewer) ? { watching = WatchPick(seat: viewer) } : nil,
+                            large: true, showsLastMove: false)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hiveHeight = $0 }
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 6)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+                .padding(.horizontal, -4)
+                .frame(maxHeight: hiveHeight > 0 ? hiveHeight + 12 : .infinity)
+                padDice
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .frame(width: sides.right)
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 8)
+    }
+
+    /// The middle of the iPad: the meadows, or one card at a time, big, to swipe through.
+    @ViewBuilder private var padCentre: some View {
+        if padDeckShown {
+            deck.transition(.opacity.combined(with: .scale(scale: 0.97)))
+        } else {
+            padMeadows.transition(.opacity)
+        }
+    }
+
+    /// The die in hand has a card that isn't on the table (a meadow you've claimed, for Tend the
+    /// Garden), or there's no room for its moves under the cards: its cards open big.
+    private var padNeedsDeck: Bool {
+        guard let i = aiming, state.dice.indices.contains(i) else { return false }
+        if padCrowded { return true }
+        return pages(forDie: i).contains { p in !p.choices.isEmpty && p.meadow.map { !state.table.contains($0) } == true }
+    }
+
+    private var padDeckShown: Bool {
+        wide && !session.showingNest && (browsing != nil || (aiming != nil && (bigDeck || padNeedsDeck)))
     }
 
     /// The bottom of the left column: your dice on your turn, a die to copy, or someone else's dice.
@@ -444,20 +502,29 @@ struct GameScreen: View {
                 let rows = n <= 3 ? 1 : 2
                 let byWidth = floor((geo.size.width - CGFloat(columns - 1) * 14) / CGFloat(columns))
                 let row = (geo.size.height - CGFloat(rows - 1) * 12) / CGFloat(rows)
-                let byHeight = floor((row - MeadowSlot.trackHeight - 10 - Self.underCard) * 5 / 7)
+                let byHeight = floor((row - MeadowSlot.trackHeight - 10 - underCard) * 5 / 7)
                 let w = max(100, min(byWidth, byHeight, 250))
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: 14), count: columns), spacing: 12) {
                     ForEach(state.table, id: \.self) { m in
                         let page = pages.first { $0.meadow == m }
                         VStack(spacing: 6) {
-                            Button { tapMeadow(m) } label: {
+                            Button {
+                                if choosing {
+                                    // With a die in hand: this card big, with its moves; swipe for the others.
+                                    guard aiming != nil, page.map({ !$0.choices.isEmpty }) == true else { return }
+                                    deckPage = "m\(m)"
+                                    bigDeck = true
+                                } else {
+                                    tapMeadow(m)
+                                }
+                            } label: {
                                 MeadowSlot(session: session, meadow: m, width: w, waspSpace: waspSpace)
                                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { meadowFrames[m] = $0 }
                             }
                             .buttonStyle(.plain)
-                            .allowsHitTesting(!choosing)
+                            .allowsHitTesting(!choosing || (aiming != nil && page.map { !$0.choices.isEmpty } == true))
                             Color.clear
-                                .frame(height: Self.underCard)
+                                .frame(height: underCard)
                                 .overlay(alignment: .top) { underCard(m, page: page, choosing: choosing) }
                         }
                         // With a die in hand, the meadows it can't go to step back.
@@ -478,15 +545,15 @@ struct GameScreen: View {
                 padMoves(page, stacked: true)
                     .padding(.top, 4)
                     .background(Theme.background.opacity(0.94), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .alignmentGuide(.top) { max(0, $0.height - Self.underCard) }
+                    .alignmentGuide(.top) { [underCard] in max(0, $0.height - underCard) }
             }
         } else if let power = session.engine.meadow(m).power {
             Text(power)
-                .font(.fell(14, .footnote))
-                .foregroundStyle(Theme.muted)
+                .font(.fell(16, .subheadline))
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, maxHeight: Self.underCard, alignment: .top)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, maxHeight: underCard, alignment: .top)
                 .accessibilityHidden(true)
         }
     }
@@ -538,7 +605,8 @@ struct GameScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
-                padMovesElsewhere(pages)
+                // With the cards big in the middle, these are on the deck's last card.
+                if !padDeckShown { padMovesElsewhere(pages) }
             }
             .id(i)
         }
@@ -546,7 +614,7 @@ struct GameScreen: View {
 
     /// Someone else's die is yours to copy, and the iPad has the room to ask on the table itself.
     private var padFollowing: Bool {
-        wide && !followAsList && session.state.isFollowing && session.viewer == session.decider
+        wide && !padCrowded && !followAsList && session.state.isFollowing && session.viewer == session.decider
             && session.decider != nil && !session.showingNest && !UIAccessibility.isVoiceOverRunning
     }
 
@@ -805,7 +873,7 @@ struct GameScreen: View {
 
     private var tray: some View {
         TurnTray(session: session, seat: viewer, needsThrow: needsThrow, inTheAir: inTheAir, aiming: aiming,
-                 deckOpen: overlayDeckOpen, diceSpace: diceSpace, slots: $slots,
+                 deckOpen: overlayDeckOpen || padDeckShown, diceSpace: diceSpace, slots: $slots,
                  onThrow: throwDice,
                  onPick: pickDie,
                  onReroll: { closeDeck(); showReroll = true },
@@ -815,7 +883,7 @@ struct GameScreen: View {
                      let canUse = legal.contains { if case .useDie = $0 { true } else { false } }
                      if canUse { confirmEnd = true } else { session.apply(.endTurn, by: viewer) }
                  },
-                 sideWidth: wide ? sideWidth : nil,
+                 sideWidth: wide ? padSides.right : nil,
                  inHand: wide ? AnyView(padInHand) : nil,
                  onIdle: closeDeck)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { trayTop = $0 }
@@ -864,12 +932,13 @@ struct GameScreen: View {
         // come to rest on the table above the tray.
         let table = screen.insetBy(dx: 3, dy: 3)
         // On the iPad the tray is in the left column, and the dice land out on the meadows.
-        let rest = wide ? CGRect(x: sideWidth + 40, y: 90, width: screen.width - 2 * sideWidth - 80, height: screen.height - 220)
+        let sides = padSides
+        let rest = wide ? CGRect(x: sides.left + 40, y: 90, width: screen.width - sides.left - sides.right - 80, height: screen.height - 220)
                         : CGRect(x: 12, y: 110, width: screen.width - 24, height: max(200, trayTop - 130))
         return DiceThrow(dice: dice.enumerated().map { k, i in
             let c = CGPoint(x: spots[k].midX, y: spots[k].midY)
             return DiceThrow.Die(face: state.dice[i].face, from: c, to: c)
-        }, size: TurnTray.dieSize(count: state.dice.count, across: wide ? sideWidth : nil), table: table, rest: rest)
+        }, size: TurnTray.dieSize(count: state.dice.count, across: wide ? padSides.right : nil), table: table, rest: rest)
     }
 
     /// The thrown dice are down in the tray: the flat ones take over.
@@ -923,11 +992,10 @@ struct GameScreen: View {
     // MARK: the deck: the meadows as big cards to swipe through
 
     private var deckOpen: Bool { (aiming != nil || browsing != nil) && !session.showingNest }
-    /// The deck over the table. The iPad only uses it to look at a meadow big: a die in hand
-    /// shows its moves under the meadows themselves.
-    private var overlayDeckOpen: Bool { deckOpen && !(wide && aiming != nil) }
+    /// The deck over the table, on the phone. The iPad shows it in the middle column instead.
+    private var overlayDeckOpen: Bool { deckOpen && !wide }
 
-    private func closeDeck() { aiming = nil; browsing = nil }
+    private func closeDeck() { aiming = nil; browsing = nil; bigDeck = false }
 
     /// The cards a die's moves are shown on: the meadows it can go to in table order, then any
     /// other meadow (one you've claimed, for Tend the Garden), then the die itself for moves that
@@ -963,14 +1031,20 @@ struct GameScreen: View {
     @ViewBuilder private var deck: some View {
         if let i = aiming, state.dice.indices.contains(i) {
             MeadowDeck(session: session, seat: viewer, face: state.dice[i].face, pages: pages(forDie: i), page: $deckPage,
+                       showsPlain: wide,
                        onPick: { use($0, die: i) },
                        onList: { pickingDie = DiePick(index: i, page: $0.id) },
-                       onClose: closeDeck, onFlew: { beeFlew = true })
+                       onClose: {
+                           // iPad: a card tapped open goes back to the table, the die still in hand.
+                           if wide && bigDeck && !padNeedsDeck { bigDeck = false } else { closeDeck() }
+                       },
+                       onFlew: { beeFlew = true })
                 // A new deck for each die, opened on its own first card.
                 .id(i)
         } else {
             MeadowDeck(session: session, seat: viewer, face: nil,
                        pages: state.table.map { DeckPage(id: "m\($0)", meadow: $0, choices: []) }, page: $deckPage,
+                       showsPlain: wide,
                        diceFor: dice(for:),
                        onPick: { _ in }, onList: { _ in },
                        onDie: { i, m in pick(die: i, at: "m\(m)") },
@@ -999,6 +1073,7 @@ struct GameScreen: View {
         deckPage = pages.contains { $0.id == page } ? page : pages.first?.id
         browsing = nil
         aiming = i
+        bigDeck = false
         beeFlew = false
     }
 
@@ -1359,15 +1434,22 @@ struct ScoreChip: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                 Spacer(minLength: 2)
-                CountingNumber(value: points, anchor: .trailing, grow: 2.2)
-                    .font(.fellCaps(22, .title3))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.ink)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    CountingNumber(value: points, anchor: .trailing, grow: 2.2)
+                        .font(.fellCaps(22, .title3))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.ink)
+                    Text("of \(session.cards.target)")
+                        .font(.fellItalic(13, .caption))
+                        .foregroundStyle(Theme.muted)
+                }
             }
-            // The seal count says what it is ("2 claimed") when there's room for the word.
+            // The hive's level in words ("Cell, level 2 of 6") and the seal count's word
+            // ("2 claimed") when there's room for them.
             ViewThatFits(in: .horizontal) {
-                numbers(p, claimedWord: true)
-                numbers(p, claimedWord: false)
+                numbers(p, claimedWord: true, fullStage: true)
+                numbers(p, claimedWord: false, fullStage: true)
+                numbers(p, claimedWord: false, fullStage: false)
             }
             .labelStyle(TightLabel())
             .imageScale(.small)
@@ -1396,15 +1478,18 @@ struct ScoreChip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(onWatch != nil ? .isButton : [])
         .accessibilityHint(onWatch != nil ? "Sets this hive's watch" : "")
-        .accessibilityLabel("\(session.names[seat])\(isActive ? ", playing now" : "")\(watchSpoken(s))\(session.online.map { ", " + $0.presence(seat).text } ?? ""): \(points) points, hive stage \(session.describer.stage(seat: seat)), \(p.nectar) Nectar, \(p.pollen) Pollen, \(p.claimed.count) meadows claimed")
+        .accessibilityLabel("\(session.names[seat])\(isActive ? ", playing now" : "")\(watchSpoken(s))\(session.online.map { ", " + $0.presence(seat).text } ?? ""): \(points) of \(session.cards.target) points, hive \(session.describer.stage(seat: seat, full: true)), \(p.nectar) Nectar, \(p.pollen) Pollen, \(p.claimed.count) meadows claimed")
     }
 }
 
 extension ScoreChip {
     /// The stage, Nectar, Pollen and meadows claimed, on one line.
-    func numbers(_ p: PlayerState, claimedWord: Bool) -> some View {
-        HStack(spacing: 8) {
-            Label(session.describer.stage(seat: seat), systemImage: "crown")
+    func numbers(_ p: PlayerState, claimedWord: Bool, fullStage: Bool) -> some View {
+        let levels = session.cards.levels.count
+        return HStack(spacing: 8) {
+            Label(fullStage ? session.describer.stage(seat: seat, full: true) : "\(session.describer.stage(seat: seat)) \(p.level + 1)/\(levels)",
+                  systemImage: "crown")
+                .foregroundStyle(Theme.ink)
             HStack(spacing: 2) { ResourceIcon(resource: .nectar, size: sign); CountingNumber(value: p.nectar, grow: 2.4) }
             HStack(spacing: 2) { ResourceIcon(resource: .pollen, size: sign); CountingNumber(value: p.pollen, grow: 2.4) }
             HStack(spacing: 2) {
@@ -1513,8 +1598,21 @@ struct MeadowSlot: View {
                     }
                     ZStack {
                         // The first box is the start, where a bee joining the track stands.
-                        RoundedRectangle(cornerRadius: 4).fill(step == 0 ? Theme.honey.opacity(0.45) : Theme.panel)
-                        RoundedRectangle(cornerRadius: 4).strokeBorder(step == 0 ? Theme.Card.honeyLine : Theme.line)
+                        RoundedRectangle(cornerRadius: 4).fill(step == 0 ? Theme.honey.opacity(0.45) : step == length ? Theme.Card.honey.opacity(0.3) : Theme.panel)
+                        RoundedRectangle(cornerRadius: 4).strokeBorder(step == 0 || step == length ? Theme.Card.honeyLine : Theme.line)
+                        // Empty boxes say what they are: each climb's number, and a seal on the
+                        // last, where climbing on claims the meadow.
+                        if here.isEmpty, step > 0 {
+                            Group {
+                                if step == length {
+                                    Image(systemName: "seal.fill").font(.system(size: compact ? 9 : 13))
+                                } else {
+                                    Text("\(step)").font(.custom(Fell.roman, fixedSize: compact ? 10 : 14))
+                                }
+                            }
+                            .foregroundStyle(Theme.Card.honeyLine.opacity(0.75))
+                            .accessibilityHidden(true)
+                        }
                         // Up to two bees sit side by side; more stack in two rows of smaller
                         // tokens, so a crowded box keeps its width and every bee shows.
                         let rows = here.count > 2 ? [Array(here.prefix((here.count + 1) / 2)), Array(here.dropFirst((here.count + 1) / 2))] : [here]

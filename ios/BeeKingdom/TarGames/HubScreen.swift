@@ -9,23 +9,21 @@ struct HubScreen: View {
 
     var body: some View {
         GeometryReader { box in
-            let gap = min(40, max(20, box.size.width * 0.07))
-            let tile = min(170, (box.size.width - 32 - gap) / 2)
+            // Three across when they fit at a good size (iPad, a phone on its side); otherwise two
+            // across with the last tile centred under them. Bigger tiles on bigger screens.
+            let gap = min(48, max(20, box.size.width * 0.06))
+            let usable = box.size.width - 32
+            let across = usable >= 3 * 150 + 2 * gap ? 3 : 2
+            let tile = min(box.size.width >= 700 ? 240 : 170, (usable - CGFloat(across - 1) * gap) / CGFloat(across))
+            let rows = stride(from: 0, to: TGGame.allCases.count, by: across).map {
+                Array(TGGame.allCases[$0..<min($0 + across, TGGame.allCases.count)])
+            }
             ScrollView {
-                LazyVGrid(columns: [GridItem(.fixed(tile), spacing: gap), GridItem(.fixed(tile))], spacing: gap) {
-                    ForEach(TGGame.allCases) { game in
-                        Button { open(game) } label: {
-                            Image(game.tile)
-                                .resizable()
-                                .aspectRatio(1, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: tile * 0.24, style: .continuous))
-                                .shadow(color: Color(hex: 0x0a1428).opacity(0.18), radius: 9, y: 6)
-                                .overlay(alignment: .topTrailing) {
-                                    if done.contains(game) { DoneDot().offset(x: 7, y: -7) }
-                                }
+                VStack(spacing: gap) {
+                    ForEach(rows, id: \.first) { row in
+                        HStack(alignment: .top, spacing: gap) {
+                            ForEach(row) { game in tileButton(game, size: tile) }
                         }
-                        .buttonStyle(TileButtonStyle())
-                        .accessibilityLabel(game.name + (done.contains(game) ? ", today's daily done" : ""))
                     }
                 }
                 .padding(.horizontal, 16)
@@ -38,6 +36,32 @@ struct HubScreen: View {
         .onAppear(perform: refresh)
         // coming back to the app (or past midnight) refreshes the dots
         .onChange(of: scenePhase) { _, phase in if phase == .active { refresh() } }
+    }
+
+    private func tileButton(_ game: TGGame, size tile: CGFloat) -> some View {
+        Button { open(game) } label: {
+            VStack(spacing: 10) {
+                Image(game.tile)
+                    .resizable()
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(width: tile, height: tile)
+                    .clipShape(RoundedRectangle(cornerRadius: tile * 0.24, style: .continuous))
+                    .shadow(color: Color(hex: 0x0a1428).opacity(0.18), radius: 9, y: 6)
+                    .overlay(alignment: .topTrailing) {
+                        if done.contains(game) { DoneDot().offset(x: 7, y: -7) }
+                    }
+                Text(game.name)
+                    .font(TGFont.body(tile > 200 ? .title3 : .headline, weight: .semibold))
+                    .foregroundStyle(TGTheme.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(width: tile)
+            }
+        }
+        .buttonStyle(TileButtonStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(game.name + (done.contains(game) ? ", today's daily done" : ""))
     }
 
     private func refresh() { done = Set(TGGame.allCases.filter(\.dailyDone)) }

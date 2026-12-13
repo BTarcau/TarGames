@@ -30,14 +30,25 @@ struct TurnTray: View {
     /// A die that can do nothing was tapped: the table puts any die in hand back.
     var onIdle: () -> Void = {}
 
-    /// The dice's size in the tray: as big as 52 points, smaller when there are many to fit across.
-    /// The row has the tray's padding on each side and, on a phone, the tray's inset from the
-    /// screen's edges as well: a row any wider would widen the whole table past the screen.
+    /// The dice's size in the tray: as big as 52 points on a phone, smaller when there are many to
+    /// fit across. The row has the tray's padding on each side and, on a phone, the tray's inset
+    /// from the screen's edges as well: a row any wider would widen the whole table past the screen.
+    /// On the iPad they're bigger, up to 68 points, in two rows when one row would make them small.
     static func dieSize(count: Int, across width: CGFloat? = nil) -> CGFloat {
-        let n = CGFloat(max(1, count))
-        let margins: CGFloat = width == nil ? 2 * (16 + inset) : 2 * 16
-        let room = (width ?? UIScreen.main.bounds.width) - margins - spacing * (n - 1)
-        return min(52, floor(room / n))
+        guard let width else {
+            let n = CGFloat(max(1, count))
+            let room = UIScreen.main.bounds.width - 2 * (16 + inset) - spacing * (n - 1)
+            return min(52, floor(room / n))
+        }
+        let n = CGFloat(perRow(count: count, across: width))
+        return min(68, floor((width - 2 * 16 - spacing * (n - 1)) / n))
+    }
+
+    /// iPad: how many dice to a row. One row unless that would make them smaller than 52 points.
+    static func perRow(count: Int, across width: CGFloat) -> Int {
+        let n = max(1, count)
+        let one = (width - 2 * 16 - spacing * CGFloat(n - 1)) / CGFloat(n)
+        return one >= 52 || n <= 4 ? n : (n + 1) / 2
     }
     static let spacing: CGFloat = 8
     private var size: CGFloat { Self.dieSize(count: state.dice.count, across: sideWidth) }
@@ -48,6 +59,8 @@ struct TurnTray: View {
     @State private var pickedTurn: Int?
     /// The die that can do nothing that was tapped last: the prompt says why.
     @State private var idleTap: IdleTap?
+    /// iPad: what each face does, opened from the (i) beside the dice.
+    @State private var showLegend = false
 
     private struct IdleTap: Equatable {
         let die: Int
@@ -67,7 +80,14 @@ struct TurnTray: View {
         let usable = session.usableFaces(in: legal)
         VStack(alignment: .leading, spacing: 10) {
             if needsThrow && !side { throwHint }
-            prompt(legal: legal, usable: usable)
+            if side {
+                HStack(alignment: .top, spacing: 8) {
+                    prompt(legal: legal, usable: usable)
+                    legendButton
+                }
+            } else {
+                prompt(legal: legal, usable: usable)
+            }
             diceRow(usable: usable)
             if let inHand, aiming != nil { inHand }
             // On the phone, with a die in hand the cards need the room.
@@ -106,7 +126,7 @@ struct TurnTray: View {
             ZStack(alignment: .top) {
                 // Only for everyone's first turn: after that it would cover the table every turn, and
                 // How to play (in the game menu) and the die in hand say what each face does.
-                if showsLegend && needsThrow && inTheAir.isEmpty && !deckOpen && state.turn <= state.players.count {
+                if !side && showsLegend && needsThrow && inTheAir.isEmpty && !deckOpen && state.turn <= state.players.count {
                     DiceLegend(describer: session.describer)
                         .padding(.horizontal, side ? 0 : 12)
                         .fixedSize(horizontal: false, vertical: true)
@@ -138,8 +158,12 @@ struct TurnTray: View {
         // One snapshot of the dice, as in the comb.
         let dice = state.dice
         let unused = dice.indices.filter { !dice[$0].used }
-        return HStack(spacing: Self.spacing) {
-            ForEach(unused, id: \.self) { i in
+        let across = sideWidth.map { Self.perRow(count: dice.count, across: $0) } ?? max(1, unused.count)
+        let rows = stride(from: 0, to: unused.count, by: across).map { Array(unused[$0..<min($0 + across, unused.count)]) }
+        return VStack(alignment: .leading, spacing: Self.spacing + 4) {
+          ForEach(rows.isEmpty ? [[]] : rows, id: \.self) { row in
+           HStack(spacing: Self.spacing) {
+            ForEach(row, id: \.self) { i in
                 let idle = isIdle(i, usable: usable)
                 Button {
                     if needsThrow {
@@ -193,8 +217,10 @@ struct TurnTray: View {
                     .foregroundStyle(Theme.Card.honeyLine)
                     .accessibilityLabel("All your dice are used")
             }
+           }
+           .frame(minHeight: size + 12)
+          }
         }
-        .frame(minHeight: size + 12)
         .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.3), value: aiming)
     }
 
@@ -216,7 +242,8 @@ struct TurnTray: View {
         let stuck = others.isEmpty ? "These dice can't do anything now: end your turn"
             : "These dice can't do anything now: \(others.joined(separator: ", ")), or end your turn"
         let text = if needsThrow { side ? "Tap the dice to roll" : "Tap the dice, or shake the \(Device.name), to roll" }
-            else if aiming != nil { side ? "Choose what it does under a meadow or below, or tap the die again to put it back"
+            else if aiming != nil { side ? (deckOpen ? "Choose what it does on the card in the middle, or tap the die again to put it back"
+                                                     : "Choose what it does under a meadow or below, or tap the die again to put it back")
                                          : "Choose what it does on a card above, or tap the die again to put it back" }
             else if let note = idleNote(usable: usable) { note }
             else if canUse { "Tap a die to see what it can do" }
@@ -230,6 +257,32 @@ struct TurnTray: View {
             .padding(.top, 4)
             .contentTransition(.opacity)
             .animation(.easeOut(duration: 0.2), value: text)
+    }
+
+    /// iPad: the (i) beside the dice, for what each face does.
+    private var legendButton: some View {
+        Button { showLegend = true } label: {
+            Image(systemName: "info.circle")
+                .font(.title2)
+                .foregroundStyle(Theme.accent)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, -6)
+        .padding(.trailing, -10)
+        .accessibilityLabel("What the dice do")
+        .popover(isPresented: $showLegend, arrowEdge: .trailing) {
+            ScrollView {
+                DiceLegend(describer: session.describer)
+                    .padding(6)
+            }
+            .frame(width: 380)
+            .frame(maxHeight: 640)
+            .fixedSize(horizontal: false, vertical: true)
+            .presentationBackground(Theme.panel)
+            .presentationCompactAdaptation(.popover)
+        }
     }
 
     /// Tap or shake: shown as pictures (VoiceOver reads the dice as "Roll the dice").

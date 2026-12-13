@@ -258,43 +258,59 @@ struct HandoffView: View {
     var passLabel: String? = nil
     var onPass: () -> Void = {}
     let onReady: () -> Void
+    @Environment(\.horizontalSizeClass) private var hSize
 
     var body: some View {
-        VStack(spacing: 22) {
+        // The iPad has the room for everything bigger, held together in the middle.
+        let big = hSize == .regular
+        VStack(spacing: big ? 28 : 22) {
             Spacer()
-            BeeToken(color: color, size: 76)
+            BeeToken(color: color, size: big ? 150 : 76)
             Text("Hand the \(Device.name) to")
-                .font(.fellItalic(22, .title3))
-                .foregroundStyle(Theme.muted)
+                .font(.fellItalic(big ? 34 : 22, .title3))
+                .foregroundStyle(big ? Theme.ink.opacity(0.75) : Theme.muted)
             Text(name)
-                .font(Fell.title(44, relativeTo: .largeTitle))
+                .font(Fell.title(big ? 84 : 44, relativeTo: .largeTitle))
                 .foregroundStyle(color)
                 .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.6)
             Text(reason)
-                .font(.fell(19))
+                .font(.fell(big ? 30 : 19))
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 24)
-            Spacer()
+            if big {
+                buttons.padding(.top, 24)
+                Spacer()
+            } else {
+                Spacer()
+                buttons
+                Spacer().frame(height: 12)
+            }
+        }
+        .frame(maxWidth: big ? 760 : 520)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        let big = hSize == .regular
+        VStack(spacing: 12) {
             Button(action: onReady) {
                 Text("I'm \(name) — show me").frame(maxWidth: .infinity)
             }
-            .buttonStyle(PaperButtonStyle(kind: .primary))
-            .padding(.horizontal, 24)
+            .buttonStyle(PaperButtonStyle(kind: .primary, fontSize: big ? 26 : 18))
             if let passLabel {
                 Button(action: onPass) {
                     Text(passLabel).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PaperButtonStyle(kind: .outline))
-                .padding(.horizontal, 24)
+                .buttonStyle(PaperButtonStyle(kind: .outline, fontSize: big ? 24 : 18))
                 .accessibilityHint("Skips following without handing the \(Device.name) over")
             }
-            Spacer().frame(height: 12)
         }
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background.ignoresSafeArea())
-        .accessibilityElement(children: .contain)
+        .padding(.horizontal, 24)
     }
 }
 

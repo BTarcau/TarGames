@@ -10,6 +10,15 @@ struct HiveMat: View {
     var onMeadow: ((Int) -> Void)? = nil
     /// Opens this hive's watch, in a watch game where it can be changed from here.
     var onWatch: (() -> Void)? = nil
+    /// iPad: a bigger card with bigger, darker words, so the hive's painting has room to show.
+    var large = false
+    /// The last thing this hive did. The iPad has the log beside it, so it isn't said twice there.
+    var showsLastMove = true
+
+    /// A font size, bigger on the iPad's card.
+    private func z(_ size: CGFloat) -> CGFloat { large ? (size * 1.2).rounded() : size }
+    /// The quieter words: darker on the iPad's card, where they sit over the painting.
+    private var soft: Color { large ? Theme.ink.opacity(0.82) : Theme.muted }
 
     var body: some View {
         let s = session.shown
@@ -25,20 +34,20 @@ struct HiveMat: View {
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                BeeToken(color: session.color(seat), size: 34)
+                BeeToken(color: session.color(seat), size: large ? 44 : 34)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(session.names[seat])'s \(session.hive(seat).name)")
-                        .font(.fellCaps(22, .title3))
+                        .font(.fellCaps(z(22), .title3))
                         .foregroundStyle(Theme.ink)
                     Text(d.stage(seat: seat, full: true))
-                        .font(.fellItalic(15, .subheadline))
-                        .foregroundStyle(Theme.muted)
+                        .font(.fellItalic(z(15), .subheadline))
+                        .foregroundStyle(soft)
                 }
                 Spacer(minLength: 4)
                 // Your points, as big as the nest's on its panel.
                 VStack(alignment: .trailing, spacing: 0) {
-                    CountingNumber(value: points, anchor: .trailing).font(.fellCaps(30, .title)).foregroundStyle(Theme.ink)
-                    Text("of \(session.cards.target)").font(.fellItalic(13, .caption)).foregroundStyle(Theme.muted)
+                    CountingNumber(value: points, anchor: .trailing).font(.fellCaps(z(30), .title)).foregroundStyle(Theme.ink)
+                    Text(large ? "of \(session.cards.target) points" : "of \(session.cards.target)").font(.fellItalic(z(13), .caption)).foregroundStyle(soft)
                 }
                 .shadow(color: Theme.panel, radius: 3)
                 .shadow(color: Theme.panel, radius: 5)
@@ -55,7 +64,7 @@ struct HiveMat: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(levelPoints) points from the hive, \(meadowPoints) from \(p.claimed.count) meadows claimed. The mission is added at the end.")
 
-            if let line = lastMove {
+            if showsLastMove, let line = lastMove {
                 // The last thing this hive did, so a move's result is in front of you.
                 Label(line.text, systemImage: "sparkles")
                     .font(.fellItalic(15, .subheadline))
@@ -72,12 +81,12 @@ struct HiveMat: View {
             VStack(alignment: .leading, spacing: 2) {
                 // Each bee and where it is: at home, on a flower, or partway up a claim track.
                 HStack(spacing: 4) {
-                    Text("Bees").font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.muted).padding(.trailing, 4)
+                    Text("Bees").font(.fellCaps(z(16), .subheadline)).foregroundStyle(soft).padding(.trailing, 4)
                     ForEach(0..<home, id: \.self) { _ in
-                        BeeToken(color: session.color(seat), size: 22)
+                        BeeToken(color: session.color(seat), size: large ? 26 : 22)
                     }
                     Text(home == 0 ? "none at home" : "\(home) at home")
-                        .font(.fell(15, .subheadline))
+                        .font(.fell(z(15), .subheadline))
                         .foregroundStyle(Theme.ink)
                         .padding(.leading, 2)
                 }
@@ -100,11 +109,11 @@ struct HiveMat: View {
 
             if !p.claimed.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Claimed").font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.muted)
+                    Text("Claimed").font(.fellCaps(z(16), .subheadline)).foregroundStyle(soft)
                     FlowText(items: p.claimed.map { m in
                         let meadow = session.engine.meadow(m)
                         return (meadow.name, meadow.power)
-                    })
+                    }, large: large)
                 }
             }
 
@@ -112,14 +121,16 @@ struct HiveMat: View {
 
             if p.level + 1 < levels.count, let cost = session.engine.growCost(seat, s) {
                 Text("Next: \(levels[p.level + 1].name), worth \(levels[p.level + 1].points) \(levels[p.level + 1].points == 1 ? "point" : "points") with \(levels[p.level + 1].dice) dice, for \(cost) Nectar or \(cost) Pollen and a Tend the Garden die.")
-                    .font(.fellItalic(15, .subheadline))
-                    .foregroundStyle(Theme.muted)
+                    .font(.fellItalic(z(15), .subheadline))
+                    .foregroundStyle(soft)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // iPad: a paper glow behind every word, so the words read over the painting at full strength.
+        .modifier(PaperGlow(on: large))
+        .frame(maxWidth: .infinity, minHeight: large ? 470 : nil, alignment: .topLeading)
         // The hive's painting, faint, down the right side of the card behind everything.
-        .background { HiveWatermark(hive: session.hive(seat).id).padding(-14) }
-        .paperPanel(padding: 14)
+        .background { HiveWatermark(hive: session.hive(seat).id).padding(large ? -18 : -14) }
+        .paperPanel(padding: large ? 18 : 14)
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(session.color(seat).opacity(0.55), lineWidth: 1.5))
         .animation(.spring(duration: 0.45 * Pace.slow, bounce: 0.2), value: p.bees)
         .animation(.spring(duration: 0.45 * Pace.slow, bounce: 0.2), value: lastMove?.id)
@@ -127,8 +138,8 @@ struct HiveMat: View {
 
     @ViewBuilder
     private func stores(_ p: PlayerState) -> some View {
-        GainRow(resource: .nectar, amount: p.nectar, max: session.cards.maxResource)
-        GainRow(resource: .pollen, amount: p.pollen, max: session.cards.maxResource)
+        GainRow(resource: .nectar, amount: p.nectar, max: session.cards.maxResource, large: large)
+        GainRow(resource: .pollen, amount: p.pollen, max: session.cards.maxResource, large: large)
     }
 
     /// A bee out on a meadow: the meadow's Nectar drop or Pollen grain (it gathers there, on the
@@ -146,7 +157,7 @@ struct HiveMat: View {
                 if case .track = spot { TrackIcon(isDance: meadow.track == .waggleDance, size: 18).accessibilityHidden(true) }
             }
             Text("Out \(d.spot(spot))")
-                .font(.fell(15, .subheadline))
+                .font(.fell(z(15), .subheadline))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -183,8 +194,8 @@ struct HiveMat: View {
             Spacer(minLength: 0)
             if onWatch != nil { Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true) }
         }
-        .font(.fellItalic(15, .subheadline))
-        .foregroundStyle(w == nil ? Theme.muted : Theme.ink)
+        .font(.fellItalic(z(15), .subheadline))
+        .foregroundStyle(w == nil ? soft : Theme.ink)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         let spoken = w.map { "Watching \(d.watchText($0, seat: seat))" } ?? "No watch set"
@@ -204,8 +215,8 @@ struct HiveMat: View {
     private func pointsPart(_ points: String, _ what: String, symbol: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol).font(.footnote).foregroundStyle(Theme.Card.honeyLine).accessibilityHidden(true)
-            Text(what).font(.fell(15, .subheadline)).foregroundStyle(Theme.muted)
-            Text("+" + points).font(.fellCaps(20, .headline)).monospacedDigit().foregroundStyle(Theme.ink)
+            Text(what).font(.fell(z(15), .subheadline)).foregroundStyle(soft)
+            Text("+" + points).font(.fellCaps(z(20), .headline)).monospacedDigit().foregroundStyle(Theme.ink)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
@@ -231,10 +242,10 @@ struct HiveMat: View {
                         HStack {
                             Image(systemName: missionShown ? "eye.slash" : "eye")
                             Text(missionShown ? missionTitle(mission) : "Show my secret mission")
-                                .font(.fellCaps(17))
+                                .font(.fellCaps(z(17)))
                         }
                         if missionShown {
-                            Text(mission.goal).font(.fell(16, .subheadline))
+                            Text(mission.goal).font(.fell(z(16), .subheadline))
                         }
                     }
                     .foregroundStyle(Theme.accent)
@@ -246,8 +257,8 @@ struct HiveMat: View {
             } else {
                 // Your own phone (online or solo): nobody else sees this screen, so it's always shown.
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(missionTitle(mission)).font(.fellCaps(17))
-                    Text(mission.goal).font(.fell(16, .subheadline))
+                    Text(missionTitle(mission)).font(.fellCaps(z(17)))
+                    Text(mission.goal).font(.fell(z(16), .subheadline))
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -257,6 +268,21 @@ struct HiveMat: View {
 
     private func missionTitle(_ mission: Mission) -> String {
         "Your mission: \(mission.name) (\(mission.bonusText(players: session.state.players.count)))"
+    }
+}
+
+/// A glow of paper behind the words, so they read over the hive's painting.
+private struct PaperGlow: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .shadow(color: Theme.panel, radius: 1.5)
+                .shadow(color: Theme.panel, radius: 3)
+                .shadow(color: Theme.panel.opacity(0.8), radius: 6)
+        } else {
+            content
+        }
     }
 }
 
@@ -330,6 +356,7 @@ private struct GainRow: View {
     let resource: Resource
     let amount: Int
     let max: Int
+    var large = false
     @State private var change = 0
     @State private var showing = false
     @State private var tick = 0
@@ -338,8 +365,8 @@ private struct GainRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(resource == .nectar ? "Nectar" : "Pollen")
-                .font(.fellCaps(16, .subheadline))
-                .foregroundStyle(Theme.muted)
+                .font(.fellCaps(large ? 19 : 16, .subheadline))
+                .foregroundStyle(large ? Theme.ink.opacity(0.82) : Theme.muted)
                 .accessibilityHidden(true)
             ResourceTrack(resource: resource, amount: amount, max: max)
                 .scaleEffect(showing && !reduceMotion ? 1.06 : 1, anchor: .leading)
@@ -377,14 +404,15 @@ private struct GainRow: View {
 /// Short names with their power, one per line.
 private struct FlowText: View {
     let items: [(String, String?)]
+    var large = false
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "seal.fill").font(.caption2).foregroundStyle(Theme.Card.honeyLine).accessibilityHidden(true)
-                    Text(item.0).font(.fell(16)).foregroundStyle(Theme.ink)
+                    Text(item.0).font(.fell(large ? 19 : 16)).foregroundStyle(Theme.ink)
                     if let power = item.1 {
-                        Text(power).font(.fellItalic(14, .footnote)).foregroundStyle(Theme.muted)
+                        Text(power).font(.fellItalic(large ? 17 : 14, .footnote)).foregroundStyle(large ? Theme.ink.opacity(0.82) : Theme.muted)
                     }
                 }
             }
@@ -398,6 +426,8 @@ private struct FlowText: View {
 struct RerollSheet: View {
     @Bindable var session: GameSession
     let seat: Int
+    /// iPad: bigger words and dice, and the sheet only as tall as what's in it.
+    var big = false
     let onDone: () -> Void
     @State private var picked: Set<Int> = []
     /// The faces as they were when Reroll was tapped: the sheet keeps showing them while it slides
@@ -418,22 +448,22 @@ struct RerollSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Reroll").font(.fellCaps(26, .title2)).foregroundStyle(Theme.ink)
+                    Text("Reroll").font(.fellCaps(big ? 36 : 26, .title2)).foregroundStyle(Theme.ink)
                     Text(price == 0 ? "Your first reroll this turn is free." : "This reroll costs \(price) Nectar.")
-                        .font(.fell(17)).foregroundStyle(Theme.muted)
+                        .font(.fell(big ? 22 : 17)).foregroundStyle(big ? Theme.ink.opacity(0.8) : Theme.muted)
                 }
                 Spacer(minLength: 8)
                 CloseButton(hint: "Keeps the dice as they are", action: onDone)
                     .padding(.top, -8)
                     .padding(.trailing, -10)
             }
-            HoldingsStrip(player: s.players[seat], session: session)
-            HStack(spacing: 8) {
+            HoldingsStrip(player: s.players[seat], session: session, size: big ? 21 : 15)
+            HStack(spacing: big ? 12 : 8) {
                 ForEach(unused, id: \.self) { i in
                     Button {
                         if picked.contains(i) { picked.remove(i) } else { picked.insert(i) }
                     } label: {
-                        DieView(face: faces[i], size: 52, highlighted: picked.contains(i) || unused.count == 1)
+                        DieView(face: faces[i], size: big ? 76 : 52, highlighted: picked.contains(i) || unused.count == 1)
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.plain)
@@ -445,10 +475,10 @@ struct RerollSheet: View {
             }
             if unused.count > 1 {
                 Text(picked.isEmpty ? "Tap dice to roll only those." : "Rolling the \(session.describer.count(picked.count, "die", "dice")) picked.")
-                    .font(.fellItalic(16))
+                    .font(.fellItalic(big ? 20 : 16))
                     .foregroundStyle(Theme.muted)
             }
-            Spacer(minLength: 0)
+            if !big { Spacer(minLength: 0) }
             if legal {
                 Button {
                     before = s.dice.map(\.face)
@@ -458,12 +488,13 @@ struct RerollSheet: View {
                     let what = unused.count == 1 ? "Reroll" : all ? "Roll all" : "Roll \(picked.count)"
                     Text(price > 0 ? "\(what) · \(price) Nectar" : "\(what) · free").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PaperButtonStyle(kind: .primary))
+                .buttonStyle(PaperButtonStyle(kind: .primary, fontSize: big ? 24 : 18))
+                .padding(.top, big ? 8 : 0)
                 .transition(.opacity)
             }
         }
-        .padding(20)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(big ? 28 : 20)
+        .frame(maxHeight: big ? nil : .infinity, alignment: .top)
     }
 }
 

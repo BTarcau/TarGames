@@ -22,6 +22,8 @@ struct MeadowDeck: View {
     @Binding var page: String?
     /// False when whatever holds the deck says what it's for (following).
     var showsHeader = true
+    /// iPad: each meadow's power in everyday words under its card, not only behind its (i).
+    var showsPlain = false
     /// Looking around: the unused dice that could do something at this meadow.
     var diceFor: (Int) -> [Int] = { _ in [] }
     let onPick: (Action) -> Void
@@ -75,7 +77,7 @@ struct MeadowDeck: View {
             GeometryReader { geo in
                 // The card takes what's left once its track, who's there and the buttons have room.
                 // Looking around there are no move buttons, so the card can be bigger still.
-                let below: CGFloat = face == nil ? 128 : 236
+                let below: CGFloat = (face == nil ? 128 : 236) + (showsPlain ? 100 : 0)
                 let width = max(170, min(geo.size.width - (face == nil ? 52 : 84), (geo.size.height - below) * 5 / 7))
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: face == nil ? 10 : 16) {
@@ -225,6 +227,14 @@ struct MeadowDeck: View {
                 MeadowSlot(session: session, meadow: m, width: width, compact: false)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slotFrames.rects[m] = $0 }
                 whoIsHere(m)
+                if showsPlain, let plain = session.engine.meadow(m).plain {
+                    Text(plain)
+                        .font(.fell(18, .body))
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 6)
+                }
             } else if let face {
                 dieCard(face, width: width, nothing: p.choices.isEmpty)
             }
