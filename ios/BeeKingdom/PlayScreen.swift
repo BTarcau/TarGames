@@ -14,6 +14,9 @@ struct PlayScreen: View {
     @State private var showingWalkthrough = false
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.tgHome) private var home
+    /// The hive painted at the top: a different one, picked at random, each time Bee Kingdom opens.
+    @AppStorage("startHive") private var lastHive = ""
+    @State private var startHive: String?
 
     var body: some View {
         // On the iPad the painting and the buttons sit side by side, so nothing scrolls.
@@ -21,7 +24,7 @@ struct PlayScreen: View {
         NavigationStack {
             ScrollView {
                 page {
-                    if let skep = Paintings.image("art/hives/heather.jpg") {
+                    if let skep = Paintings.image("art/hives/\(startHive ?? (lastHive.isEmpty ? "heather" : lastHive)).jpg") {
                         Image(uiImage: skep)
                             .resizable()
                             .scaledToFit()
@@ -95,6 +98,7 @@ struct PlayScreen: View {
             }
         }
         .onAppear(perform: load)
+        .onAppear(perform: pickStartHive)
         .sheet(isPresented: $showingRules) {
             RulesScreen(cards: data.cards)
                 .presentationBackground(Theme.background)
@@ -130,6 +134,14 @@ struct PlayScreen: View {
                 self.session = nil
             })
         }
+    }
+
+    private func pickStartHive() {
+        guard startHive == nil else { return }
+        let ids = data.cards.hives.map(\.id).filter { $0 != lastHive }
+        guard let pick = ids.randomElement() else { return }
+        startHive = pick
+        lastHive = pick
     }
 
     private func load() {

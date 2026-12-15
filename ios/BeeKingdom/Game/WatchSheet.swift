@@ -112,27 +112,15 @@ struct WatchSheet: View {
                         }
                         if let g = groups.first(where: { $0.face == shown }) {
                             Section {
-                                ForEach(g.rows) { row in
-                                    Button {
-                                        session.setWatch(row.watch, for: seat)
-                                        onDone()
-                                    } label: {
-                                        HStack(spacing: 10) {
-                                            Text(upperFirst(row.text))
-                                                .font(.fell(17))
-                                                .foregroundStyle(Theme.ink)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                            if row.watch == current {
-                                                Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                                            }
-                                        }
-                                        .frame(minHeight: 44)
-                                        .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityAddTraits(row.watch == current ? .isSelected : [])
-                                    .listRowBackground(Theme.panel)
+                                WatchCards(session: session, seat: seat, rows: g.rows.map { ($0.watch, $0.text) },
+                                           current: current) { w in
+                                    session.setWatch(w, for: seat)
+                                    onDone()
                                 }
+                                // A new die starts again from its first question.
+                                .id(g.face)
+                                .listRowInsets(EdgeInsets(top: 10, leading: 8, bottom: 10, trailing: 8))
+                                .listRowBackground(Theme.panel)
                             } header: {
                                 Text("When another hive uses \(d.faceName(g.face))")
                                     .font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.ink)

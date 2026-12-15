@@ -151,6 +151,9 @@ struct ChoicePicker<Header: View>: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     switch Step.kind(of: options.map(\.key)) {
+                    case .words where session.map { PlacePicker.places(options.map(\.key), session: $0) != nil } == true:
+                        PlacePicker(keys: options.map(\.key), session: session!,
+                                    detail: { key in options.first { $0.key == key }?.leaf?.outcome }) { key in options.first { $0.key == key }.map(choose) }
                     case .beeRow where session != nil:
                         BeePicker(keys: options.map(\.key), session: session!, flying: flying) { key, _ in options.first { $0.key == key }.map(choose) }
                     case .dieRow, .faceRow:

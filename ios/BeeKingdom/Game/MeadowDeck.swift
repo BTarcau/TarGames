@@ -479,6 +479,8 @@ struct PageMoves: View {
     @State private var prefix: [String] = []
     @State private var automatic: [Bool] = []
     @State private var pickingBee = false
+    /// Where the bee goes, when that's the question: the cards, in a panel.
+    @State private var pickingPlace = false
     /// The bee that flew onto the card at step `depth` (picked with `key`): it waits there while
     /// the rest of the move is chosen.
     @State private var landed: Landed?
@@ -602,6 +604,10 @@ struct PageMoves: View {
                 DiceSetPicker(keys: options.map(\.key), size: stacked ? 34 : 44, describer: describer) { key in options.first { $0.key == key }.map(choose) }
             } else if kind == .amount {
                 AmountPicker(keys: options.map(\.key), compact: stacked) { key in options.first { $0.key == key }.map(choose) }
+            } else if options.count > (stacked ? 4 : 3), choosesPlace(options) {
+                // Where the bee goes: the cards it can go to, in a panel (opened by itself on this step).
+                Button { pickingPlace = true } label: { Text("Choose where · \(options.count) ways").frame(maxWidth: .infinity) }
+                    .buttonStyle(PaperButtonStyle(kind: .primary, corner: stacked ? 12 : nil, fontSize: stacked ? 15 : 18))
             } else if options.count > (stacked ? 4 : 3) {
                 Button(action: onList) { Text("Choose how · \(options.count) ways").frame(maxWidth: .infinity) }
                     .buttonStyle(PaperButtonStyle(kind: .primary, corner: stacked ? 12 : nil, fontSize: stacked ? 15 : 18))
@@ -642,10 +648,17 @@ struct PageMoves: View {
         }
         .onChange(of: options.map(\.key)) { _, keys in
             if session != nil, automatic.last == false, Step.kind(of: keys) == .beeRow { openBees() }
+            // After the bee's panel has gone (one cover can't open while another closes).
+            if automatic.last == false, keys.count > (stacked ? 4 : 3), choosesPlace(options) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { pickingPlace = true }
+            }
         }
         .animation(.easeOut(duration: 0.18), value: prefix)
         // Our own layer over the table (not a sheet), so a picked bee can fly out of it onto the card.
         .fullScreenCover(isPresented: $pickingBee) { beeSheet }
+        .background {
+            Color.clear.fullScreenCover(isPresented: $pickingPlace) { placeSheet }
+        }
     }
 
     /// Where the bee is going, when every move here goes to the same place: "Land on the Lavender Rows flower".
@@ -657,6 +670,31 @@ struct PageMoves: View {
             return nil
         })
         return places.count == 1 && open.allSatisfy({ if case .fly = MoveWords.effect($0.action) { true } else { false } }) ? places.first : nil
+    }
+
+    /// Every option is a place for the bee to go (a meadow's flower or track, or home).
+    private func choosesPlace(_ options: [Option]) -> Bool {
+        guard let session else { return false }
+        return PlacePicker.places(options.map(\.key), session: session) != nil
+    }
+
+    @ViewBuilder private var placeSheet: some View {
+        if let session {
+            let options = options
+            PlaceLayer(keys: options.map(\.key), session: session,
+                       detail: { key in
+                           // What it brings, when there's a count to show; under a card the move speaks for itself.
+                           guard let option = options.first(where: { $0.key == key }) else { return nil }
+                           if let leaf = option.leaf { return leaf.outcome.isEmpty ? nil : leaf.outcome }
+                           let more = brings(option)
+                           return more == "then choose which" ? nil : more
+                       }) { key in
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) { pickingPlace = false }
+                if let key { options.first { $0.key == key }.map(choose) }
+            }
+        }
     }
 
     private func openBees() {

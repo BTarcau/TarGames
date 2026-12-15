@@ -304,9 +304,9 @@ private struct PaperGlow: ViewModifier {
 /// the right and fading slowly across the whole painting to nothing at its left edge.
 private struct HiveWatermark: View {
     let hive: String
-    /// The iPad's card, far taller than it is wide: the painting is sized by its width, as on
-    /// the iPhone's near-square card, and sits at its top, so the same part of it meets the
-    /// right edge on both.
+    /// The iPad's card. (Any card taller than it is wide, the iPad's or one grown long in a game,
+    /// has its painting sized by its width, as on a near-square card, at its top: so the same
+    /// part of it always meets the right edge.)
     var large = false
     @Environment(\.colorScheme) private var scheme
 
@@ -330,7 +330,7 @@ private struct HiveWatermark: View {
             GeometryReader { geo in
                 // `width` is the part of the painting the shifts are measured in; the whole square
                 // painting is drawn, so the picture carries on to the left of it across the card.
-                let tall = large && geo.size.height > geo.size.width
+                let tall = geo.size.height > geo.size.width
                 let height = tall ? geo.size.width : geo.size.height
                 let width = min(geo.size.width * 0.72, max(height, geo.size.width * 0.5))
                 let whole = max(width, height)
