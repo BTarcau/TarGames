@@ -130,7 +130,9 @@ final class OnlineGame: Identifiable {
         let r = record
         // While this phone holds the game its own copy is the latest: a copy from the network
         // with fewer moves (sent before this phone's last move was saved) doesn't replace it.
-        if r.isLocalTurn, let current = match, decoded.moves < current.moves {
+        // Only if ours carries on from it, though: a copy that went another way (another phone's
+        // turn that phone later played again differently) gives way to Game Center's.
+        if r.isLocalTurn, let current = match, current.continues(decoded) {
             // keep `current`
         } else {
             match = decoded
@@ -250,12 +252,13 @@ final class OnlineGame: Identifiable {
                 let list = current?.list ?? Array(repeating: nil, count: m.state.players.count)
                 let fires = host.firesIf(move, watches: list)
                 if !fires.isEmpty {
-                    guard let key = await seatKey() else { throw WatchServer.Problem(message: "No seat on the watch server.") }
                     let claims = fires.map { f in
                         WatchServer.Fire(seat: f.seat, version: current?.watches[f.seat].version ?? 0, text: fireText(f, in: m))
                     }
-                    book = try await withTimeout(seconds: 4) {
-                        try await WatchServer.claim(claims, id: "\(mid):\(move.move)", move: move.move, match: mid, key: key)
+                    book = try await withSeat { key in
+                        try await withTimeout(seconds: 4) {
+                            try await WatchServer.claim(claims, id: "\(mid):\(move.move)", move: move.move, match: mid, key: key)
+                        }
                     }
                 }
                 watches = list
@@ -508,6 +511,23 @@ final class OnlineGame: Identifiable {
         }
     }
 
+    /// Runs a call that needs this phone's seat key. If the server no longer knows the key
+    /// (it lost the match, or the key is from before), takes the seat again and tries once more.
+    private func withSeat<T>(_ call: (String) async throws -> T) async throws -> T {
+        guard let key = await seatKey() else {
+            throw WatchServer.Problem(message: "This phone couldn't take its seat on the watch server.")
+        }
+        do {
+            return try await call(key)
+        } catch let p as WatchServer.Problem where p.unseated {
+            WatchServer.forget(id)
+            guard let fresh = await seatKey() else {
+                throw WatchServer.Problem(message: "This phone couldn't take its seat on the watch server.")
+            }
+            return try await call(fresh)
+        }
+    }
+
     /// Sets (or with nil, clears) this player's watch: shown at once, saved on the watch server.
     private func setWatch(_ w: Watch?) -> Bool {
         guard let m = match, !m.isFinished, m.state.usesWatches else { return false }
@@ -521,8 +541,7 @@ final class OnlineGame: Identifiable {
         publish()
         Task {
             do {
-                guard let key = await seatKey() else { throw WatchServer.Problem(message: "This phone couldn't take its seat on the watch server.") }
-                book = try await WatchServer.setWatch(w, match: id, key: key)
+                book = try await withSeat { key in try await WatchServer.setWatch(w, match: self.id, key: key) }
                 // Changed back meanwhile? Show the latest.
                 publish()
             } catch {
@@ -538,9 +557,9 @@ final class OnlineGame: Identifiable {
     func refreshWatchServer() async {
         do {
             if let b = try await WatchServer.book(id) { book = b }
-            if let key = await seatKey() {
+            if WatchServer.key(for: id) != nil || record.localSeat != nil {
                 // Ones already shown stay gone, even if the server hasn't heard yet.
-                let fresh = try await WatchServer.news(match: id, key: key).filter { !seenNews.contains($0.id) }
+                let fresh = try await withSeat { key in try await WatchServer.news(match: self.id, key: key) }.filter { !seenNews.contains($0.id) }
                 if fresh.map(\.id) != news.map(\.id) {
                     if fresh.count > news.count { newsTick += 1 }
                     news = fresh
@@ -670,8 +689,7 @@ final class OnlineGame: Identifiable {
     private func vote(_ agree: Bool) {
         Task {
             do {
-                guard let key = await seatKey() else { throw WatchServer.Problem(message: "This phone couldn't take its seat on the watch server.") }
-                book = try await WatchServer.vote(agree, match: id, key: key)
+                book = try await withSeat { key in try await WatchServer.vote(agree, match: self.id, key: key) }
                 if record.isLocalTurn, hostStep() { await submit() }
                 publish()
                 onChange?()

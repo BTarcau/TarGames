@@ -192,6 +192,27 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int) -> O
     #expect(host.match.state.active == 1 && host.match.timeouts == [2, 0, 0])
 }
 
+// MARK: - Which copy is newer
+
+/// A phone keeps its own copy over Game Center's only when its copy carries on from that one,
+/// not when it has more moves that went another way.
+@Test func aCopyContinuesOnlyFromItsOwnPast() throws {
+    let engine = Engine(cards: cardSet)
+    var host = OnlineHost(engine: engine, match: newTestMatch(engine))
+    try host.receive(SeatMove(seat: 0, action: .keepMission(0), move: 0), from: 0, now: t0, watches: nil)
+    let base = host.match
+    var a = host
+    for seat in 1..<3 { try a.receive(SeatMove(seat: seat, action: .keepMission(0), move: a.match.moves), from: seat, now: t0, watches: nil) }
+    var b = host
+    try b.receive(SeatMove(seat: 1, action: .keepMission(1), move: 1), from: 1, now: t0, watches: nil)
+    #expect(a.match.continues(base))
+    #expect(b.match.continues(base))
+    #expect(!a.match.continues(b.match))
+    #expect(!base.continues(a.match))
+    #expect(!base.continues(base))
+    #expect(base.continues(newTestMatch(engine)))
+}
+
 // MARK: - Leaving
 
 @Test func aPlayerWhoLeftIsPassedFor() throws {

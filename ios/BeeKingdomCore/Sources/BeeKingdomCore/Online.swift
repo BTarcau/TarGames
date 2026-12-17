@@ -200,6 +200,15 @@ public struct OnlineMatch: Codable, Hashable, Sendable {
     /// This game carries on in a new match, joined with this code: nobody plays this one any more.
     public var movedTo: String? = nil
 
+    /// Whether this copy is `older` with more moves on top: its latest move is among ours. A copy
+    /// with more moves that went another way (another phone's moves Game Center has since replaced)
+    /// doesn't count.
+    public func continues(_ older: OnlineMatch) -> Bool {
+        guard moves > older.moves else { return false }
+        guard let last = older.recent.last else { return older.moves == 0 }
+        return recent.contains(last)
+    }
+
     public var isEndedEarly: Bool { endedEarly == true }
     public var isFinished: Bool { state.isOver || isEndedEarly }
 

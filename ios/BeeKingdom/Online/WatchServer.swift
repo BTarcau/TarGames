@@ -52,6 +52,9 @@ enum WatchServer {
         var message: String
         /// The server turned a claim down because a watch changed meanwhile.
         var book: Book?
+        /// The server doesn't know this phone's seat key (it lost the match, or the key is old):
+        /// forget the key and take the seat again.
+        var unseated = false
         var errorDescription: String? { message }
     }
 
@@ -203,7 +206,9 @@ enum WatchServer {
         guard (200..<300).contains(status) else {
             let f = try? JSONDecoder().decode(Failure.self, from: data)
             if f?.conflict == true { throw Problem(message: "A watch changed meanwhile.", book: f?.book) }
-            throw Problem(message: f?.error ?? "The watch server answered \(status).")
+            let seatCall = req.url?.lastPathComponent == "seat"
+            throw Problem(message: f?.error ?? "The watch server answered \(status).",
+                          unseated: !seatCall && req.httpMethod == "POST" && (status == 403 || status == 404))
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
