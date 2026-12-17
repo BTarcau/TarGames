@@ -504,9 +504,20 @@ struct PageMoves: View {
          slot: (meadow: Int, frame: () -> CGRect?)? = nil, slotCompact: Bool = false, onFlew: @escaping () -> Void = {},
          onPick: @escaping (Action) -> Void, onList: @escaping () -> Void) {
         self.choices = choices
-        let live = choices.filter(\.doesSomething)
+        // The card's own steps leave out the meadow and put the bee later, so two moves can read
+        // the same here (two bees at home flying to this flower): one stands for both, or the last
+        // step would wait for a choice it can't show.
+        var live: [Choice] = [], paths: [[String]] = [], seen = Set<[String]>()
+        let all = choices.filter(\.doesSomething)
+        for c in all {
+            let p = MoveWords.steps(for: c, alone: all.count == 1)
+            guard seen.insert(p).inserted else { continue }
+            live.append(c)
+            paths.append(p)
+        }
+        if live.count == 1, all.count > 1 { paths = [MoveWords.steps(for: live[0], alone: true)] }
         self.live = live
-        self.paths = live.map { MoveWords.steps(for: $0, alone: live.count == 1) }
+        self.paths = paths
         self.face = face
         self.describer = describer
         self.stacked = stacked

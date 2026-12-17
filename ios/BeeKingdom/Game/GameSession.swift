@@ -667,6 +667,22 @@ final class GameSession: Identifiable {
         for i in state.dice.indices { state.dice[i].face = faces[i % faces.count]; state.dice[i].used = false }
     }
 
+    /// Testing a power reached by landing on a flower (`-demo goldenrod`): Goldenrod Ditch on the
+    /// table, nobody's, with a bee a step up its track and two Fly dice to land on it.
+    func stageGoldenrod() {
+        let m = 26
+        guard !state.table.isEmpty else { return }
+        if !state.table.contains(m) {
+            state.deck.removeAll { $0 == m }
+            state.players.indices.forEach { state.players[$0].claimed.removeAll { $0 == m } }
+            state.table[0] = m
+        }
+        let a = state.active
+        state.players[a].bees[0] = .track(m, step: 1)
+        let faces: [Face] = [.fly, .fly, .buzz, .pollen]
+        for i in state.dice.indices { state.dice[i].face = faces[i % faces.count]; state.dice[i].used = false }
+    }
+
     /// The active hive's Fly lands a bee on Orange Grove's flower and uses its power, so the next
     /// hive is asked whether to follow it there.
     func stageFollowFlower() {

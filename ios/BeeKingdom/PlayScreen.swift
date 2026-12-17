@@ -207,6 +207,7 @@ struct PlayScreen: View {
             case "climb": s.autoplay(turns: 1); s.stageClimb()
             case "callhome": s.autoplay(turns: 1); s.stageCallHome()
             case "powers": s.autoplay(turns: 1); s.stagePowers()
+            case "goldenrod": s.autoplay(turns: 1); s.stageGoldenrod()
             case "follow": s.autoplay(turns: 1); s.stageFollowFlower()
             #endif
             default: break
