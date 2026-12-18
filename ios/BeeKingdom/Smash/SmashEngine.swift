@@ -9,7 +9,7 @@ import Foundation
 // MARK: - Random numbers
 
 /// SplitMix64: small, fast and the same everywhere, so a seed always makes the same board.
-struct SmashRandom: Sendable {
+struct SmashRandom: Codable, Sendable {
     private var state: UInt64
     init(seed: UInt64) { state = seed }
     mutating func next() -> UInt64 {
@@ -653,7 +653,8 @@ final class SmashEngine {
     var timers: [Timer] {
         var out: [Timer] = []
         for p in SmashPower.allCases where p.slot == .paddle && active(p) {
-            out.append(Timer(item: .power(p), left: p.duration.map { remaining(p) / $0 }, seconds: remaining(p)))
+            // Rockets have no clock: a full bar that doesn't blink
+            out.append(Timer(item: .power(p), left: p.duration.map { remaining(p) / $0 }, seconds: p.duration == nil ? nil : remaining(p)))
         }
         if isSpecialBall {
             let r = ballRemaining
@@ -771,7 +772,8 @@ final class SmashEngine {
         recordTrails(dt)
         moveDrops(dt)
 
-        if phase == .playing && !bricks.contains(where: { $0.alive && $0.kind.counts }) {
+        // .ready too: a fuse can burn the last bricks while the ball waits on the paddle
+        if (phase == .playing || phase == .ready) && !bricks.contains(where: { $0.alive && $0.kind.counts }) {
             phase = .cleared
             if mode == .level { score += 1000 + 500 * lives }
             events.append(.cleared)
@@ -996,6 +998,12 @@ final class SmashEngine {
     }
 
     private func ballLost() {
+        // The last brick broke in this same step (a laser, a blast): the board is cleared, not lost.
+        if !bricks.contains(where: { $0.alive && $0.kind.counts }) {
+            phase = .ready
+            serve()
+            return
+        }
         lost += 1
         events.append(.ballLost)
         effects.removeAll()
@@ -1309,9 +1317,12 @@ final class SmashEngine {
             && abs(bricks[n].cy - hitBrick.cy) < SmashField.brickH * 1.2 {
             targets.append(n)
         }
+        // which locks were shut before the blast, so a key in it doesn't open and break a lock
+        // in the same blast only when the key happens to come first
+        let shut = Set(targets.filter { bricks[$0].kind == .lock && bricks[$0].locked })
         for n in targets where bricks[n].alive {
             let o = bricks[n]
-            if o.kind.counts && !(o.kind == .lock && o.locked) {
+            if o.kind.counts && !shut.contains(n) {
                 bricks[n].revealed = true
                 bricks[n].hits = 1
                 hit(n, by: 99)
@@ -1569,36 +1580,62 @@ final class SmashEngine {
 
     // MARK: Saving a board part-way
 
+    /// Bumped when the bricks change in a way an older save can't be put back onto.
+    static let saveVersion = 2
+
     struct Saved: Codable, Sendable {
-        struct Brick: Codable, Sendable { var alive: Bool; var hits: Int; var revealed: Bool; var locked: Bool; var x: Double }
+        struct Brick: Codable, Sendable {
+            var alive: Bool; var hits: Int; var revealed: Bool; var locked: Bool; var x: Double
+            /// Seconds until a lit fuse burns.
+            var burn: Double?
+        }
+        struct Flying: Codable, Sendable { var x, y, vx, vy: Double }
         var bricks: [Brick]
         var lives: Int
         var score: Int
         var lost: Int
         var time: Double
+        var version: Int?
+        /// Balls in flight when it was saved (so leaving can't save a ball that was about to be
+        /// lost), where the paddle was, and the random numbers, so the Daily goes on as it would.
+        var flying: [Flying]?
+        var paddleX: Double?
+        var rng: SmashRandom?
     }
 
     var saved: Saved {
-        Saved(bricks: bricks.map { .init(alive: $0.alive, hits: $0.hits, revealed: $0.revealed, locked: $0.locked, x: $0.x) },
-              lives: lives, score: score, lost: lost, time: time)
+        let inFlight = phase == .playing ? balls.filter { !$0.stuck }.map { Saved.Flying(x: $0.x, y: $0.y, vx: $0.vx, vy: $0.vy) } : []
+        return Saved(bricks: bricks.map { .init(alive: $0.alive, hits: $0.hits, revealed: $0.revealed, locked: $0.locked, x: $0.x,
+                                                burn: $0.burnAt.map { max(0, $0 - clock) }) },
+                     lives: lives, score: score, lost: lost, time: time, version: Self.saveVersion,
+                     flying: inFlight, paddleX: paddleX, rng: rng)
     }
 
-    /// Puts a saved board back, with the ball waiting on the paddle.
+    /// Puts a saved board back: balls that were flying fly on (the game opens paused), otherwise
+    /// the ball waits on the paddle. Saves from before the bricks last changed are not used.
     func restore(_ s: Saved) {
-        guard s.bricks.count == bricks.count else { return }
+        guard s.bricks.count == bricks.count, s.version == Self.saveVersion else { return }
         for (i, b) in s.bricks.enumerated() {
             bricks[i].alive = b.alive
             bricks[i].hits = b.hits
             bricks[i].revealed = b.revealed
             bricks[i].locked = b.locked
             bricks[i].x = b.x
+            bricks[i].burnAt = b.alive ? b.burn.map { clock + $0 } : nil
             if !b.alive && bricks[i].kind == .regrow { bricks[i].regrowAt = 3 }
         }
         lives = s.lives
         score = s.score
         lost = s.lost
         time = s.time
-        phase = .ready
-        serve()
+        if let r = s.rng { rng = r }
+        if let x = s.paddleX { paddleX = x; paddleTarget = x }
+        if let f = s.flying, !f.isEmpty {
+            balls = f.map { var b = Ball(x: $0.x, y: $0.y); b.vx = $0.vx; b.vy = $0.vy; b.stuck = false; return b }
+            phase = .playing
+        } else {
+            phase = .ready
+            serve()
+        }
     }
 }

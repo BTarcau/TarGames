@@ -143,7 +143,14 @@ final class SmashModel {
         }
         noPost = args.contains { $0.hasPrefix("-smash-") }
         auto = args.contains("-smash-auto")
-        progress = TGStore.get("smash-progress") ?? SmashProgress()
+        var prog: SmashProgress = TGStore.get("smash-progress") ?? SmashProgress()
+        // New levels added after the last one: a player who cleared the old last level gets the
+        // next one open, rather than having to clear it again.
+        if prog.unlocked < SmashLevels.all.count, prog.best["\(prog.unlocked)"] != nil {
+            prog.unlocked += 1
+            TGStore.set("smash-progress", prog)
+        }
+        progress = prog
         stats = TGStore.get("smash-stats") ?? SmashStats()
         earned = TGStore.get("smash-ach") ?? [:]
         awardsSeen = TGStore.get("smash-ach-seen") ?? 0
@@ -164,6 +171,7 @@ final class SmashModel {
         } else if args.contains("-smash-daily") {
             startDaily()
         }
+        sendPendingScore()
     }
 
     // MARK: Starting and leaving boards
@@ -197,7 +205,8 @@ final class SmashModel {
         if let p = startPower { e.apply(p); e.events.removeAll() }
         loopsThisBoard = 0
         result = nil
-        paused = false
+        // a board put back with the ball in flight waits for Go on
+        paused = e.phase == .playing
         playing = true
         sync()
         startClock()
@@ -256,7 +265,12 @@ final class SmashModel {
 
     // MARK: Input
 
-    func movePaddle(to x: Double) { engine?.paddleTarget = x }
+    /// Not while paused: the paddle would jump on Go on, and the rubber paddle would read the
+    /// jump as a huge slide.
+    func movePaddle(to x: Double) {
+        guard !paused else { return }
+        engine?.paddleTarget = x
+    }
     var paddleX: Double { engine?.paddleX ?? SmashField.width / 2 }
 
     func tap() {
@@ -303,7 +317,8 @@ final class SmashModel {
             e.advance(0)
         }
         sync()
-        frame &+= 1
+        // nothing moves while paused or once the result card is up: no need to redraw
+        if !paused && !(result != nil && endFaded) { frame &+= 1 }
     }
 
     private func autoplay(_ e: SmashEngine) {
@@ -472,14 +487,32 @@ final class SmashModel {
 
     /// The Daily's time goes to the family leaderboard. Each ball lost past the first 3 adds 30 s
     /// there (the server's rule for mistakes).
+    /// A run that couldn't be sent yet (offline, or not signed in to Game Center) is kept and
+    /// sent the next time Brick Smash opens.
+    struct PendingScore: Codable { var date: String; var time: Int; var lost: Int }
+
     private func reportScore(time: Int, lost: Int) {
-        guard !noPost, let p = TGPlayer.fromGameCenter() else { return }
+        guard !noPost else { return }
+        let run = PendingScore(date: daily.daily, time: time, lost: lost)
+        TGStore.set("smash-pending-score", run)
+        send(run)
+    }
+
+    /// Sends a kept run, if there is one.
+    func sendPendingScore() {
+        guard !noPost, let run: PendingScore = TGStore.get("smash-pending-score") else { return }
+        send(run)
+    }
+
+    private func send(_ run: PendingScore) {
+        guard let p = TGPlayer.fromGameCenter() else { return }
         let body: [String: any Sendable] = [
             "name": p.name, "id": p.id, "mode": "daily", "level": "daily",
-            "date": daily.daily, "time": time, "mistakes": lost, "hints": 0, "helps": 0, "reveals": 0,
+            "date": run.date, "time": run.time, "mistakes": run.lost, "hints": 0, "helps": 0, "reveals": 0,
         ]
         Task {
             guard (try? await TGLeaderboard.post(game: Self.game, path: "/score", body: body)) != nil else { return }
+            TGStore.remove("smash-pending-score")
             player = TGPlayer.current
             boardReload += 1
         }

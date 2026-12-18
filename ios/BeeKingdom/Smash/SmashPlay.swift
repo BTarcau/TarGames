@@ -41,6 +41,8 @@ struct SmashPlayView: View {
         .background(SmashDraw.bg.ignoresSafeArea())
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+        // the paddle is slid along the bottom edge: don't let that swipe switch apps
+        .defersSystemGestures(on: .bottom)
         .accessibilityElement(children: .contain)
     }
 }

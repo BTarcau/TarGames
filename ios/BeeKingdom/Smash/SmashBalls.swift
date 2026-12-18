@@ -179,19 +179,22 @@ struct PollenBall: SmashBallKind {
     func leftPaddle(_ ball: inout SmashEngine.Ball, in e: SmashEngine) { ball.armed = true }
 
     /// One tap for each time the ball leaves the paddle, anywhere on the field (Ben, 2026-12-18:
-    /// no longer only below the bricks).
-    private func loopable(_ b: SmashEngine.Ball) -> Bool {
-        b.armed && !b.stuck && b.loop == nil && b.y < SmashField.paddleY
+    /// no longer only below the bricks). While rockets are held, the loop only takes the tap
+    /// while the ball is rising through the clear space below the bricks; elsewhere a tap fires
+    /// a rocket, so the two don't fight over every tap.
+    private func loopable(_ b: SmashEngine.Ball, in e: SmashEngine) -> Bool {
+        guard b.armed && !b.stuck && b.loop == nil && b.y < SmashField.paddleY else { return false }
+        return e.rockets == 0 || (b.vy < 0 && b.y > e.pollenZoneTop)
     }
 
     func canTap(_ e: SmashEngine) -> Bool {
-        e.phase == .playing && e.balls.contains { loopable($0) }
+        e.phase == .playing && e.balls.contains { loopable($0, in: e) }
     }
 
     func tapped(_ e: SmashEngine) {
         let r = radius, R = Self.loopRadius, top = 0.0
         var any = false
-        for i in e.balls.indices where loopable(e.balls[i]) {
+        for i in e.balls.indices where loopable(e.balls[i], in: e) {
             var b = e.balls[i]
             let v = max(1, (b.vx * b.vx + b.vy * b.vy).squareRoot())
             let dx = b.vx / v, dy = b.vy / v
@@ -223,8 +226,21 @@ struct PollenBall: SmashBallKind {
         }
         let t = left - dt
         let a = b.loopA + b.loopTurn * 2 * .pi * (1 - max(0, t) / Self.loopTime)
-        b.x = b.loopX + Self.loopRadius * cos(a)
-        b.y = b.loopY + Self.loopRadius * sin(a)
+        let nx = b.loopX + Self.loopRadius * cos(a), ny = b.loopY + Self.loopRadius * sin(a)
+        // a loop that runs into a brick ends there: the ball goes on the way it was heading and
+        // hits the brick as usual, rather than passing through it
+        let r = e.ballR
+        if e.bricks.contains(where: { $0.alive && $0.kind != .portal
+            && nx + r > $0.x && nx - r < $0.x + $0.w && ny + r > $0.y && ny - r < $0.y + $0.h }) {
+            b.loop = nil
+            let tx = -sin(a) * b.loopTurn, ty = cos(a) * b.loopTurn
+            b.vx = e.speed * tx
+            b.vy = e.speed * ty
+            b.dust = 1.2
+            return false
+        }
+        b.x = nx
+        b.y = ny
         e.dust(b, color: SmashEngine.pollenColor)
         if t <= 0 {
             b.loop = nil

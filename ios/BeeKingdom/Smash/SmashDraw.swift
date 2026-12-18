@@ -164,9 +164,14 @@ enum SmashDraw {
         let y = 11.0
         for t in list {
             let c = tint(t.item)
-            var symbol = ctx.resolve(Image(systemName: t.item.symbol))
-            symbol.shading = .color(color(c))
-            ctx.draw(symbol, in: CGRect(x: x, y: y - icon / 2, width: icon, height: icon))
+            let iconBox = CGRect(x: x, y: y - icon / 2, width: icon, height: icon)
+            // the same drawn icon as the capsule for Rockets, Magnet and Side cannons
+            if case .power(let p) = t.item, powerIcon(&ctx, p, in: iconBox) {
+            } else {
+                var symbol = ctx.resolve(Image(systemName: t.item.symbol))
+                symbol.shading = .color(color(c))
+                ctx.draw(symbol, in: iconBox)
+            }
             let track = CGRect(x: x + icon + 4, y: y - barH / 2, width: barW, height: barH)
             ctx.fill(Path(roundedRect: track, cornerRadius: barH / 2), with: .color(.white.opacity(0.12)))
             let share = max(0, min(1, t.left ?? 1))

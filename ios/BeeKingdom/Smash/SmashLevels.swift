@@ -394,9 +394,9 @@ enum SmashLevels {
                 grid[r][c] = ch
             }
         }
-        // From Dec 19, 2026, one of the newer bricks too: a material scattered in, or a fuse line.
+        // From Jan 1, 2027 (so every phone has the update first), one of the newer bricks too: a material scattered in, or a fuse line.
         // It has its own random numbers, so every Daily before that day stays exactly the same.
-        if day >= "2026-12-19" {
+        if day >= "2027-01-01" {
             var more = SmashRandom(seed: SmashRandom.seed("smash-more-" + day))
             let plain = Set("roygcbpw")
             let extra = Array("FSENA")[more.int(5)]
