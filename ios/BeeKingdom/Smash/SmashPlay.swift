@@ -1,0 +1,280 @@
+import SwiftUI
+
+// Brick Smash's play screen, made for landscape: the field fills the height, with the score and
+// balls on the left and pause, sound and the power-ups caught on the right. Drag anywhere to move
+// the paddle (it moves with your finger, not under it, so your hand never hides the ball); tap
+// anywhere to launch, let go of a caught ball, or loop a pollen ball.
+
+struct SmashPlayView: View {
+    let model: SmashModel
+    @State private var drag: (finger: Double, paddle: Double)?
+
+    var body: some View {
+        GeometryReader { box in
+            let side = max(84, min(130, box.size.width * 0.11))
+            let fieldH = min(box.size.height - 12, (box.size.width - 2 * side - 24) * SmashField.height / SmashField.width)
+            let fieldW = fieldH * SmashField.width / SmashField.height
+            let scale = fieldW / SmashField.width
+            HStack(spacing: 12) {
+                SmashLeftPanel(model: model).frame(width: side)
+                SmashFieldView(model: model)
+                    .frame(width: fieldW, height: fieldH)
+                    .overlay { SmashFieldOverlay(model: model) }
+                SmashRightPanel(model: model).frame(width: side)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { v in
+                        if drag == nil { drag = (Double(v.startLocation.x), model.paddleX) }
+                        if let d = drag {
+                            model.movePaddle(to: d.paddle + (Double(v.location.x) - d.finger) / Double(scale) * 1.25)
+                        }
+                    }
+                    .onEnded { v in
+                        drag = nil
+                        if hypot(v.translation.width, v.translation.height) < 10 { model.tap() }
+                    }
+            )
+        }
+        .background(SmashDraw.bg.ignoresSafeArea())
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The field itself, redrawn every frame.
+struct SmashFieldView: View {
+    let model: SmashModel
+
+    var body: some View {
+        let frame = model.frame
+        Canvas { ctx, size in
+            _ = frame
+            guard let e = model.engine else { return }
+            ctx.scaleBy(x: size.width / SmashField.width, y: size.height / SmashField.height)
+            SmashDraw.field(&ctx, e, clock: CACurrentMediaTime())
+        }
+        .accessibilityLabel("Brick Smash field")
+        .accessibilityValue("\(model.engine?.bricksLeft ?? 0) bricks left")
+    }
+}
+
+/// Words over the field: tap to launch, Tap! for a pollen loop, paused, and the result card.
+private struct SmashFieldOverlay: View {
+    let model: SmashModel
+
+    var body: some View {
+        ZStack {
+            if let r = model.result {
+                SmashResultCard(model: model, result: r)
+            } else if model.paused {
+                VStack(spacing: 12) {
+                    Text("Paused").font(TGFont.display(.title)).foregroundStyle(.white)
+                    HStack(spacing: 10) {
+                        pill("Go on", filled: true) { model.togglePause() }
+                        pill("Menu", filled: false) { model.leave() }
+                    }
+                }
+                .padding(22)
+                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            } else if model.phase == .ready {
+                VStack(spacing: 4) {
+                    Text("Tap to launch").font(.headline).foregroundStyle(.white)
+                    Text("Drag anywhere to move the paddle").font(.caption).foregroundStyle(.white.opacity(0.7))
+                }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(.black.opacity(0.35), in: Capsule())
+                .offset(y: 40)
+                .allowsHitTesting(false)
+            } else if model.canLoop {
+                Text("Tap!")
+                    .font(.headline.weight(.heavy))
+                    .foregroundStyle(Color(hex: 0x3A2A00))
+                    .padding(.horizontal, 14).padding(.vertical, 6)
+                    .background(Color(hex: 0xFFD93B), in: Capsule())
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 36)
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.phase)
+        .animation(.easeOut(duration: 0.15), value: model.canLoop)
+    }
+
+    private func pill(_ label: String, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).font(.headline)
+                .foregroundStyle(filled ? Color(hex: 0x0B1026) : .white)
+                .padding(.horizontal, 20).frame(minHeight: 44)
+                .background(filled ? Color.white : Color.white.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Level cleared, Daily cleared or out of balls.
+private struct SmashResultCard: View {
+    let model: SmashModel
+    let result: SmashResult
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(title).font(TGFont.display(.title)).foregroundStyle(result.kind == .cleared ? Color(hex: 0x6EF0A4) : .white)
+                .accessibilityAddTraits(.isHeader)
+            Text(detail).font(.subheadline).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                if result.hasNext { button("Next level", filled: true) { model.nextLevel() } }
+                if result.kind == .over { button("Try again", filled: true) { model.retry() } }
+                if result.daily && result.kind == .cleared { button("Practice", filled: false) { model.retry() } }
+                if !result.daily && result.kind == .cleared { button("Replay", filled: false) { model.retry() } }
+                button("Menu", filled: false) { model.leave() }
+            }
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 26).padding(.vertical, 18)
+        .frame(maxWidth: 380)
+        .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.15), lineWidth: 1))
+    }
+
+    private var title: String {
+        switch (result.kind, result.daily) {
+        case (.cleared, true): result.practice ? "Cleared!" : "Daily cleared!"
+        case (.cleared, false): "Level \(result.level) cleared!"
+        case (.over, _): "Out of balls"
+        }
+    }
+
+    private var detail: String {
+        if result.daily {
+            let lost = result.lost == 0 ? "no balls lost" : "\(result.lost) ball\(result.lost == 1 ? "" : "s") lost"
+            var s = "\(TGDay.clock(result.time)), \(lost)."
+            if result.practice { s += " Practice: not sent to the leaderboard." }
+            else {
+                if result.lost > 3 { s += " +\(TGDay.clock((result.lost - 3) * 30)) on the leaderboard for balls past 3." }
+                s += " A new one arrives tomorrow."
+            }
+            return s
+        }
+        if result.kind == .over { return "Score \(result.score). Every level starts with 3 balls." }
+        return "Score \(result.score)" + (result.newBest ? ", a new best!" : ".")
+            + (result.level == SmashLevels.all.count ? " That was the last level. Well smashed!" : "")
+    }
+
+    private func button(_ label: String, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).font(.subheadline.weight(.semibold))
+                .foregroundStyle(filled ? Color(hex: 0x0B1026) : .white)
+                .padding(.horizontal, 16).frame(minHeight: 44)
+                .background(filled ? Color.white : Color.white.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Side panels
+
+private struct SmashLeftPanel: View {
+    let model: SmashModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Button { model.leave() } label: {
+                Label("Menu", systemImage: "chevron.left")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back to the Brick Smash menu")
+
+            Text(model.engine?.level.name ?? "")
+                .font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
+                .lineLimit(2)
+
+            stat(model.isDaily ? "TIME" : "SCORE", model.isDaily ? TGDay.clock(model.seconds) : "\(model.score)")
+            if model.isDaily {
+                stat("BALLS LOST", "\(model.lost)")
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("BALLS").font(.caption2).kerning(0.6).foregroundStyle(.white.opacity(0.55))
+                    HStack(spacing: 4) {
+                        ForEach(0..<max(0, model.lives), id: \.self) { _ in
+                            Circle().fill(.white).frame(width: 10, height: 10)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(model.lives) balls left")
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.caption2).kerning(0.6).foregroundStyle(.white.opacity(0.55))
+            Text(value).font(TGFont.display(size: 22, relativeTo: .title3)).monospacedDigit().foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label.capitalized)
+        .accessibilityValue(value)
+    }
+}
+
+private struct SmashRightPanel: View {
+    @Bindable var model: SmashModel
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 10) {
+            HStack(spacing: 6) {
+                iconButton(model.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill", label: model.soundOn ? "Sound on" : "Sound off") {
+                    model.soundOn.toggle()
+                }
+                if model.result == nil {
+                    iconButton(model.paused ? "play.fill" : "pause.fill", label: model.paused ? "Go on" : "Pause") { model.togglePause() }
+                }
+            }
+            ForEach(model.powers, id: \.self) { item in chip(item) }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.vertical, 8)
+    }
+
+    private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(.white.opacity(0.1), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func chip(_ item: SmashPickup) -> some View {
+        let tint: Color = switch item {
+        case .ball: Color(hex: item.kind?.look.glow ?? 0xFFD93B)
+        case .power(let p): p.good ? Color(hex: 0x3B82F6) : Color(hex: 0xE5484D)
+        }
+        return HStack(spacing: 5) {
+            Image(systemName: item.symbol).font(.system(size: 11, weight: .bold))
+            Text(item.name).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            if let t = model.powerTimes[item] { Text("\(t)").font(.caption2.weight(.bold)).monospacedDigit() }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(tint.opacity(0.85), in: Capsule())
+        .accessibilityElement(children: .combine)
+    }
+}

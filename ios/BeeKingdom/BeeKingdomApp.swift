@@ -59,6 +59,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    /// Portrait everywhere except Brick Smash, which turns the screen to landscape (TGOrientation).
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        MainActor.assumeIsolated { TGOrientation.mask }
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
         MainActor.assumeIsolated { Self.hub?.gotDeviceToken(token) }
     }

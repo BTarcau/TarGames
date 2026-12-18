@@ -1,0 +1,156 @@
+import AVFoundation
+import UIKit
+
+// Brick Smash's sounds, made from tones when first needed (no sound files), and its haptics.
+// They play as ambient audio, so the ring switch silences them. The brick, crack and paddle
+// sounds and the pick-up jingle are played in the voice of the ball in play (SmashBallVoice).
+
+@MainActor
+enum SmashSound {
+    enum Kind: Hashable {
+        case paddle, rubber, wall, brick(Int), crack, steel, boom, good, bad, loop, lost, launch, cleared, portal
+    }
+
+    private struct Key: Hashable { var kind: Kind; var voice: SmashBallVoice }
+    private static var pools: [Key: [AVAudioPlayer]] = [:]
+    private static var turn: [Key: Int] = [:]
+    private static var last: [Key: Double] = [:]
+    private static var ready = false
+    private static let light = UIImpactFeedbackGenerator(style: .light)
+    private static let heavy = UIImpactFeedbackGenerator(style: .heavy)
+    private static let notice = UINotificationFeedbackGenerator()
+
+    /// Whether a sound takes the ball's voice.
+    private static func voiced(_ kind: Kind) -> Bool {
+        switch kind {
+        case .paddle, .brick, .crack, .good: true
+        default: false
+        }
+    }
+
+    static func play(_ kind: Kind, on: Bool, voice: SmashBallVoice = SmashBallVoice()) {
+        guard on else { return }
+        if !ready {
+            ready = true
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        }
+        // the same sound at most every 35 ms, so a blast of bricks doesn't roar
+        let key = Key(kind: kind, voice: voiced(kind) ? voice : SmashBallVoice())
+        let now = CACurrentMediaTime()
+        if let t = last[key], now - t < 0.035 { return }
+        last[key] = now
+        if pools[key] == nil {
+            let data = wav(kind, voice: key.voice)
+            pools[key] = (0..<3).compactMap { _ in try? AVAudioPlayer(data: data) }
+            pools[key]?.forEach { $0.prepareToPlay() }
+        }
+        guard let pool = pools[key], !pool.isEmpty else { return }
+        let k = (turn[key] ?? 0) % pool.count
+        turn[key] = k + 1
+        pool[k].currentTime = 0
+        pool[k].play()
+    }
+
+    static func buzz(_ kind: Kind) {
+        switch kind {
+        case .paddle: light.impactOccurred(intensity: 0.5)
+        case .boom: heavy.impactOccurred()
+        case .lost: notice.notificationOccurred(.error)
+        case .cleared: notice.notificationOccurred(.success)
+        case .good, .loop: light.impactOccurred()
+        default: break
+        }
+    }
+
+    // MARK: Making the tones
+
+    private static func wav(_ kind: Kind, voice v: SmashBallVoice) -> Data {
+        let rate = 44100.0
+        var samples: [Double]
+        var noise = SmashRandom(seed: 11)
+        func tone(_ hz: Double, to end: Double? = nil, length: Double, peak: Double, square: Bool = false, at start: Double = 0, into out: inout [Double]) {
+            let n = Int(length * rate), from = Int(start * rate)
+            if out.count < from + n { out += Array(repeating: 0, count: from + n - out.count) }
+            var phase = 0.0
+            for i in 0..<n {
+                let t = Double(i) / rate
+                let f = end.map { hz + ($0 - hz) * t / length } ?? hz
+                phase += f / rate
+                let level = (t < 0.004 ? t / 0.004 : 1) * pow(0.001, t / length) * peak
+                let p = phase.truncatingRemainder(dividingBy: 1)
+                let wave = square ? (p < 0.5 ? 1.0 : -1.0) * 0.5 : sin(2 * .pi * phase)
+                out[from + i] += level * wave
+            }
+        }
+        /// A note in the ball's voice.
+        func voiced(_ hz: Double, length: Double, peak: Double, at start: Double = 0, into out: inout [Double]) {
+            let len = length * v.length, f0 = hz * v.pitch, f1 = f0 * v.bend
+            let n = Int(len * rate), from = Int(start * rate)
+            if out.count < from + n { out += Array(repeating: 0, count: from + n - out.count) }
+            var phase = 0.0
+            for i in 0..<n {
+                let t = Double(i) / rate
+                phase += (f0 + (f1 - f0) * t / len) / rate
+                let level = (t < 0.004 ? t / 0.004 : 1) * pow(0.001, t / len) * peak
+                let p = phase.truncatingRemainder(dividingBy: 1)
+                var wave: Double
+                switch v.wave {
+                case .square: wave = (p < 0.5 ? 1.0 : -1.0) * 0.5
+                case .sine: wave = sin(2 * .pi * phase)
+                case .saw: wave = (2 * p - 1) * 0.6
+                case .triangle: wave = 4 * abs(p - 0.5) - 1
+                }
+                if v.crackle > 0 { wave = wave * (1 - v.crackle) + (noise.unit() * 2 - 1) * v.crackle * (noise.chance(0.3) ? 1 : 0.2) }
+                out[from + i] += level * wave
+            }
+        }
+        samples = []
+        switch kind {
+        case .paddle: voiced(392, length: 0.07, peak: 0.25, into: &samples)
+        case .rubber:
+            // a soft rubbery "thwock": a low thump that bends up, with a little fizz of spin
+            tone(170, to: 320, length: 0.09, peak: 0.3, into: &samples)
+            tone(900, to: 1500, length: 0.05, peak: 0.06, at: 0.01, into: &samples)
+        case .wall: tone(260, length: 0.04, peak: 0.12, square: true, into: &samples)
+        case .brick(let row):
+            let notes = [1046.5, 932.3, 784, 698.5, 622.3, 523.3, 466.2, 392]
+            voiced(notes[((row % 8) + 8) % 8], length: 0.09, peak: 0.22, into: &samples)
+        case .crack: voiced(330, length: 0.06, peak: 0.2, into: &samples)
+        case .steel:
+            tone(1600, length: 0.08, peak: 0.12, into: &samples)
+            tone(2400, length: 0.06, peak: 0.08, into: &samples)
+        case .boom:
+            var rng = SmashRandom(seed: 7)
+            let n = Int(0.35 * rate)
+            samples = (0..<n).map { i in
+                let t = Double(i) / rate
+                return (rng.unit() * 2 - 1) * 0.45 * pow(0.002, t / 0.35)
+            }
+            tone(90, to: 40, length: 0.3, peak: 0.4, into: &samples)
+        case .good:
+            voiced(660, length: 0.08, peak: 0.2, into: &samples)
+            voiced(990, length: 0.12, peak: 0.2, at: 0.07, into: &samples)
+            voiced(1320, length: 0.14, peak: 0.16, at: 0.14, into: &samples)
+        case .bad:
+            tone(440, length: 0.1, peak: 0.2, square: true, into: &samples)
+            tone(294, length: 0.14, peak: 0.2, square: true, at: 0.09, into: &samples)
+        case .loop: tone(300, to: 1400, length: 0.4, peak: 0.2, into: &samples)
+        case .lost: tone(440, to: 110, length: 0.45, peak: 0.25, square: true, into: &samples)
+        case .launch: tone(523, to: 784, length: 0.08, peak: 0.15, into: &samples)
+        case .portal: tone(1200, to: 400, length: 0.18, peak: 0.15, into: &samples)
+        case .cleared:
+            for (k, hz) in [523.25, 659.25, 783.99, 1046.5].enumerated() {
+                tone(hz, length: 0.4, peak: 0.25, at: Double(k) * 0.1, into: &samples)
+            }
+        }
+        var data = Data()
+        func put<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        let bytes = UInt32(samples.count * 2)
+        data.append(contentsOf: Array("RIFF".utf8)); put(36 + bytes)
+        data.append(contentsOf: Array("WAVEfmt ".utf8)); put(UInt32(16)); put(UInt16(1)); put(UInt16(1))
+        put(UInt32(rate)); put(UInt32(rate) * 2); put(UInt16(2)); put(UInt16(16))
+        data.append(contentsOf: Array("data".utf8)); put(bytes)
+        for s in samples { put(Int16(max(-1, min(1, s)) * 32767)) }
+        return data
+    }
+}

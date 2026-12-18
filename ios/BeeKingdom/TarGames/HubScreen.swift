@@ -100,17 +100,20 @@ struct TarGamesRoot: View {
             switch TGGame(rawValue: openGame) {
             case .sudoku: SudokuRoot()
             case .trail: TrailRoot()
+            case .smash: SmashRoot()
             case .bees: RootView()
             case nil: HubScreen { openGame = $0.rawValue }
             }
         }
         .environment(\.tgHome, { openGame = "" })
         .onAppear {
-            // -game sudoku | trail | bees | home opens that screen (for testing); Bee Kingdom's
-            // own -demo games open inside Bee Kingdom.
+            // -game sudoku | trail | smash | bees | home opens that screen (for testing); Bee
+            // Kingdom's own -demo games open inside Bee Kingdom. Any -smash- argument opens Brick Smash.
             let args = ProcessInfo.processInfo.arguments
             if let i = args.firstIndex(of: "-game"), i + 1 < args.count {
                 openGame = TGGame(rawValue: args[i + 1])?.rawValue ?? ""
+            } else if args.contains(where: { $0.hasPrefix("-smash-") }) {
+                openGame = TGGame.smash.rawValue
             } else if args.contains("-demo") || args.contains("-describe-powers") {
                 openGame = TGGame.bees.rawValue
             }

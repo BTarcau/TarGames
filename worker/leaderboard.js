@@ -25,13 +25,14 @@ export { BeeGame };
 const ORIGINS = ['https://btarcau.github.io'];
 // Bump on each change. GET /version shows which build Cloudflare is running, to check that
 // pushes to the TarGames repo still deploy the Worker.
-const VERSION = '2026-12-10.1';
+const VERSION = '2026-12-18.1';
 const FREE_SLIPS = 3, SLIP_SECONDS = 30;
 // The time to rank by: the solve time plus 30 s for each hint or mistake past the first 3.
 const penaltyFor = (mistakes, hints) => Math.max(0, (mistakes | 0) + (hints | 0) - FREE_SLIPS) * SLIP_SECONDS;
 const GAMES = {
   sudoku: { levels: ['easy', 'medium', 'hard', 'expert', 'k6', 'k4'] },
-  trail: { levels: ['easy', 'hard', 'daily'] }   // the Daily is its own size, so it has its own best time
+  trail: { levels: ['easy', 'hard', 'daily'] },  // the Daily is its own size, so it has its own best time
+  smash: { levels: ['daily'] }                    // Brick Smash (iPhone): only the Daily is raced; balls lost are its mistakes
 };
 const dailyPrefix = (game, fam) => game === 'sudoku' ? `d:${fam}:` : `d:${game}:${fam}:`;
 const dailyKey = (game, fam, date) => dailyPrefix(game, fam) + date;
