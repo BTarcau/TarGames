@@ -59,6 +59,7 @@ struct WatchSheet: View {
     var body: some View {
         let groups = groups
         let list = draft ?? current
+        let expired = Set(engine.expiredWatches(of: seat, in: state))
         let room = list.count < most && !groups.isEmpty
         let picking = room && (adding ?? list.isEmpty)
         let shown = face ?? groups.first?.face
@@ -68,10 +69,15 @@ struct WatchSheet: View {
                 if !list.isEmpty {
                     Section {
                         ForEach(Array(list.enumerated()), id: \.offset) { i, w in
-                            setRow(w, at: i, in: list)
+                            setRow(w, at: i, in: list, expired: expired.contains(w))
                         }
                     } header: {
                         sectionTitle(list.count == 1 ? "Your watch" : "Your \(list.count) watches")
+                    } footer: {
+                        if list.contains(where: expired.contains) {
+                            Text("Struck out: its meadow was claimed, so it can't go off again. Tap \u{2715} to clear it.")
+                                .font(.fellItalic(14, .footnote)).foregroundStyle(Theme.expired)
+                        }
                     }
                 }
                 if picking {
@@ -119,7 +125,6 @@ struct WatchSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background)
-            .onAppear(perform: dropExpired)
             .navigationTitle(seat == session.viewer || session.isOnline ? "Your watches" : "\(session.names[seat])'s watches")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -151,13 +156,16 @@ struct WatchSheet: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// A watch set so far, with a button to take it away.
-    private func setRow(_ w: Watch, at i: Int, in list: [Watch]) -> some View {
+    /// A watch set so far, with a button to take it away. One that has expired (its meadow was
+    /// claimed) is struck out in red with an X, for the player to clear.
+    private func setRow(_ w: Watch, at i: Int, in list: [Watch], expired: Bool) -> some View {
         HStack(spacing: 10) {
             DieView(face: w.face, size: 34)
+                .opacity(expired ? 0.45 : 1)
             Text(upperFirst(d.watchAction(w, seat: seat)))
                 .font(.fell(17))
-                .foregroundStyle(Theme.ink)
+                .strikethrough(expired, color: Theme.expired)
+                .foregroundStyle(expired ? Theme.expired : Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button {
@@ -165,18 +173,18 @@ struct WatchSheet: View {
                 less.remove(at: i)
                 draft = less
             } label: {
-                Image(systemName: "minus.circle.fill")
+                Image(systemName: expired ? "xmark.circle.fill" : "minus.circle.fill")
                     .font(.title3)
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(expired ? Theme.expired : Theme.muted)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Take away this watch")
+            .accessibilityLabel(expired ? "Clear this expired watch" : "Take away this watch")
         }
         .listRowBackground(Theme.panel)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(d.watchText(w, seat: seat))
+        .accessibilityLabel((expired ? "Expired, its meadow was claimed: " : "") + d.watchText(w, seat: seat))
     }
 
     /// The die faces a watch could be on now, one button each.
@@ -205,15 +213,6 @@ struct WatchSheet: View {
 
     private func sectionTitle(_ text: String) -> some View {
         Text(text).font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.ink)
-    }
-
-    /// Watches that can never go off again (their meadow was claimed) drop off as the sheet opens.
-    private func dropExpired() {
-        let expired = engine.expiredWatches(of: seat, in: state)
-        guard !expired.isEmpty else { return }
-        var kept = current
-        for w in expired { if let i = kept.firstIndex(of: w) { kept.remove(at: i) } }
-        session.setWatches(kept, for: seat)
     }
 
     private func save(_ list: [Watch]) {

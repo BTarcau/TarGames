@@ -14,6 +14,8 @@ enum Theme {
     static let accent = Color(light: 0x6b4f8f, dark: 0xb9a0d8)
     static let onAccent = Color(light: 0xfcf7ea, dark: 0x1f1a12)
     static let honey = Color(light: 0xe9c35c, dark: 0xe0b84e)
+    /// Old-print red: something that no longer holds (a watch whose meadow was claimed).
+    static let expired = Color(light: 0xa8322a, dark: 0xe0786c)
     /// The Paper Nest (cards.json paperNest.color).
     static let wasp = Color(hex: 0xe8c23a)
     /// Text in the nest's color, dark enough to read on paper.
