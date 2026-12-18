@@ -4,6 +4,9 @@ import SwiftUI
 // balls on the left and pause, sound and the power-ups caught on the right. Drag anywhere to move
 // the paddle (it moves with your finger, not under it, so your hand never hides the ball); tap
 // anywhere to launch, let go of a caught ball, or loop a pollen ball.
+//
+// On the Mac the paddle sits under the pointer, with or without the button down, and a click does
+// what a tap does. The arrow keys move the paddle too, Space is a tap, and P or Escape pauses.
 
 struct SmashPlayView: View {
     let model: SmashModel
@@ -12,15 +15,19 @@ struct SmashPlayView: View {
     var body: some View {
         GeometryReader { box in
             let side = max(84, min(130, box.size.width * 0.11))
-            let fieldH = min(box.size.height - 12, (box.size.width - 2 * side - 24) * SmashField.height / SmashField.width)
+            let edges: CGFloat = TGMac.isMac ? 24 : 0
+            let fieldH = min(box.size.height - 12, (box.size.width - 2 * side - 24 - edges) * SmashField.height / SmashField.width)
             let fieldW = fieldH * SmashField.width / SmashField.height
             let scale = fieldW / SmashField.width
+            // the field is centred, so this is where its left edge is
+            let fieldX = (box.size.width - fieldW) / 2
             HStack(spacing: 12) {
-                SmashLeftPanel(model: model).frame(width: side)
+                // a phone's safe area keeps the panels off the edges; a Mac window has none
+                SmashLeftPanel(model: model).frame(width: side).padding(.leading, TGMac.isMac ? 12 : 0)
                 SmashFieldView(model: model)
                     .frame(width: fieldW, height: fieldH)
                     .overlay { SmashFieldOverlay(model: model) }
-                SmashRightPanel(model: model).frame(width: side)
+                SmashRightPanel(model: model).frame(width: side).padding(.trailing, TGMac.isMac ? 12 : 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -28,7 +35,9 @@ struct SmashPlayView: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         if drag == nil { drag = (Double(v.startLocation.x), model.paddleX) }
-                        if let d = drag {
+                        if TGMac.isMac {
+                            model.movePaddle(to: Double((v.location.x - fieldX) / scale))
+                        } else if let d = drag {
                             model.movePaddle(to: d.paddle + (Double(v.location.x) - d.finger) / Double(scale) * 1.25)
                         }
                     }
@@ -37,13 +46,37 @@ struct SmashPlayView: View {
                         if hypot(v.translation.width, v.translation.height) < 10 { model.tap() }
                     }
             )
+            .tgPointer { at in
+                if drag == nil { model.movePaddle(to: Double((at.x - fieldX) / scale)) }
+            }
         }
+        .tgKeys(down: keyDown, up: keyUp)
+        .onDisappear { model.keySlide = 0 }
         .background(SmashDraw.bg.ignoresSafeArea())
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         // the paddle is slid along the bottom edge: don't let that swipe switch apps
         .defersSystemGestures(on: .bottom)
         .accessibilityElement(children: .contain)
+    }
+}
+
+extension SmashPlayView {
+    private func keyDown(_ key: TGKey) -> Bool {
+        switch key.named {
+        case .left: model.keySlide = -1; return true
+        case .right: model.keySlide = 1; return true
+        case .space, .enter: model.tap(); return true
+        case .escape: model.togglePause(); return true
+        default: break
+        }
+        if key.characters.lowercased() == "p" { model.togglePause(); return true }
+        return false
+    }
+
+    private func keyUp(_ key: TGKey) {
+        if key.named == .left, model.keySlide < 0 { model.keySlide = 0 }
+        if key.named == .right, model.keySlide > 0 { model.keySlide = 0 }
     }
 }
 
@@ -88,15 +121,16 @@ private struct SmashFieldOverlay: View {
                 .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             } else if model.phase == .ready {
                 VStack(spacing: 4) {
-                    Text("Tap to launch").font(.headline).foregroundStyle(.white)
-                    Text("Drag anywhere to move the paddle").font(.caption).foregroundStyle(.white.opacity(0.7))
+                    Text(TGMac.isMac ? "Click to launch" : "Tap to launch").font(.headline).foregroundStyle(.white)
+                    Text(TGMac.isMac ? "Move the pointer or use the arrow keys to move the paddle" : "Drag anywhere to move the paddle")
+                        .font(.caption).foregroundStyle(.white.opacity(0.7))
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
                 .background(.black.opacity(0.35), in: Capsule())
                 .offset(y: 40)
                 .allowsHitTesting(false)
             } else if model.canLoop {
-                Text("Tap!")
+                Text(TGMac.isMac ? "Click!" : "Tap!")
                     .font(.headline.weight(.heavy))
                     .foregroundStyle(Color(hex: 0x3A2A00))
                     .padding(.horizontal, 14).padding(.vertical, 6)

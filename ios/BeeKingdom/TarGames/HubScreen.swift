@@ -14,7 +14,11 @@ struct HubScreen: View {
             let gap = min(48, max(20, box.size.width * 0.06))
             let usable = box.size.width - 32
             let across = usable >= 3 * 150 + 2 * gap ? 3 : 2
-            let tile = min(box.size.width >= 700 ? 240 : 170, (usable - CGFloat(across - 1) * gap) / CGFloat(across))
+            // On the Mac the tiles grow with the window, to about three quarters of what would fit.
+            let rowCount = CGFloat((TGGame.allCases.count + across - 1) / across)
+            let fitTall = (box.size.height - 48 - (rowCount - 1) * gap) / rowCount - 44
+            let biggest: CGFloat = TGMac.isMac ? max(240, min(380, fitTall * 0.75)) : (box.size.width >= 700 ? 240 : 170)
+            let tile = min(biggest, (usable - CGFloat(across - 1) * gap) / CGFloat(across))
             let rows = stride(from: 0, to: TGGame.allCases.count, by: across).map {
                 Array(TGGame.allCases[$0..<min($0 + across, TGGame.allCases.count)])
             }

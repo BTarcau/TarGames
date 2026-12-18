@@ -19,6 +19,17 @@ struct TrailRoot: View {
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
+        // only the Mac measures its window: the iPhone and iPad column is always the web's 480
+        if TGMac.isMac {
+            GeometryReader { box in content(column: model.tab == .play ? TGMac.column(in: box.size, chrome: 360) : 480) }
+        } else {
+            content(column: 480)
+        }
+    }
+
+    /// One centered column, the web's 480 wide; on the Mac the game's column is wider in a big
+    /// window (TGMac.column).
+    private func content(column: CGFloat) -> some View {
         VStack(spacing: 0) {
             ScrollView {
                 Group {
@@ -29,7 +40,7 @@ struct TrailRoot: View {
                     case .stats: TrailStatsView(model: model)
                     }
                 }
-                .frame(maxWidth: 480)
+                .frame(maxWidth: column)
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 16)

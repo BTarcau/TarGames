@@ -734,6 +734,10 @@ final class SmashEngine {
     // MARK: Time
 
     /// Moves time on by `dt` seconds, in fixed steps.
+    /// Shows the field at once, without its fade in from dark. For a board that opens paused:
+    /// nothing advances while paused, so the fade would never run and the field would stay dark.
+    func skipFadeIn() { age = max(age, 1) }
+
     func advance(_ dt: Double) {
         spare += min(dt, 0.1)
         while spare >= Self.stepLength {

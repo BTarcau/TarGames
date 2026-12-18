@@ -24,12 +24,29 @@ struct SudokuPlayView: View {
                 }
             }
             if game.done { SudokuBanner(model: model, game: game) }
-            SudokuBoardView(model: model)
-                .focusable()
-                .focused($keys)
-                .focusEffectDisabled()
-                .onKeyPress(phases: .down) { press in key(press, N: game.N) }
-                .onAppear { keys = true }
+            if TGMac.isMac {
+                // the Mac sends its keys to the whole screen, wherever the last click was
+                SudokuBoardView(model: model)
+                    .tgKeys(down: { key($0, N: game.N) })
+            } else {
+                SudokuBoardView(model: model)
+                    .focusable()
+                    .focused($keys)
+                    .focusEffectDisabled()
+                    .onKeyPress(phases: .down) { press in
+                        let named: TGKey.Named? = switch press.key {
+                        case .upArrow: .up
+                        case .downArrow: .down
+                        case .leftArrow: .left
+                        case .rightArrow: .right
+                        case .delete, .deleteForward: .delete
+                        default: nil
+                        }
+                        let k = TGKey(named: named, characters: press.characters, shift: press.modifiers.contains(.shift))
+                        return key(k, N: game.N) ? .handled : .ignored
+                    }
+                    .onAppear { keys = true }
+            }
             SudokuTools(model: model)
             SudokuPad(model: model, game: game)
             SudokuFoot(model: model, daily: game.mode == "daily")
@@ -51,27 +68,27 @@ struct SudokuPlayView: View {
 
     /// A keyboard, when there is one: 1–9 enter, N toggles notes, Shift+number writes a note,
     /// arrows move, Backspace erases, Z undoes, H helps.
-    private func key(_ press: KeyPress, N: Int) -> KeyPress.Result {
-        switch press.key {
-        case .upArrow: model.move(rows: -1, cols: 0); return .handled
-        case .downArrow: model.move(rows: 1, cols: 0); return .handled
-        case .leftArrow: model.move(rows: 0, cols: -1); return .handled
-        case .rightArrow: model.move(rows: 0, cols: 1); return .handled
-        case .delete, .deleteForward: model.erase(); return .handled
+    private func key(_ press: TGKey, N: Int) -> Bool {
+        switch press.named {
+        case .up: model.move(rows: -1, cols: 0); return true
+        case .down: model.move(rows: 1, cols: 0); return true
+        case .left: model.move(rows: 0, cols: -1); return true
+        case .right: model.move(rows: 0, cols: 1); return true
+        case .delete: model.erase(); return true
         default: break
         }
         let ch = press.characters.lowercased()
-        if let d = Int(ch), d >= 1, d <= N { model.place(d, asNote: press.modifiers.contains(.shift)); return .handled }
+        if let d = Int(ch), d >= 1, d <= N { model.place(d, asNote: press.shift); return true }
         if let first = ch.first, let k = Array("!@#$%^&*(").firstIndex(of: first), k + 1 <= N {
             model.place(k + 1, asNote: true)   // Shift+number on a US keyboard
-            return .handled
+            return true
         }
         switch ch {
-        case "0": model.erase(); return .handled
-        case "n": model.notesMode.toggle(); return .handled
-        case "z": model.undo(); return .handled
-        case "h": model.toggleHelp(); return .handled
-        default: return .ignored
+        case "0": model.erase(); return true
+        case "n": model.notesMode.toggle(); return true
+        case "z": model.undo(); return true
+        case "h": model.toggleHelp(); return true
+        default: return false
         }
     }
 }

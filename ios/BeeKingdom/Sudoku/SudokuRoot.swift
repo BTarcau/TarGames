@@ -7,13 +7,22 @@ struct SudokuRoot: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        // only the Mac measures its window: the iPhone and iPad column is always the web's 480
+        if TGMac.isMac {
+            GeometryReader { box in content(column: TGMac.column(in: box.size, chrome: 460)) }
+        } else {
+            content(column: 480)
+        }
+    }
+
+    private func content(column: CGFloat) -> some View {
         Group {
             switch model.view {
             // the grid keeps its size, so the text around it stops growing at the first accessibility size
-            case .play, .kids: page { SudokuPlayView(model: model) }.dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            case .lb: page { SudokuLeadersView(model: model) }
-            case .ach: page { SudokuAwardsView(model: model) }
-            case .stats: page { SudokuStatsView(model: model) }
+            case .play, .kids: page(column) { SudokuPlayView(model: model) }.dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            case .lb: page(480) { SudokuLeadersView(model: model) }
+            case .ach: page(480) { SudokuAwardsView(model: model) }
+            case .stats: page(480) { SudokuStatsView(model: model) }
             }
         }
         .background(TGTheme.bg.ignoresSafeArea())
@@ -43,11 +52,12 @@ struct SudokuRoot: View {
         .onDisappear { model.save() }
     }
 
-    /// One centered column, as wide as the web's (480), that scrolls when it doesn't fit.
-    private func page(@ViewBuilder _ content: () -> some View) -> some View {
+    /// One centered column, as wide as the web's (480), that scrolls when it doesn't fit. On the
+    /// Mac the game's column is wider in a big window (TGMac.column).
+    private func page(_ width: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) { content() }
-                .frame(maxWidth: 480)
+                .frame(maxWidth: width)
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 16)

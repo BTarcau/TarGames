@@ -207,6 +207,7 @@ final class SmashModel {
         result = nil
         // a board put back with the ball in flight waits for Go on
         paused = e.phase == .playing
+        if paused { e.skipFadeIn() }
         playing = true
         sync()
         startClock()
@@ -271,6 +272,11 @@ final class SmashModel {
         guard !paused else { return }
         engine?.paddleTarget = x
     }
+
+    /// An arrow key held down on the Mac: -1 slides the paddle left, 1 right, 0 leaves it alone.
+    @ObservationIgnored var keySlide = 0.0
+    /// The paddle crosses the field in about a second.
+    private static let keySpeed = SmashField.width * 1.1
     var paddleX: Double { engine?.paddleX ?? SmashField.width / 2 }
 
     func tap() {
@@ -306,6 +312,9 @@ final class SmashModel {
         guard let e = engine, lastTick > 0 else { return }
         let dt = min(0.05, now - lastTick)
         if !paused && result == nil {
+            if keySlide != 0 {
+                e.paddleTarget = max(0, min(SmashField.width, e.paddleX + keySlide * Self.keySpeed * dt))
+            }
             if auto { autoplay(e) }
             e.advance(dt)
             handle(e)

@@ -59,6 +59,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    #if targetEnvironment(macCatalyst)
+    /// The Mac window is set up by TGSceneDelegate.
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let config = UISceneConfiguration(name: nil, sessionRole: session.role)
+        config.delegateClass = TGSceneDelegate.self
+        return config
+    }
+    #endif
+
     /// Portrait everywhere except Brick Smash, which turns the screen to landscape (TGOrientation).
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         MainActor.assumeIsolated { TGOrientation.mask }
@@ -114,12 +124,54 @@ extension UncheckedDone where T == Void {
 
 /// Bee Kingdom's three tabs, as in the web version: Play, Cards and Awards.
 struct RootView: View {
+    @State private var macTab = 0
+
     var body: some View {
-        TabView {
-            Tab("Play", systemImage: "hexagon") { PlayScreen() }
-            Tab("Cards", systemImage: "leaf") { CardsScreen() }
-            Tab("Awards", systemImage: "medal") { AwardsScreen() }
+        if TGMac.isMac {
+            // On the Mac a TabView puts its tabs in the window's toolbar, which stays on top of a
+            // game that's meant to fill the window. These sit in the window itself, under the game.
+            VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    macTabButton(0, "Play", "hexagon")
+                    macTabButton(1, "Cards", "leaf")
+                    macTabButton(2, "Awards", "medal")
+                }
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Sections")
+                switch macTab {
+                case 1: CardsScreen()
+                case 2: AwardsScreen()
+                default: PlayScreen()
+                }
+            }
+            .background(Theme.background.ignoresSafeArea())
+            .tint(Theme.accent)
+        } else {
+            TabView {
+                Tab("Play", systemImage: "hexagon") { PlayScreen() }
+                Tab("Cards", systemImage: "leaf") { CardsScreen() }
+                Tab("Awards", systemImage: "medal") { AwardsScreen() }
+            }
+            .tint(Theme.accent)
         }
-        .tint(Theme.accent)
+    }
+
+    private func macTabButton(_ tab: Int, _ name: String, _ symbol: String) -> some View {
+        let on = macTab == tab
+        return Button { macTab = tab } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                Text(name).font(.fell(18, .body))
+            }
+            .foregroundStyle(on ? Theme.accent : Theme.ink.opacity(0.7))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 36)
+            .background(on ? Theme.accent.opacity(0.14) : .clear, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
     }
 }

@@ -250,7 +250,7 @@ private struct SmashHelpView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("How to play").font(TGFont.display(.title3)).foregroundStyle(TGTheme.ink)
-            Text("Drag anywhere to move the paddle and tap to launch the ball. Keep it in play and break every brick that can break. Where the ball lands on the paddle sets its angle. Catch the falling capsules for power-ups: one paddle power-up and one ball power-up can run at once, and catching another of the same sort swaps it in. Split ball doubles up with any ball. A bar along the top of the field shows how long each one has left; a full bar that never shrinks lasts until you lose the ball.")
+            Text((TGMac.isMac ? "Move the pointer or hold the arrow keys to move the paddle, and click or press Space to launch the ball. P pauses." : "Drag anywhere to move the paddle and tap to launch the ball.") + " Keep it in play and break every brick that can break. Where the ball lands on the paddle sets its angle. Catch the falling capsules for power-ups: one paddle power-up and one ball power-up can run at once, and catching another of the same sort swaps it in. Split ball doubles up with any ball. A bar along the top of the field shows how long each one has left; a full bar that never shrinks lasts until you lose the ball.")
                 .font(.subheadline).foregroundStyle(TGTheme.muted).fixedSize(horizontal: false, vertical: true)
 
             section("Balls") {
