@@ -63,6 +63,28 @@ export async function handleBees(req, env) {
   return stub.fetch(new Request(inner, req));
 }
 
+// JSON with keys sorted, so the same watch compares equal however the app wrote it.
+function canon(v) {
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+
+// True when `left` is the list `stored` with exactly one entry taken out.
+function lessOne(stored, left) {
+  const list = Array.isArray(stored) ? stored : stored ? [stored] : [];
+  // apps write none as null and one as a single watch, more as a list
+  left = Array.isArray(left) ? left : left ? [left] : [];
+  if (left.length !== list.length - 1) return false;
+  const rest = list.map(canon);
+  for (const w of left) {
+    const i = rest.indexOf(canon(w));
+    if (i < 0) return false;
+    rest.splice(i, 1);
+  }
+  return true;
+}
+
 export class BeeGame {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -132,6 +154,11 @@ export class BeeGame {
     const w = b.watch === null || b.watch === undefined ? null : b.watch;
     if (w !== null && (typeof w !== 'object' || JSON.stringify(w).length > MAX_WATCH)) return json({ error: 'Not a watch.' }, 400);
     const cur = meta.watches[seat];
+    // Newer apps say which version they changed: if a watch went off since, refuse, so a used-up
+    // watch isn't put back. (Older apps send none.)
+    if (typeof b.version === 'number' && b.version !== cur.version) {
+      return json({ conflict: true, book: this.book(meta) }, 409);
+    }
     if (JSON.stringify(cur.watch) !== JSON.stringify(w)) {
       meta.watches[seat] = { watch: w, version: cur.version + 1 };
       await this.ctx.storage.put('meta', meta);
@@ -158,7 +185,10 @@ export class BeeGame {
     for (const f of fires) {
       const s = f.seat | 0;
       // What the seat has left once this watch is used up (older apps send none: all cleared).
-      const left = f.left && typeof f.left === 'object' && JSON.stringify(f.left).length <= MAX_WATCH ? f.left : null;
+      // (Older apps send none: all cleared. Newer ones send null when none are left.)
+      let left = f.left && typeof f.left === 'object' && JSON.stringify(f.left).length <= MAX_WATCH ? f.left : null;
+      // Only ever one watch used up: what's left must be the stored list less exactly one.
+      if (left !== null && !lessOne(meta.watches[s].watch, left)) left = null;
       meta.watches[s] = { watch: left, version: meta.watches[s].version + 1 };
       const text = clean(f.text, 200);
       const list = (await this.ctx.storage.get('news:' + s)) || [];

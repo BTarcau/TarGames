@@ -316,3 +316,11 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     let again = try JSONDecoder().decode([WatchStack].self, from: JSONEncoder().encode(stacks))
     #expect(again == stacks)
 }
+
+@Test func noneOrOneWatchIsWrittenTheWayOlderAppsReadIt() throws {
+    let one = Watch(face: .nectar, effect: .gather)
+    let text = String(decoding: try JSONEncoder().encode([WatchStack([]), WatchStack([one]), WatchStack([one, one])]), as: UTF8.self)
+    #expect(text.hasPrefix("[null,{"), "none is null, one is a single watch")
+    let back = try JSONDecoder().decode([WatchStack].self, from: Data(text.utf8))
+    #expect(back.map(\.list.count) == [0, 1, 2])
+}

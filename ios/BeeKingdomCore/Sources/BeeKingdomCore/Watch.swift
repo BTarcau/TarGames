@@ -52,9 +52,15 @@ public struct WatchStack: Codable, Hashable, Sendable, ExpressibleByArrayLiteral
         }
     }
 
+    /// None is written as null and one as a single watch, the way apps from before stacking
+    /// read them, so a game still opens on an older app until someone holds two.
     public func encode(to encoder: Encoder) throws {
         var c = encoder.singleValueContainer()
-        try c.encode(list)
+        switch list.count {
+        case 0: try c.encodeNil()
+        case 1: try c.encode(list[0])
+        default: try c.encode(list)
+        }
     }
 
     /// The list with one `w` taken out (the one that went off).

@@ -336,7 +336,7 @@ final class GameSession: Identifiable {
     /// Solo: the waiting wasp die and every other one the wasps roll this turn act without
     /// asking (no reroll offered), shown as one wasps' turn.
     func letAllWaspsGo() {
-        guard online == nil, state.waitingWaspDie != nil else { return }
+        guard online == nil, state.waitingWaspDie != nil, state.usesWatches else { return }
         _ = make(.letWaspGo, by: soloPlayer, allWasps: true)
     }
 

@@ -264,6 +264,9 @@ public struct OnlineMatch: Codable, Hashable, Sendable {
 
     public static func decoded(from data: Data) throws -> OnlineMatch {
         let json = try (data as NSData).decompressed(using: .lzfse) as Data
+        // The version first, so a game from a newer app says so rather than failing to read.
+        if let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+           let v = object["version"] as? Int, v > currentVersion { throw OnlineError.newerVersion }
         let m = try JSONDecoder().decode(OnlineMatch.self, from: json)
         guard m.version <= currentVersion else { throw OnlineError.newerVersion }
         return m

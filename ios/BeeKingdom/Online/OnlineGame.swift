@@ -541,12 +541,25 @@ final class OnlineGame: Identifiable {
                                          vote: nil, names: Array(repeating: nil, count: n))
         guard b.watches.indices.contains(localSeat) else { return false }
         let before = book
-        b.watches[localSeat].watch = WatchStack(w)
+        let seat = localSeat
+        let base = b.watches[seat].watch.list, baseVersion = before?.watches[seat].version
+        b.watches[seat].watch = WatchStack(w)
         book = b
         publish()
         Task {
             do {
-                book = try await withSeat { key in try await WatchServer.setWatches(w, match: self.id, key: key) }
+                do {
+                    book = try await withSeat { key in try await WatchServer.setWatches(w, version: baseVersion, match: self.id, key: key) }
+                } catch let p as WatchServer.Problem {
+                    // A watch went off while this was being changed: make the same change to the
+                    // list as it is now, so the used one doesn't come back.
+                    guard let now = p.book, now.watches.indices.contains(seat) else { throw p }
+                    let merged = Self.reapply(from: base, to: w, onto: now.watches[seat].watch.list,
+                                              max: engine.maxWatches(for: seat, in: m.state))
+                    book = try await withSeat { key in
+                        try await WatchServer.setWatches(merged, version: now.watches[seat].version, match: self.id, key: key)
+                    }
+                }
                 // Changed back meanwhile? Show the latest.
                 publish()
             } catch {
@@ -556,6 +569,18 @@ final class OnlineGame: Identifiable {
             }
         }
         return true
+    }
+
+    /// The change from `base` to `wanted` (watches taken off, watches added), made to `now`
+    /// instead, keeping no more than `max`.
+    nonisolated static func reapply(from base: [Watch], to wanted: [Watch], onto now: [Watch], max: Int) -> [Watch] {
+        var removed = base, added = wanted
+        for x in wanted { if let i = removed.firstIndex(of: x) { removed.remove(at: i) } }
+        for x in base { if let i = added.firstIndex(of: x) { added.remove(at: i) } }
+        var out = now
+        for x in removed { if let i = out.firstIndex(of: x) { out.remove(at: i) } }
+        out += added
+        return Array(out.prefix(Swift.max(0, max)))
     }
 
     /// Fetches the watches, the vote and this player's news.

@@ -99,9 +99,11 @@ enum WatchServer {
         return r.book
     }
 
-    static func setWatches(_ watches: [Watch], match: String, key: String) async throws -> Book {
-        struct Body: Encodable { var key: String; var watch: WatchStack }
-        return try await bookCall(path(match, "watch"), Body(key: key, watch: WatchStack(watches)))
+    /// Saves the seat's whole list. `version` is the one the change was made from: if a watch
+    /// went off since, the server refuses (a `Problem` with the book as it is now).
+    static func setWatches(_ watches: [Watch], version: Int?, match: String, key: String) async throws -> Book {
+        struct Body: Encodable { var key: String; var watch: WatchStack; var version: Int? }
+        return try await bookCall(path(match, "watch"), Body(key: key, watch: WatchStack(watches), version: version))
     }
 
     /// Uses up the watches that went off for one die. Throws a `Problem` carrying the book as it

@@ -1469,8 +1469,9 @@ struct GameScreen: View {
                         Text("Let it be").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(PaperButtonStyle(kind: .primary))
-                    // Only when more wasp dice are still to come this turn.
-                    if session.engine.waspDiceLeft(real) > 0 {
+                    // Only when more wasp dice are still to come this turn, and not in older games
+                    // without watches, where the wasps' turn stops for you to follow.
+                    if real.usesWatches && session.engine.waspDiceLeft(real) > 0 {
                         Button { session.letAllWaspsGo() } label: {
                             Text("Let them all be").frame(maxWidth: .infinity)
                         }

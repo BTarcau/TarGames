@@ -358,6 +358,8 @@ extension Engine {
             break
         case .watched(let w, let cost):
             pay(cost, .pollen, seat: you, in: &s)
+            // used up, so it leaves your hive as the wasps' turn plays out
+            if s.watchesUsedUp == true, let all = s.watches, all.indices.contains(you) { s.watches![you] = all[you].removingOne(w) }
             resolve(w.effect, face: w.face, ctx: PowerContext(seat: you, die: nil, depth: 0), in: &s)
         }
     }
