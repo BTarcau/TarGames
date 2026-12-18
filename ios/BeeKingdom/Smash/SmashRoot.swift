@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Brick Smash: break every brick with a ball and a paddle. 24 levels that unlock in order, and a
+// Brick Smash: break every brick with a ball and a paddle. 36 levels that unlock in order, and a
 // Daily the whole family plays and races on the leaderboard. The whole game is in landscape:
 // it turns the screen when it opens, and back to portrait when the player goes home.
 
