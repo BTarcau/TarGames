@@ -164,7 +164,7 @@ struct MegaBall: SmashBallKind {
 struct PollenBall: SmashBallKind {
     let id = "pollen"
     let name = "Pollen ball"
-    let about = "After it leaves the paddle, tap once while it's below the bricks: it loops and shoots off into them. Lasts until you lose the ball or catch another ball power-up."
+    let about = "Each time it leaves the paddle you get one tap, any time and anywhere: it loops and shoots off into the bricks. Lasts until you lose the ball or catch another ball power-up."
     let symbol = "camera.macro"
     var duration: Double? { nil }
     var weight: Int { 8 }
@@ -178,21 +178,20 @@ struct PollenBall: SmashBallKind {
 
     func leftPaddle(_ ball: inout SmashEngine.Ball, in e: SmashEngine) { ball.armed = true }
 
-    func bounced(off j: Int, x: Double, y: Double, ball: inout SmashEngine.Ball, in e: SmashEngine) { ball.armed = false }
-
-    private func loopable(_ b: SmashEngine.Ball, top: Double) -> Bool {
-        b.armed && !b.stuck && b.loop == nil && b.vy < 0 && b.y > top && b.y < SmashField.paddleY
+    /// One tap for each time the ball leaves the paddle, anywhere on the field (Ben, 2026-12-18:
+    /// no longer only below the bricks).
+    private func loopable(_ b: SmashEngine.Ball) -> Bool {
+        b.armed && !b.stuck && b.loop == nil && b.y < SmashField.paddleY
     }
 
     func canTap(_ e: SmashEngine) -> Bool {
-        let top = e.pollenZoneTop
-        return e.phase == .playing && e.balls.contains { loopable($0, top: top) }
+        e.phase == .playing && e.balls.contains { loopable($0) }
     }
 
     func tapped(_ e: SmashEngine) {
-        let r = radius, R = Self.loopRadius, top = e.pollenZoneTop
+        let r = radius, R = Self.loopRadius, top = 0.0
         var any = false
-        for i in e.balls.indices where loopable(e.balls[i], top: top) {
+        for i in e.balls.indices where loopable(e.balls[i]) {
             var b = e.balls[i]
             let v = max(1, (b.vx * b.vx + b.vy * b.vy).squareRoot())
             let dx = b.vx / v, dy = b.vy / v
