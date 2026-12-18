@@ -264,6 +264,20 @@ enum SmashDraw {
             fuse(&ctx, b, rect: rect, clock: clock)
         case .sandstone, .ice, .stone, .marble:
             material(&ctx, b, rect: rect)
+            // a dot for each hit left, as on tough and hard bricks, drawn over any cracks
+            let dot: UInt32 = switch b.kind {
+            case .sandstone: 0x5C4122
+            case .ice: 0x2B6C93
+            case .marble: 0x5F5A51
+            default: 0xFFFFFF
+            }
+            let left = max(1, b.hits)
+            for k in 0..<left {
+                let x = cx + (Double(k) - Double(left - 1) / 2) * 6
+                let r = CGRect(x: x - 1.5, y: cy - 1.5, width: 3, height: 3)
+                ctx.fill(Path(ellipseIn: r.insetBy(dx: -0.6, dy: -0.6)), with: .color(color(base(b), 0.9)))
+                ctx.fill(Path(ellipseIn: r), with: .color(color(dot, 0.9)))
+            }
         default:
             break
         }
