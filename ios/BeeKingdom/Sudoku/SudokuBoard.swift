@@ -6,7 +6,7 @@ import UIKit.UIGestureRecognizerSubclass
 
 /// How one square looks right now (the web's CSS classes for a .cell).
 struct SudokuCellLook: Equatable {
-    enum Fill { case paper, peer, same, selected, bad, unit, lock, why, target, wrong }
+    enum Fill { case paper, peer, box, same, selected, bad, unit, lock, why, target, wrong }
     enum Ring { case none, selected, lock, why, target, wrong }
     enum Ink { case entry, given, bad, why }
 
@@ -93,7 +93,11 @@ struct SudokuBoardView: View {
                 }
                 look.selected = i == help.target
             } else {
-                if sel >= 0 && i != sel && sees(i, sel) { look.fill = .peer }
+                // the row and column make a cross; the rest of the box only a faint tint
+                if sel >= 0 && i != sel {
+                    if G.ROW[i] == G.ROW[sel] || G.COL[i] == G.COL[sel] { look.fill = .peer }
+                    else if G.BOX[i] == G.BOX[sel] { look.fill = .box }
+                }
                 if sv != 0 && v == sv && i != sel { look.fill = .same }
                 if i == sel && !S.done { look.fill = .selected; look.ring = .selected; look.selected = true }
                 if wrong { look.ink = .bad; look.fill = .bad }
@@ -157,12 +161,20 @@ private struct SudokuCellView: View, Equatable {
         .contentShape(Rectangle())
     }
 
+    /// The square a number goes into stands out most: darker than the squares holding the same
+    /// number, with a thick outline. Its row, column and box are tinted clearly enough to follow.
+    static let picked = Color(light: 0xa4bcf3, dark: 0x3d5ca6)
+    static let peer = Color(light: 0xdde6f8, dark: 0x27364f)
+    static let box = Color(light: 0xf3f6fb, dark: 0x1e2734)
+
     private var fill: Color {
         switch look.fill {
         case .paper, .target: TGTheme.paper
-        case .peer: TGTheme.peer
+        case .peer: Self.peer
+        case .box: Self.box
         case .same: TGTheme.same
-        case .selected, .unit: TGTheme.accentSoft
+        case .selected: Self.picked
+        case .unit: TGTheme.accentSoft
         case .bad, .wrong: TGTheme.badSoft
         case .lock: TGTheme.goodSoft
         case .why: TGTheme.goldSoft
@@ -172,7 +184,7 @@ private struct SudokuCellView: View, Equatable {
     @ViewBuilder private var ring: some View {
         switch look.ring {
         case .none: EmptyView()
-        case .selected: Rectangle().strokeBorder(TGTheme.accent, lineWidth: 2)
+        case .selected: Rectangle().strokeBorder(TGTheme.accent, lineWidth: 3.5)
         case .lock: Rectangle().strokeBorder(TGTheme.good, lineWidth: 2)
         case .why: Rectangle().strokeBorder(TGTheme.gold, lineWidth: 2)
         case .wrong: Rectangle().strokeBorder(TGTheme.bad, lineWidth: 3)
