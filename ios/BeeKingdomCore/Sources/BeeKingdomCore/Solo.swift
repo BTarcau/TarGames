@@ -81,6 +81,13 @@ extension Engine {
         endTurn(&s)
     }
 
+    /// How many more dice the wasps roll this turn after the ones already on the table.
+    public func waspDiceLeft(_ s: GameState) -> Int {
+        guard let solo = s.solo, s.active == solo.nest,
+              let strength = s.players[solo.nest].nestStrength else { return 0 }
+        return max(0, nestLevel(strength, s.players[solo.nest].level).dice - s.dice.count)
+    }
+
     /// You pay to roll the waiting wasp die again.
     func rerollWasp(_ s: inout GameState) {
         guard case .waspDie(let i) = s.phase, let solo = s.solo else { return }

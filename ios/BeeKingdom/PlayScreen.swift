@@ -185,6 +185,7 @@ struct PlayScreen: View {
                 case "solo-end": s.autoplay(); s.recordDemoFinish()
                 #if DEBUG
                 case "solo-climb": s.stageClimb()
+                case "solo-wasps": s.stageWaspDie()
                 #endif
                 default: break
                 }

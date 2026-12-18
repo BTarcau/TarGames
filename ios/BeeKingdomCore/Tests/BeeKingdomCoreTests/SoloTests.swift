@@ -278,6 +278,26 @@ private func raid(_ json: String) -> Raid { try! JSONDecoder().decode(Raid.self,
     Issue.record("never asked about a reroll")
 }
 
+@Test func theWaspsSayHowManyDiceAreStillToComeThisTurn() throws {
+    let engine = Engine(cards: cardSet)
+    for seed in UInt64(1)...200 {
+        var s = nestsTurn(try soloStarted(engine, seed: seed))
+        s.players[you].nectar = 9
+        s.players[you].pollen = 9
+        engine.runNest(&s)
+        guard case .waspDie = s.phase else { continue }
+        let left = engine.waspDiceLeft(s)
+        #expect(left > 0, "a reroll was offered with dice still to come")
+        // Letting them all be asks no more until the turn is the player's again.
+        var asked = 0
+        while case .waspDie = s.phase { s = try engine.apply(.letWaspGo, by: you, to: s); asked += 1 }
+        #expect(asked <= left + 1)
+        #expect(engine.waspDiceLeft(s) == 0)
+        return
+    }
+    Issue.record("never asked about a reroll")
+}
+
 @Test func soloGamesFollowTheWaspsWithWatches() throws {
     let engine = Engine(cards: cardSet)
     let s = engine.newSoloGame(hive: "amber", strength: 0, seed: 3)

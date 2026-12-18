@@ -1464,10 +1464,20 @@ struct GameScreen: View {
                     HoldingsStrip(player: you, session: session)
                 }
                 Spacer(minLength: 0)
-                Button { session.apply(.letWaspGo, by: session.soloPlayer) } label: {
-                    Text("Let it be").frame(maxWidth: .infinity)
+                HStack(spacing: 10) {
+                    Button { session.apply(.letWaspGo, by: session.soloPlayer) } label: {
+                        Text("Let it be").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PaperButtonStyle(kind: .primary))
+                    // Only when more wasp dice are still to come this turn.
+                    if session.engine.waspDiceLeft(real) > 0 {
+                        Button { session.letAllWaspsGo() } label: {
+                            Text("Let them all be").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(PaperButtonStyle(kind: .primary))
+                        .accessibilityHint("Every wasp die left this turn acts without asking")
+                    }
                 }
-                .buttonStyle(PaperButtonStyle(kind: .primary))
                 if canReroll {
                     Button { session.apply(.rerollWasp, by: session.soloPlayer) } label: {
                         Text("Reroll it · \(d.waspRerollPrice)").frame(maxWidth: .infinity)

@@ -333,7 +333,14 @@ final class GameSession: Identifiable {
         }
     }
 
-    private func make(_ action: Action, by seat: Int) -> Bool {
+    /// Solo: the waiting wasp die and every other one the wasps roll this turn act without
+    /// asking (no reroll offered), shown as one wasps' turn.
+    func letAllWaspsGo() {
+        guard online == nil, state.waitingWaspDie != nil else { return }
+        _ = make(.letWaspGo, by: soloPlayer, allWasps: true)
+    }
+
+    private func make(_ action: Action, by seat: Int, allWasps: Bool = false) -> Bool {
         if let online {
             guard seat == viewer else { return false }
             let before = state, moves = onlineMoves
@@ -342,10 +349,13 @@ final class GameSession: Identifiable {
             return true
         }
         let before = state
-        guard let after = try? engine.apply(action, by: seat, to: before) else { return false }
+        guard var after = try? engine.apply(action, by: seat, to: before) else { return false }
+        while allWasps, after.turn == before.turn, case .waspDie = after.phase,
+              let next = try? engine.apply(.letWaspGo, by: seat, to: after) { after = next }
         skipNest()
         state = after
-        addLog(seat: seat, describer(for: before).logLine(action, by: seat, before: before, after: after))
+        addLog(seat: seat, allWasps ? "\(names[seat]) let all the wasp dice be."
+               : describer(for: before).logLine(action, by: seat, before: before, after: after))
         let nestEvents = newNestEvents(before: before, after: after)
         let nest = after.solo?.nest ?? 0
         var nestLines = nestEvents.isEmpty ? [] : describer(for: after).nestLines(nestEvents).map { (seat: nest, text: $0) }
@@ -660,6 +670,13 @@ final class GameSession: Identifiable {
     }
 
     /// Testing bees climbing (`-demo climb`): bees on the tracks, and dice that climb them.
+    /// Testing the wasp-die sheet (`-demo solo-wasps`): you have plenty to pay for rerolls, so
+    /// ending your turn stops on the wasps' first die.
+    func stageWaspDie() {
+        state.players[soloPlayer].nectar = 9
+        state.players[soloPlayer].pollen = 9
+    }
+
     func stageClimb() {
         stageCrowd()
         let faces: [Face] = [.dance, .buzz]
