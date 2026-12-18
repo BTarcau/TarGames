@@ -193,6 +193,15 @@ extension Engine {
         }
     }
 
+    /// `seat`'s watches that can never go off again: climb watches set for a meadow that is no
+    /// longer on the table (it was claimed, and every bee on it flew home).
+    public func expiredWatches(of seat: Int, in s: GameState) -> [Watch] {
+        s.watches(of: seat).filter { w in
+            guard case .advance = w.effect, let m = w.meadow else { return false }
+            return !s.table.contains(m)
+        }
+    }
+
     /// A climb watch only goes off while its bee is still on the meadow it was set for.
     func stillAimed(_ w: Watch, seat: Int, in s: GameState) -> Bool {
         guard case .advance(let b) = w.effect, let m = w.meadow else { return true }

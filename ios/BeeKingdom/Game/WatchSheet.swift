@@ -119,6 +119,7 @@ struct WatchSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background)
+            .onAppear(perform: dropExpired)
             .navigationTitle(seat == session.viewer || session.isOnline ? "Your watches" : "\(session.names[seat])'s watches")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -204,6 +205,15 @@ struct WatchSheet: View {
 
     private func sectionTitle(_ text: String) -> some View {
         Text(text).font(.fellCaps(16, .subheadline)).foregroundStyle(Theme.ink)
+    }
+
+    /// Watches that can never go off again (their meadow was claimed) drop off as the sheet opens.
+    private func dropExpired() {
+        let expired = engine.expiredWatches(of: seat, in: state)
+        guard !expired.isEmpty else { return }
+        var kept = current
+        for w in expired { if let i = kept.firstIndex(of: w) { kept.remove(at: i) } }
+        session.setWatches(kept, for: seat)
     }
 
     private func save(_ list: [Watch]) {

@@ -324,3 +324,18 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     let back = try JSONDecoder().decode([WatchStack].self, from: Data(text.utf8))
     #expect(back.map(\.list.count) == [0, 1, 2])
 }
+
+@Test func aClimbWatchOnAClaimedMeadowHasExpired() throws {
+    let engine = Engine(cards: cardSet)
+    var (s, m, w) = try danceSetup(engine)
+    let nectar = Watch(face: .nectar, effect: .gather)
+    s.watches![1] = [w, nectar]
+    #expect(engine.expiredWatches(of: 1, in: s).isEmpty, "the meadow is still on the table")
+    // Seat 1's watch climbs to the top and claims the meadow: that watch can never go off again.
+    s = try engine.apply(.useDie(0, .advance(bee: 0)), by: 0, to: s)
+    #expect(s.players[1].claimed == [m] && !s.table.contains(m))
+    #expect(engine.expiredWatches(of: 1, in: s) == [w])
+    // Dropping it is allowed at once.
+    s = try engine.apply(.watches([nectar]), by: 1, to: s)
+    #expect(s.watches(of: 1) == [nectar] && engine.expiredWatches(of: 1, in: s).isEmpty)
+}
