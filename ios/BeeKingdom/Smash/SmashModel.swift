@@ -57,7 +57,7 @@ struct SmashAward: Identifiable, Sendable {
         SmashAward(id: "first", name: "First Smash", desc: "Clear level 1"),
         SmashAward(id: "five", name: "Warming Up", desc: "Clear 5 levels"),
         SmashAward(id: "twelve", name: "Halfway Hero", desc: "Clear 12 levels"),
-        SmashAward(id: "all", name: "Brick Master", desc: "Clear all 24 levels"),
+        SmashAward(id: "all", name: "Brick Master", desc: "Clear all \(SmashLevels.all.count) levels"),
         SmashAward(id: "daily", name: "Daily Smasher", desc: "Clear a Daily"),
         SmashAward(id: "streak", name: "Three in a Row", desc: "Clear the Daily 3 days running"),
         SmashAward(id: "clean", name: "Clean Sweep", desc: "Clear a board without losing a ball"),
