@@ -83,14 +83,20 @@ enum SmashBrickKind: String, Codable, Sendable, CaseIterable {
     case bumper
     /// Breaking it lets out another ball.
     case cage
+    /// Lights a burn that runs along every fuse brick touching it, one after another (and sets
+    /// off TNT at the end of the line).
+    case fuse
+    /// Materials that take several hits and show their damage: sandstone 2, ice 2, stone 3, marble 4.
+    case sandstone, ice, stone, marble
 
     /// Must be broken to clear the board.
     var counts: Bool { self != .steel && self != .portal && self != .bumper }
 
     var hits: Int {
         switch self {
-        case .tough, .ghost: 2
-        case .hard: 3
+        case .tough, .ghost, .sandstone, .ice: 2
+        case .hard, .stone: 3
+        case .marble: 4
         default: 1
         }
     }
@@ -102,6 +108,10 @@ enum SmashBrickKind: String, Codable, Sendable, CaseIterable {
         case .tnt: 25
         case .gift, .key, .cage: 40
         case .mover, .regrow, .ghost: 25
+        case .fuse: 15
+        case .sandstone, .ice: 20
+        case .stone: 30
+        case .marble: 45
         default: 10
         }
     }
@@ -123,6 +133,11 @@ enum SmashBrickKind: String, Codable, Sendable, CaseIterable {
         case .ghost: "Ghost"
         case .bumper: "Bumper"
         case .cage: "Ball cage"
+        case .fuse: "Fuse"
+        case .sandstone: "Sandstone"
+        case .ice: "Ice"
+        case .stone: "Stone"
+        case .marble: "Marble"
         }
     }
 
@@ -140,9 +155,22 @@ enum SmashBrickKind: String, Codable, Sendable, CaseIterable {
         case .portal: "Sends the ball to its twin."
         case .key: "Opens every lock."
         case .lock: "Steel until you break the key."
-        case .ghost: "Invisible until the first hit."
+        case .ghost: "Invisible until the first hit. Breaks up into static."
         case .bumper: "Round post that bounces the ball."
         case .cage: "Lets out an extra ball."
+        case .fuse: "Break one and a burn runs along every fuse touching it, and lights any TNT at the end."
+        case .sandstone: "Takes two hits, and crumbles."
+        case .ice: "Takes two hits. Cracks on the first."
+        case .stone: "Takes three hits."
+        case .marble: "Takes four hits."
+        }
+    }
+
+    /// Takes several hits and shows its damage, with its own hit and break sounds.
+    var isMaterial: Bool {
+        switch self {
+        case .sandstone, .ice, .stone, .marble: true
+        default: false
         }
     }
 }
@@ -163,6 +191,8 @@ struct SmashBrick: Codable, Sendable {
     var vx = 0.0
     var partner = -1
     var flash = 0.0
+    /// A fuse (or TNT) the burn has reached: the clock time it goes up.
+    var burnAt: Double?
 
     var w: Double { SmashField.brickW }
     var h: Double { SmashField.brickH }
@@ -360,6 +390,10 @@ enum SmashBreakStyle: String, Sendable, CaseIterable {
     case blast
     /// Sliced by a laser: thin glowing halves.
     case zap
+    /// Flares bright and fizzes away in sparks (a burning fuse).
+    case spark
+    /// Flickers into TV static, then shuts off to a line (ghost bricks).
+    case staticTV
 
     /// How long the brick's own animation lasts.
     var life: Double {
@@ -372,6 +406,8 @@ enum SmashBreakStyle: String, Sendable, CaseIterable {
         case .crush: 0.3
         case .blast: 0.35
         case .zap: 0.3
+        case .spark: 0.35
+        case .staticTV: 0.45
         }
     }
 }
@@ -384,6 +420,7 @@ enum SmashBreakStyle: String, Sendable, CaseIterable {
 ///   G glass       * gift           M slider         R regrower
 ///   O Q portals (each letter twice)                 K key   L lock
 ///   I ghost       U bumper         X ball cage
+///   F fuse        S sandstone      E ice            N stone   A marble
 struct SmashLevel: Sendable {
     var name: String
     var rows: [String]
@@ -451,6 +488,10 @@ final class SmashEngine {
         /// A rocket goes up / a rocket blows up / a ball comes into the magnet's pull / the side cannons fire.
         case rocket, rocketBoom, magnet, cannon
         case pickup(SmashPickup), ballLost, cleared, over
+        /// A material brick hit but not broken, and one breaking.
+        case chip(SmashBrickKind), rubble(SmashBrickKind)
+        /// A fuse brick burning, and a ghost going to static.
+        case fizz, tvStatic
     }
 
     static let stepLength = 1.0 / 240
@@ -471,6 +512,9 @@ final class SmashEngine {
     static let bonusChance = 0.14
     static let bonusValues: [(points: Int, weight: Int)] = [(50, 45), (100, 30), (250, 17), (500, 8)]
     static let pollenColor = 100, emberColor = 101, petalColor = 102, sparkColor = 103, dustColor = 104, shardColor = 105
+    static let sandColor = 106, iceColor = 107, stoneColor = 108, marbleColor = 109, staticColor = 110
+    /// Seconds the burn takes to go from one fuse brick to the next.
+    static let fuseDelay = 0.1
 
     let mode: Mode
     let level: SmashLevel
@@ -500,6 +544,10 @@ final class SmashEngine {
     var time = 0.0
     /// Seconds since the engine started, for timers.
     private(set) var clock = 0.0
+    /// Seconds since the board was cleared, for the fade to dark.
+    private(set) var clearedAge = 0.0
+    /// Seconds since this engine was made, counting every step: the view fades the board in.
+    private(set) var age = 0.0
     /// Timed power-up → the clock time it runs out.
     private(set) var effects: [SmashPower: Double] = [:]
     /// The kind every ball is now, and when it goes back to normal (nil: until lost or replaced).
@@ -561,6 +609,11 @@ final class SmashEngine {
                 case "I": kind = .ghost
                 case "U": kind = .bumper
                 case "X": kind = .cage
+                case "F": kind = .fuse
+                case "S": kind = .sandstone
+                case "E": kind = .ice
+                case "N": kind = .stone
+                case "A": kind = .marble
                 default: kind = .plain; color = colors[ch] ?? r % 8
                 }
                 var b = SmashBrick(kind: kind, row: r, col: c,
@@ -692,9 +745,12 @@ final class SmashEngine {
         updateBits(dt)
         updateFades(dt)
         updateCallouts(dt)
+        age += dt
+        if phase == .cleared { clearedAge += dt }
         for i in bricks.indices where bricks[i].flash > 0 { bricks[i].flash -= dt }
         guard phase == .ready || phase == .playing else { return }
         clock += dt
+        burnFuses()
         if phase == .playing { time += dt }
         for (p, until) in effects where until <= clock { effects[p] = nil }
         if let until = ballUntil, until <= clock { setBall(SmashBalls.normal, until: nil) }
@@ -995,7 +1051,8 @@ final class SmashEngine {
             destroy(j)
         } else {
             score += 5
-            events.append(.crack)
+            events.append(br.kind.isMaterial ? .chip(br.kind) : .crack)
+            if br.kind.isMaterial { chips(br, count: 3) }
         }
     }
 
@@ -1041,13 +1098,23 @@ final class SmashEngine {
             combo += 1
             maxCombo = max(maxCombo, combo)
             score += br.kind.points * (1 + combo / 5)
-            breakApart(br, style: br.kind == .tnt ? .blast : style)
-            events.append(.brick(row: br.row))
+            breakApart(br, style: br.kind == .tnt ? .blast : br.kind == .ghost ? .staticTV : br.kind == .fuse ? .spark : style)
+            if br.kind.isMaterial {
+                events.append(.rubble(br.kind))
+                chips(br, count: 7)
+            } else {
+                events.append(.brick(row: br.row))
+            }
             var boom = false
             switch br.kind {
             case .tnt:
                 chain += 1
                 boom = true
+            case .fuse:
+                events.append(.fizz)
+                light(around: br)
+            case .ghost:
+                events.append(.tvStatic)
             case .key:
                 for i in bricks.indices where bricks[i].kind == .lock && bricks[i].locked {
                     bricks[i].locked = false
@@ -1084,6 +1151,28 @@ final class SmashEngine {
             }
         }
         bestChain = max(bestChain, chain)
+    }
+
+    /// Lights every fuse and TNT touching `br` (sides and corners) that isn't burning yet.
+    private func light(around br: SmashBrick) {
+        for n in bricks.indices where bricks[n].alive && bricks[n].burnAt == nil
+            && (bricks[n].kind == .fuse || bricks[n].kind == .tnt)
+            && abs(bricks[n].row - br.row) <= 1 && abs(bricks[n].col - br.col) <= 1 {
+            bricks[n].burnAt = clock + Self.fuseDelay
+        }
+    }
+
+    /// Burns the fuse bricks (and TNT) whose time has come, each lighting the next.
+    private func burnFuses() {
+        for j in bricks.indices {
+            guard let at = bricks[j].burnAt, clock >= at else { continue }
+            bricks[j].burnAt = nil
+            guard bricks[j].alive else { continue }
+            breakStyle = .spark
+            breakDir = (0, -1)
+            bricks[j].hits = 1
+            hit(j, by: 99)
+        }
     }
 
     private func moveSliders(_ dt: Double) {
@@ -1411,6 +1500,31 @@ final class SmashEngine {
             bit(br.color, count: 6, speed: 130, up: 40, life: 0.4...0.7, size: 2.5...4.5, gravity: 1)
         case .zap:
             bit(Self.sparkColor, count: 6, speed: 50, up: 30, life: 0.2...0.4, size: 1...2, gravity: 0)
+        case .spark:
+            bit(Self.sparkColor, count: 9, speed: 110, up: 50, life: 0.25...0.5, size: 1.2...2.4, gravity: 0.6)
+            bit(Self.emberColor, count: 5, speed: 40, up: 40, life: 0.4...0.8, size: 1.5...2.5, gravity: -0.2)
+            bit(Self.dustColor, count: 3, speed: 15, up: 30, life: 0.5...0.9, size: 3...5, gravity: -0.15)
+        case .staticTV:
+            bit(Self.staticColor, count: 8, speed: 25, up: 0, life: 0.15...0.4, size: 1...2, gravity: 0)
+        }
+    }
+
+    /// Bits of a material brick's own stuff (sand, ice, stone, marble) knocked off it.
+    private func chips(_ br: SmashBrick, count: Int) {
+        guard bits.count < 500 else { return }
+        let color: Int
+        switch br.kind {
+        case .sandstone: color = Self.sandColor
+        case .ice: color = Self.iceColor
+        case .stone: color = Self.stoneColor
+        default: color = Self.marbleColor
+        }
+        for _ in 0..<count {
+            let l = rng.range(0.3, 0.7)
+            bits.append(Bit(x: br.x + rng.range(2, br.w - 2), y: br.y + br.h - 1,
+                            vx: rng.range(-50, 50), vy: rng.range(-60, 10),
+                            life: l, maxLife: l, size: rng.range(1.5, br.kind == .sandstone ? 2.5 : 3.5),
+                            color: color, spin: rng.range(-10, 10), gravity: 1.1))
         }
     }
 

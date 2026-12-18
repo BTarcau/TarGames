@@ -31,7 +31,7 @@ enum SmashLevels {
             ".......33.......",
             "......2222......",
             ".....yy**yy.....",
-            "....gggggggg....",
+            "....SSSSSSSS....",
             "...cccc**cccc...",
             "..bbbbbbbbbbbb..",
             ".pppppppppppppp.",
@@ -40,13 +40,13 @@ enum SmashLevels {
             "................",
             "rrrrrrrrrrrrrrrr",
             "rrTrrrrTTrrrrTrr",
-            "oooooooooooooooo",
-            "ooooTooooooToooo",
+            "ooFooooooooooFoo",
+            "ooFFTooooooTFFoo",
             "yyyyyyyyyyyyyyyy",
         ], speed: 214),
         SmashLevel(name: "Glasshouse", rows: [
             "GGGGGGGGGGGGGGGG",
-            "cccccccccccccccc",
+            "ccEEccccccccEEcc",
             "GGGGGGGGGGGGGGGG",
             "bbbbbbb**bbbbbbb",
             "GGGGGGGGGGGGGGGG",
@@ -126,7 +126,7 @@ enum SmashLevels {
             "rTrTrTrTrTrTrTrT",
             "TrTrTrTrTrTrTrTr",
             "oooooooooooooooo",
-            "gggggggggggggggg",
+            "gFFFFFFggFFFFFFg",
             "2222222222222222",
         ], speed: 236),
         SmashLevel(name: "Checker", rows: [
@@ -160,13 +160,13 @@ enum SmashLevels {
             "..rrrrr..rrrrr..",
             ".rrrr*rrrr*rrrr.",
             ".rrrrrrrrrrrrrr.",
-            "..wwwwwwwwwwww..",
+            "..wwwwAwwAwwww..",
             "...wwwwwwwwww...",
             ".....rrrrrr.....",
             ".......rr.......",
         ], speed: 244),
         SmashLevel(name: "Maze", rows: [
-            "2..#...22...#..2",
+            "N..#...22...#..N",
             "2..#.y.22.y.#..2",
             "...#.y....y.#...",
             ".###.y.##.y.###.",
@@ -179,7 +179,7 @@ enum SmashLevels {
             "r2r2r2rTTr2r2r2r",
             "IIIIIIIXXIIIIIII",
             "bbb*bbbbbbbb*bbb",
-            "M...............",
+            "M...FFFFFFFF....",
         ], speed: 248),
         SmashLevel(name: "Gauntlet", rows: [
             "3333333333333333",
@@ -392,6 +392,26 @@ enum SmashLevels {
                     }
                 }
                 grid[r][c] = ch
+            }
+        }
+        // From Dec 19, 2026, one of the newer bricks too: a material scattered in, or a fuse line.
+        // It has its own random numbers, so every Daily before that day stays exactly the same.
+        if day >= "2026-12-19" {
+            var more = SmashRandom(seed: SmashRandom.seed("smash-more-" + day))
+            let plain = Set("roygcbpw")
+            let extra = Array("FSENA")[more.int(5)]
+            if extra == "F" {
+                // a fuse along one row, from the middle outward (mirrored, so it meets itself)
+                let r = 1 + more.int(max(1, rows - 2))
+                let length = 3 + more.int(3)
+                for c in stride(from: half - 1, through: max(0, half - length), by: -1) where plain.contains(grid[r][c]) { grid[r][c] = "F" }
+            } else {
+                // a handful per half; marble, the toughest, fewer
+                var left = extra == "A" ? 2 : extra == "N" ? 3 : 4
+                for _ in 0..<40 where left > 0 {
+                    let r = more.int(rows), c = more.int(half)
+                    if plain.contains(grid[r][c]) { grid[r][c] = extra; left -= 1 }
+                }
             }
         }
         let lines = grid.map { left in String(left) + String(left.reversed()) }
