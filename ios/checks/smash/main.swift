@@ -44,6 +44,8 @@ func play(_ level: SmashLevel, seed: UInt64, hold: SmashPickup? = nil) -> (Bool,
         }
         if e.hasStuckBall && steps % 30 == 0 { e.tap() }
         if e.canTap && rng.chance(0.02) { e.tap(); loops += 1 }
+        // rockets: about one a second, with a tap like a player's
+        if e.canFire && !e.canTap && rng.chance(0.004) { e.tap() }
         // follow the lowest falling ball, or else the lowest ball
         let falling = e.balls.filter { $0.vy > 0 && !$0.stuck }
         if let b = (falling.isEmpty ? e.balls : falling).max(by: { $0.y < $1.y }) {
@@ -80,8 +82,9 @@ for _ in 0..<days {
     date = calendar.date(byAdding: .day, value: 1, to: date)!
 }
 
-// every level again with each special ball held, then with the rubber paddle and Split ball
-let holds: [SmashPickup] = SmashBalls.all.map { .ball($0.id) } + [.power(.rubber), .power(.split)]
+// every level again with each special ball held, then with each of the newer paddles and Split ball
+let paddles: [SmashPower] = [.rubber, .rocket, .magnet, .cannon]
+let holds: [SmashPickup] = SmashBalls.all.map { .ball($0.id) } + paddles.map { .power($0) } + [.power(.split)]
 for hold in holds {
     for (i, level) in SmashLevels.all.enumerated() {
         check("\(hold.name): level \(i + 1)", level, seed: UInt64(i + 101), hold: hold)
@@ -89,7 +92,7 @@ for hold in holds {
 }
 
 if failures.isEmpty {
-    print("All \(SmashLevels.all.count) levels and \(days) dailies cleared, and every level with each special ball, the rubber paddle and Split ball.")
+    print("All \(SmashLevels.all.count) levels and \(days) dailies cleared, and every level with each special ball, the rubber, rocket, magnet and cannon paddles and Split ball.")
 } else {
     print("\nProblems:")
     failures.forEach { print("  " + $0) }

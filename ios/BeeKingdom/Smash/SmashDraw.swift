@@ -71,6 +71,11 @@ enum SmashDraw {
         for s in e.shots {
             ctx.fill(Path(roundedRect: CGRect(x: s.x - 1, y: s.y - 7, width: 2, height: 9), cornerRadius: 1), with: .color(color(0xFFE066)))
         }
+        for p in e.pellets {
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x - 3.5, y: p.y - 3.5, width: 7, height: 7)), with: .color(color(0xFFB347, 0.3)))
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4)), with: .color(color(0xFFE9B0)))
+        }
+        for r in e.rocketsFlying { rocket(&ctx, x: r.x, y: r.y, scale: 1, flame: r.age) }
         for bit in e.bits {
             let a = max(0, bit.life / bit.maxLife)
             let r = CGRect(x: bit.x - bit.size / 2, y: bit.y - bit.size / 2, width: bit.size, height: bit.size)
@@ -334,9 +339,9 @@ enum SmashDraw {
 
     static func paddle(_ ctx: inout GraphicsContext, _ e: SmashEngine) {
         let r = CGRect(x: e.paddleX - e.paddleW / 2, y: SmashField.paddleY, width: e.paddleW, height: SmashField.paddleH)
-        let sticky = e.active(.sticky), rubber = e.active(.rubber)
-        let top: UInt32 = rubber ? 0xF0575E : sticky ? 0xC6F7D0 : 0xEEF2FF
-        let bottom: UInt32 = rubber ? 0x8E1820 : sticky ? 0x34C46A : 0x7F96F5
+        let sticky = e.active(.sticky), rubber = e.active(.rubber), magnet = e.active(.magnet)
+        let top: UInt32 = rubber ? 0xF0575E : sticky ? 0xC6F7D0 : magnet ? 0xE3E8F0 : 0xEEF2FF
+        let bottom: UInt32 = rubber ? 0x8E1820 : sticky ? 0x34C46A : magnet ? 0x6B7486 : 0x7F96F5
         ctx.fill(Path(roundedRect: r.insetBy(dx: -2, dy: -2), cornerRadius: 6), with: .color(color(bottom, 0.25)))
         ctx.fill(Path(roundedRect: r, cornerRadius: 4),
                  with: .linearGradient(Gradient(colors: [color(top), color(bottom)]), startPoint: CGPoint(x: 0, y: r.minY), endPoint: CGPoint(x: 0, y: r.maxY)))
@@ -353,6 +358,111 @@ enum SmashDraw {
                 ctx.fill(Path(roundedRect: CGRect(x: x, y: r.minY - 4, width: 4, height: 6), cornerRadius: 1), with: .color(color(0xFF5A5A)))
             }
         }
+        if e.active(.magnet) {
+            // red and silver magnet ends, with a faint pull field above
+            let pulse = 0.5 + 0.5 * sin(CACurrentMediaTime() * 5)
+            for (k, x) in [r.minX - 3, r.maxX - 5].enumerated() {
+                let end = CGRect(x: x, y: r.minY - 1, width: 8, height: r.height + 2)
+                ctx.fill(Path(roundedRect: end, cornerRadius: 2), with: .color(color(k == 0 ? 0xE5484D : 0x3B82F6)))
+                ctx.fill(Path(CGRect(x: end.minX, y: end.minY, width: end.width, height: 2.5)), with: .color(color(0xE3E8F0)))
+            }
+            for k in 1...3 {
+                let w = r.width * (0.45 + 0.25 * Double(k)), h = 6 * Double(k) + 4 * pulse
+                ctx.stroke(Path(ellipseIn: CGRect(x: r.midX - w / 2, y: r.minY - h, width: w, height: h * 2)),
+                           with: .color(color(0x9BD1FF, 0.16 / Double(k))), lineWidth: 1)
+            }
+        }
+        if e.active(.cannon) {
+            // a small gun on each end, barrel pointing up
+            for x in [r.minX - 3, r.maxX + 3] {
+                ctx.fill(Path(roundedRect: CGRect(x: x - 4, y: r.minY, width: 8, height: r.height), cornerRadius: 2), with: .color(color(0x5B6475)))
+                ctx.fill(Path(roundedRect: CGRect(x: x - 1.8, y: r.minY - 6, width: 3.6, height: 7), cornerRadius: 1), with: .color(color(0x9AA3B8)))
+                ctx.fill(Path(CGRect(x: x - 2.4, y: r.minY - 6.5, width: 4.8, height: 1.6)), with: .color(color(0x2B303B)))
+            }
+        }
+        if e.rockets > 0 {
+            // a rocket ready in the middle, and a launch rail
+            ctx.fill(Path(roundedRect: CGRect(x: r.midX - 6, y: r.minY + 1, width: 12, height: 3), cornerRadius: 1.5), with: .color(color(0x2B303B, 0.6)))
+            rocket(&ctx, x: r.midX, y: r.minY - 5, scale: 0.8, flame: nil)
+        }
+    }
+
+    /// A little rocket pointing up, nose at (x, y - 7·scale); `flame` (its age) lights the exhaust.
+    static func rocket(_ ctx: inout GraphicsContext, x: Double, y: Double, scale s: Double, flame: Double?) {
+        if let age = flame {
+            let f = 5 + 2 * sin(age * 50)
+            var fire = Path()
+            fire.move(to: CGPoint(x: x - 2.2 * s, y: y + 5 * s))
+            fire.addLine(to: CGPoint(x: x, y: y + (5 + f) * s))
+            fire.addLine(to: CGPoint(x: x + 2.2 * s, y: y + 5 * s))
+            fire.closeSubpath()
+            ctx.fill(fire, with: .color(color(0xFF8A1F)))
+        }
+        var fins = Path()
+        fins.move(to: CGPoint(x: x - 2 * s, y: y + 1 * s))
+        fins.addLine(to: CGPoint(x: x - 4.5 * s, y: y + 5.5 * s))
+        fins.addLine(to: CGPoint(x: x - 2 * s, y: y + 4.5 * s))
+        fins.move(to: CGPoint(x: x + 2 * s, y: y + 1 * s))
+        fins.addLine(to: CGPoint(x: x + 4.5 * s, y: y + 5.5 * s))
+        fins.addLine(to: CGPoint(x: x + 2 * s, y: y + 4.5 * s))
+        ctx.fill(fins, with: .color(color(0xE5484D)))
+        var body = Path()
+        body.move(to: CGPoint(x: x, y: y - 7 * s))
+        body.addQuadCurve(to: CGPoint(x: x + 2.4 * s, y: y - 1 * s), control: CGPoint(x: x + 2.4 * s, y: y - 5 * s))
+        body.addLine(to: CGPoint(x: x + 2.4 * s, y: y + 5 * s))
+        body.addLine(to: CGPoint(x: x - 2.4 * s, y: y + 5 * s))
+        body.addLine(to: CGPoint(x: x - 2.4 * s, y: y - 1 * s))
+        body.addQuadCurve(to: CGPoint(x: x, y: y - 7 * s), control: CGPoint(x: x - 2.4 * s, y: y - 5 * s))
+        ctx.fill(body, with: .color(color(0xEEF2FF)))
+        ctx.fill(Path(ellipseIn: CGRect(x: x - 1.2 * s, y: y - 2.5 * s, width: 2.4 * s, height: 2.4 * s)), with: .color(color(0x3B82F6)))
+    }
+
+    /// Icons for power-ups SF Symbols has nothing for, drawn white into `r`. Returns false for the rest.
+    @discardableResult
+    static func powerIcon(_ ctx: inout GraphicsContext, _ p: SmashPower, in r: CGRect) -> Bool {
+        let u = min(r.width, r.height) / 10, cx = r.midX, cy = r.midY
+        let white = Color.white
+        switch p {
+        case .rocket:
+            var l = ctx
+            l.translateBy(x: cx, y: cy)
+            l.rotate(by: .degrees(35))
+            var fins = Path()
+            fins.move(to: CGPoint(x: -1.6 * u, y: 0.5 * u)); fins.addLine(to: CGPoint(x: -3.6 * u, y: 4.4 * u)); fins.addLine(to: CGPoint(x: -1.6 * u, y: 3.6 * u))
+            fins.move(to: CGPoint(x: 1.6 * u, y: 0.5 * u)); fins.addLine(to: CGPoint(x: 3.6 * u, y: 4.4 * u)); fins.addLine(to: CGPoint(x: 1.6 * u, y: 3.6 * u))
+            l.fill(fins, with: .color(white))
+            var body = Path()
+            body.move(to: CGPoint(x: 0, y: -5 * u))
+            body.addQuadCurve(to: CGPoint(x: 1.9 * u, y: -0.5 * u), control: CGPoint(x: 1.9 * u, y: -3.6 * u))
+            body.addLine(to: CGPoint(x: 1.9 * u, y: 4 * u)); body.addLine(to: CGPoint(x: -1.9 * u, y: 4 * u))
+            body.addLine(to: CGPoint(x: -1.9 * u, y: -0.5 * u))
+            body.addQuadCurve(to: CGPoint(x: 0, y: -5 * u), control: CGPoint(x: -1.9 * u, y: -3.6 * u))
+            l.fill(body, with: .color(white))
+            l.fill(Path(ellipseIn: CGRect(x: -0.9 * u, y: -2 * u, width: 1.8 * u, height: 1.8 * u)), with: .color(.black.opacity(0.35)))
+            return true
+        case .magnet:
+            // a horseshoe magnet, open end down, with light tips
+            var shoe = Path()
+            shoe.addArc(center: CGPoint(x: cx, y: cy - 0.5 * u), radius: 3 * u, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+            shoe.addLine(to: CGPoint(x: cx + 3 * u, y: cy + 3 * u))
+            shoe.move(to: CGPoint(x: cx - 3 * u, y: cy - 0.5 * u))
+            shoe.addLine(to: CGPoint(x: cx - 3 * u, y: cy + 3 * u))
+            ctx.stroke(shoe, with: .color(white), style: StrokeStyle(lineWidth: 2.2 * u, lineCap: .butt))
+            for x in [cx - 3 * u, cx + 3 * u] {
+                ctx.fill(Path(CGRect(x: x - 1.1 * u, y: cy + 3 * u, width: 2.2 * u, height: 1.6 * u)), with: .color(white.opacity(0.6)))
+            }
+            return true
+        case .cannon:
+            // two little guns with a pellet between them
+            for x in [cx - 3.2 * u, cx + 3.2 * u] {
+                ctx.fill(Path(roundedRect: CGRect(x: x - 1.6 * u, y: cy + 0.5 * u, width: 3.2 * u, height: 3.5 * u), cornerRadius: 0.6 * u), with: .color(white))
+                ctx.fill(Path(CGRect(x: x - 0.8 * u, y: cy - 3.5 * u, width: 1.6 * u, height: 4.5 * u)), with: .color(white))
+            }
+            ctx.fill(Path(ellipseIn: CGRect(x: cx - 1 * u, y: cy - 4.5 * u, width: 2 * u, height: 2 * u)), with: .color(white))
+            return true
+        default:
+            return false
+        }
     }
 
     static func capsule(_ ctx: inout GraphicsContext, _ d: SmashEngine.Drop) {
@@ -366,9 +476,11 @@ enum SmashDraw {
         ctx.fill(Path(roundedRect: r.insetBy(dx: -2, dy: -2), cornerRadius: 9), with: .color(color(fill, 0.3)))
         ctx.fill(Path(roundedRect: r, cornerRadius: 6.5), with: .color(color(fill)))
         ctx.stroke(Path(roundedRect: r, cornerRadius: 6.5), with: .color(.white.opacity(0.85)), lineWidth: 1)
+        let iconBox = CGRect(x: d.x - 4.5, y: d.y - 4.5, width: 9, height: 9)
+        if case .power(let p) = d.item, powerIcon(&ctx, p, in: iconBox.insetBy(dx: -0.5, dy: -0.5)) { return }
         var symbol = ctx.resolve(Image(systemName: d.item.symbol))
         symbol.shading = .color(.white)
-        ctx.draw(symbol, in: CGRect(x: d.x - 4.5, y: d.y - 4.5, width: 9, height: 9))
+        ctx.draw(symbol, in: iconBox)
     }
 
     /// A fading streak behind the ball, in its kind's trail color and width.

@@ -1,7 +1,8 @@
 #!/bin/zsh
 # Plays every Brick Smash level and many Dailies headless with an autopilot
 # (ios/checks/smash/main.swift), to prove each board can be cleared, then every level again with
-# each special ball held the whole time. Exits non-zero if a board can't be cleared.
+# each special ball and each of the newer paddles (rubber, rockets, magnet,
+# side cannons) held the whole time. Exits non-zero if a board can't be cleared.
 #
 #   ios/check-smash.sh [days]     default 60 dailies from 2026-12-01
 set -euo pipefail

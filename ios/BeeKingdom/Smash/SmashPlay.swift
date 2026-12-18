@@ -176,6 +176,19 @@ private struct SmashResultCard: View {
     }
 }
 
+/// A pick-up's icon: its SF Symbol, or the drawn one for power-ups SF Symbols has nothing for.
+struct SmashPickupIcon: View {
+    let item: SmashPickup
+
+    var body: some View {
+        if case .power(let p) = item, [.rocket, .magnet, .cannon].contains(p) {
+            Canvas { ctx, size in SmashDraw.powerIcon(&ctx, p, in: CGRect(origin: .zero, size: size)) }
+        } else {
+            Image(systemName: item.symbol).resizable().scaledToFit().fontWeight(.bold)
+        }
+    }
+}
+
 // MARK: - Side panels
 
 private struct SmashLeftPanel: View {
@@ -267,14 +280,31 @@ private struct SmashRightPanel: View {
         case .ball: Color(hex: item.kind?.look.glow ?? 0xFFD93B)
         case .power(let p): p.good ? Color(hex: 0x3B82F6) : Color(hex: 0xE5484D)
         }
-        return HStack(spacing: 5) {
-            Image(systemName: item.symbol).font(.system(size: 11, weight: .bold))
-            Text(item.name).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-            if let t = model.powerTimes[item] { Text("\(t)").font(.caption2.weight(.bold)).monospacedDigit() }
+        return VStack(alignment: .trailing, spacing: 4) {
+            HStack(spacing: 5) {
+                SmashPickupIcon(item: item).frame(width: 12, height: 12)
+                Text(item.name).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                if let t = model.powerTimes[item] { Text("\(t)").font(.caption2.weight(.bold)).monospacedDigit() }
+            }
+            if item == .power(.rocket) { rocketRow }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 8).padding(.vertical, 5)
-        .background(tint.opacity(0.85), in: Capsule())
+        .background(tint.opacity(0.85), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         .accessibilityElement(children: .combine)
+        .accessibilityValue(item == .power(.rocket) ? "\(model.rockets) left" : "")
+    }
+
+    /// One small rocket for each left to fire, in rows of four.
+    private var rocketRow: some View {
+        let n = model.rockets
+        return Canvas { ctx, size in
+            for k in 0..<n {
+                let x = size.width - 5 - Double(k % 4) * 10, y = 7 + Double(k / 4) * 13
+                SmashDraw.rocket(&ctx, x: x, y: y, scale: 0.75, flame: nil)
+            }
+        }
+        .frame(width: 42, height: n > 4 ? 26 : 13)
+        .accessibilityHidden(true)
     }
 }

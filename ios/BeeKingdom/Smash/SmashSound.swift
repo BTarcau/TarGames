@@ -9,6 +9,7 @@ import UIKit
 enum SmashSound {
     enum Kind: Hashable {
         case paddle, rubber, wall, brick(Int), crack, steel, boom, good, bad, loop, lost, launch, cleared, portal
+        case rocket, rocketBoom, magnet, cannon
     }
 
     private struct Key: Hashable { var kind: Kind; var voice: SmashBallVoice }
@@ -54,7 +55,8 @@ enum SmashSound {
     static func buzz(_ kind: Kind) {
         switch kind {
         case .paddle: light.impactOccurred(intensity: 0.5)
-        case .boom: heavy.impactOccurred()
+        case .boom, .rocketBoom: heavy.impactOccurred()
+        case .rocket: light.impactOccurred(intensity: 0.7)
         case .lost: notice.notificationOccurred(.error)
         case .cleared: notice.notificationOccurred(.success)
         case .good, .loop: light.impactOccurred()
@@ -138,6 +140,36 @@ enum SmashSound {
         case .lost: tone(440, to: 110, length: 0.45, peak: 0.25, square: true, into: &samples)
         case .launch: tone(523, to: 784, length: 0.08, peak: 0.15, into: &samples)
         case .portal: tone(1200, to: 400, length: 0.18, peak: 0.15, into: &samples)
+        case .rocket:
+            // a rising whoosh: hiss that swells, over a tone sweeping up
+            var rng = SmashRandom(seed: 21)
+            let n = Int(0.22 * rate)
+            samples = (0..<n).map { i in
+                let t = Double(i) / rate
+                return (rng.unit() * 2 - 1) * 0.16 * sin(.pi * t / 0.22)
+            }
+            tone(220, to: 880, length: 0.2, peak: 0.12, into: &samples)
+        case .rocketBoom:
+            // a short, sharp bang: higher and quicker than TNT
+            var rng = SmashRandom(seed: 23)
+            let n = Int(0.22 * rate)
+            samples = (0..<n).map { i in
+                let t = Double(i) / rate
+                return (rng.unit() * 2 - 1) * 0.4 * pow(0.002, t / 0.22)
+            }
+            tone(160, to: 60, length: 0.18, peak: 0.35, into: &samples)
+        case .magnet:
+            // a soft electric hum that wobbles
+            let n = Int(0.18 * rate)
+            samples = (0..<n).map { i in
+                let t = Double(i) / rate
+                let level = min(1, t / 0.03) * min(1, (0.18 - t) / 0.06) * 0.14
+                return level * (sin(2 * .pi * 120 * t) + 0.5 * sin(2 * .pi * 240 * t + 3 * sin(2 * .pi * 18 * t)))
+            }
+        case .cannon:
+            // a little pop-pop, one per gun
+            tone(700, to: 300, length: 0.04, peak: 0.13, square: true, into: &samples)
+            tone(650, to: 280, length: 0.04, peak: 0.11, square: true, at: 0.03, into: &samples)
         case .cleared:
             for (k, hz) in [523.25, 659.25, 783.99, 1046.5].enumerated() {
                 tone(hz, length: 0.4, peak: 0.25, at: Double(k) * 0.1, into: &samples)

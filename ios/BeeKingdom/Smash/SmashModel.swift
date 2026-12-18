@@ -108,6 +108,8 @@ final class SmashModel {
     private(set) var phase: SmashEngine.Phase = .ready
     private(set) var powers: [SmashPickup] = []
     private(set) var canLoop = false
+    /// Rockets left to fire, for the row of rockets beside the field.
+    private(set) var rockets = 0
     /// Whole seconds left on each timed power-up or ball, for the chips beside the field.
     private(set) var powerTimes: [SmashPickup: Int] = [:]
 
@@ -300,6 +302,8 @@ final class SmashModel {
     private func autoplay(_ e: SmashEngine) {
         if e.hasStuckBall && e.clock.truncatingRemainder(dividingBy: 1) < 0.02 { e.tap() }
         if e.canTap && Int(e.clock * 10) % 7 == 0 { e.tap() }
+        // rockets: one about every 1.5 s, when nothing else wants the tap
+        if e.canFire && !e.canTap && Int(e.clock * 10) % 15 == 0 && e.clock.truncatingRemainder(dividingBy: 0.1) < 0.02 { e.tap() }
         let falling = e.balls.filter { $0.vy > 0 && !$0.stuck }
         if let b = (falling.isEmpty ? e.balls : falling).max(by: { $0.y < $1.y }) { e.paddleTarget = b.x + autoAim }
         if e.events.contains(where: { $0 == .paddle || $0 == .rubber }) { autoAim = Double.random(in: -24...24) }
@@ -315,10 +319,11 @@ final class SmashModel {
         let p = e.activePickups
         if powers != p { powers = p }
         if canLoop != e.canTap { canLoop = e.canTap }
+        if rockets != e.rockets { rockets = e.rockets }
         var times: [SmashPickup: Int] = [:]
         for item in p {
             switch item {
-            case .power(let x): times[item] = Int(e.remaining(x).rounded(.up))
+            case .power(let x): if x.duration != nil { times[item] = Int(e.remaining(x).rounded(.up)) }
             case .ball: if let r = e.ballRemaining { times[item] = Int(r.rounded(.up)) }
             }
         }
@@ -347,6 +352,10 @@ final class SmashModel {
                 loopsThisBoard += 1
                 SmashSound.play(.loop, on: soundOn); SmashSound.buzz(.loop)
             case .pill: SmashSound.play(.boom, on: soundOn, voice: voice)
+            case .rocket: SmashSound.play(.rocket, on: soundOn); SmashSound.buzz(.rocket)
+            case .rocketBoom: SmashSound.play(.rocketBoom, on: soundOn); SmashSound.buzz(.rocketBoom)
+            case .magnet: SmashSound.play(.magnet, on: soundOn)
+            case .cannon: SmashSound.play(.cannon, on: soundOn)
             case .pickup(let item):
                 // a ball's jingle is in its own voice
                 SmashSound.play(item.good ? .good : .bad, on: soundOn, voice: item.kind?.voice ?? SmashBallVoice())
