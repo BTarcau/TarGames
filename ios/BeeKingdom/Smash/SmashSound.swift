@@ -10,6 +10,8 @@ enum SmashSound {
     enum Kind: Hashable {
         case paddle, rubber, wall, brick(Int), crack, steel, boom, good, bad, loop, lost, launch, cleared, portal
         case rocket, rocketBoom, magnet, cannon
+        /// Catching bonus points (higher for bigger values), and a mystery capsule opening.
+        case coin(Int), mystery
     }
 
     private struct Key: Hashable { var kind: Kind; var voice: SmashBallVoice }
@@ -170,6 +172,19 @@ enum SmashSound {
             // a little pop-pop, one per gun
             tone(700, to: 300, length: 0.04, peak: 0.13, square: true, into: &samples)
             tone(650, to: 280, length: 0.04, peak: 0.11, square: true, at: 0.03, into: &samples)
+        case .coin(let n):
+            // a bright two-note "ding-ding", a step higher for each bigger value
+            let step = n >= 500 ? 3.0 : n >= 250 ? 2.0 : n >= 100 ? 1.0 : 0.0
+            let f = 988 * pow(2, step * 2 / 12)
+            tone(f, length: 0.06, peak: 0.16, square: true, into: &samples)
+            tone(f * 4 / 3, length: 0.22, peak: 0.16, square: true, at: 0.05, into: &samples)
+            if n >= 500 { tone(f * 2, length: 0.25, peak: 0.08, at: 0.12, into: &samples) }
+        case .mystery:
+            // a quick wobbling run up, like a box being shaken open
+            for k in 0..<6 {
+                let hz = [523.25, 698.5, 587.3, 784.0, 659.25, 1046.5][k]
+                tone(hz, length: 0.07, peak: 0.13, square: k % 2 == 0, at: Double(k) * 0.035, into: &samples)
+            }
         case .cleared:
             for (k, hz) in [523.25, 659.25, 783.99, 1046.5].enumerated() {
                 tone(hz, length: 0.4, peak: 0.25, at: Double(k) * 0.1, into: &samples)

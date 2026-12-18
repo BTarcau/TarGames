@@ -276,10 +276,7 @@ private struct SmashRightPanel: View {
     }
 
     private func chip(_ item: SmashPickup) -> some View {
-        let tint: Color = switch item {
-        case .ball: Color(hex: item.kind?.look.glow ?? 0xFFD93B)
-        case .power(let p): p.good ? Color(hex: 0x3B82F6) : Color(hex: 0xE5484D)
-        }
+        let tint = Color(hex: SmashDraw.tint(item))
         return VStack(alignment: .trailing, spacing: 4) {
             HStack(spacing: 5) {
                 SmashPickupIcon(item: item).frame(width: 12, height: 12)

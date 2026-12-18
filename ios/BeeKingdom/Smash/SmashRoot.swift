@@ -250,7 +250,7 @@ private struct SmashHelpView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("How to play").font(TGFont.display(.title3)).foregroundStyle(TGTheme.ink)
-            Text("Drag anywhere to move the paddle and tap to launch the ball. Keep it in play and break every brick that can break. Where the ball lands on the paddle sets its angle. Catch the falling capsules for power-ups: one paddle power-up and one ball power-up can run at once, and catching another of the same sort swaps it in. Split ball doubles up with any ball.")
+            Text("Drag anywhere to move the paddle and tap to launch the ball. Keep it in play and break every brick that can break. Where the ball lands on the paddle sets its angle. Catch the falling capsules for power-ups: one paddle power-up and one ball power-up can run at once, and catching another of the same sort swaps it in. Split ball doubles up with any ball. A bar along the top of the field shows how long each one has left; a full bar that never shrinks lasts until you lose the ball.")
                 .font(.subheadline).foregroundStyle(TGTheme.muted).fixedSize(horizontal: false, vertical: true)
 
             section("Balls") {
@@ -268,12 +268,18 @@ private struct SmashHelpView: View {
                 }
             }
             section("Power-ups") {
-                ForEach(SmashPower.allCases, id: \.self) { p in
+                ForEach(SmashPower.allCases.filter { $0.weight > 0 }, id: \.self) { p in
                     row(name: p.name, about: p.about) {
                         SmashPickupIcon(item: .power(p)).foregroundStyle(.white).frame(width: 14, height: 14)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(p.good ? Color(hex: 0x3B82F6) : Color(hex: 0xE5484D), in: Capsule())
                     }
+                }
+                row(name: SmashPickup.mystery.name, about: SmashPickup.mystery.about) { capsuleIcon(.mystery) }
+                row(name: "Bonus points",
+                    about: "Coin capsules worth " + SmashEngine.bonusValues.map { "\($0.points)" }.joined(separator: ", ")
+                        .replacingOccurrences(of: ", 500", with: " or 500") + " points. They drop often.") {
+                    capsuleIcon(.bonus(250))
                 }
             }
             section("Bricks") {
@@ -292,6 +298,15 @@ private struct SmashHelpView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// A falling capsule, drawn as on the field.
+    private func capsuleIcon(_ item: SmashPickup) -> some View {
+        Canvas { ctx, size in
+            ctx.translateBy(x: size.width / 2, y: size.height / 2)
+            ctx.scaleBy(x: 1.6, y: 1.6)
+            SmashDraw.capsule(&ctx, SmashEngine.Drop(x: 0, y: 0, item: item, spin: 0.9))
         }
     }
 
