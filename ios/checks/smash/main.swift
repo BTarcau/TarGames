@@ -40,7 +40,7 @@ func play(_ level: SmashLevel, seed: UInt64, hold: SmashPickup? = nil) -> (Bool,
         case .ball(let id)?: if e.ballKind.id != id { e.apply(.ball(id)) }
         case .power(.split)?: if e.balls.count == 1 { e.apply(.power(.split)) }
         case .power(let p)?: if !e.active(p) { e.apply(.power(p)) }
-        case nil: break
+        case .mystery?, .bonus?, nil: break
         }
         if e.hasStuckBall && steps % 30 == 0 { e.tap() }
         if e.canTap && rng.chance(0.02) { e.tap(); loops += 1 }
@@ -86,6 +86,53 @@ for hold in holds {
     for (i, level) in SmashLevels.all.enumerated() {
         check("\(hold.name): level \(i + 1)", level, seed: UInt64(i + 101), hold: hold)
     }
+}
+
+// capsules: the Daily replays the same from its seed, mystery capsules keep the two-slot rule,
+// and bonus capsules drop fairly often but are worth less than clearing a board
+do {
+    let day = "2026-12-18"
+    let a = play(SmashLevels.daily(day), seed: SmashRandom.seed(day)), b = play(SmashLevels.daily(day), seed: SmashRandom.seed(day))
+    if a.1 != b.1 || a.2 != b.2 || a.3 != b.3 { failures.append("Daily \(day) played twice from its seed came out differently") }
+
+    let e = SmashEngine(level: SmashLevels.all[0], mode: .level, seed: 42)
+    var turnedInto = Set<String>()
+    for _ in 0..<400 {
+        let before = e.caught
+        e.apply(.mystery)
+        if e.caught != before + 1 { failures.append("a mystery capsule should count as one power-up caught") }
+        let paddles = SmashPower.allCases.filter { $0.slot == .paddle && e.active($0) }
+        if paddles.count > 1 { failures.append("mystery gave two paddle power-ups at once: \(paddles)") }
+        for case .pickup(let item) in e.events where item != .mystery { turnedInto.insert(item.name) }
+        if e.events.contains(where: { if case .pickup(.mystery) = $0 { false } else if case .pickup(let i) = $0 { !i.slotted } else { false } }) {
+            failures.append("mystery turned into something that takes no slot")
+        }
+        e.events.removeAll()
+    }
+    if turnedInto.count < 8 { failures.append("mystery capsules only ever became \(turnedInto.sorted())") }
+
+    let score = e.score
+    e.apply(.bonus(250))
+    if e.score != score + 250 { failures.append("a +250 capsule gave \(e.score - score) points") }
+
+    // how many bonus capsules drop on a typical board, and what they're worth
+    var dropped = 0, worth = 0, seen = 0
+    for seed in 1...40 {
+        let f = SmashEngine(level: SmashLevels.all[Int(seed) % SmashLevels.all.count], mode: .daily, seed: UInt64(seed))
+        f.tap()
+        for _ in 0..<Int(60 / SmashEngine.stepLength) {
+            if let b = f.balls.filter({ $0.vy > 0 }).max(by: { $0.y < $1.y }) ?? f.balls.first { f.paddleTarget = b.x }
+            if f.hasStuckBall { f.tap() }
+            f.step(SmashEngine.stepLength)
+            for d in f.drops where d.spin < SmashEngine.stepLength * 1.5 { seen += 1; if case .bonus(let n) = d.item { dropped += 1; worth += n } }
+            f.drops.removeAll { if case .bonus = $0.item { true } else { false } }   // don't let catching skew the count
+            f.events.removeAll()
+            if f.phase == .cleared || f.phase == .over { break }
+        }
+    }
+    print(String(format: "Capsules: %d dropped in 40 one-minute boards, %d of them bonus points worth %d (%.0f a board)", seen, dropped, worth, Double(worth) / 40))
+    if dropped * 5 < seen * 2 { failures.append("only \(dropped) of \(seen) capsules were bonus points: should be about half") }
+    if Double(worth) / 40 > 1000 { failures.append("bonus capsules are worth \(worth / 40) a board, more than clearing one") }
 }
 
 if failures.isEmpty {

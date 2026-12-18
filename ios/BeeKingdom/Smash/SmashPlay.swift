@@ -263,10 +263,7 @@ private struct SmashRightPanel: View {
     }
 
     private func chip(_ item: SmashPickup) -> some View {
-        let tint: Color = switch item {
-        case .ball: Color(hex: item.kind?.look.glow ?? 0xFFD93B)
-        case .power(let p): p.good ? Color(hex: 0x3B82F6) : Color(hex: 0xE5484D)
-        }
+        let tint = Color(hex: SmashDraw.tint(item))
         return HStack(spacing: 5) {
             Image(systemName: item.symbol).font(.system(size: 11, weight: .bold))
             Text(item.name).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)

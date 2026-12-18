@@ -14,7 +14,7 @@ import UIKit
 //   -smash-level <n>         open level n (counting from 1), unlocking it
 //   -smash-daily             open today's Daily
 //   -smash-auto              the paddle plays by itself (for screenshots)
-//   -smash-power <name>      start the board with that power-up or ball caught (wide, pollen, pill…)
+//   -smash-power <name>      start the board with that power-up or ball caught (wide, pollen, pill, mystery…)
 //   -smash-menu <tab>        open the menu on play | leaders | awards | help
 
 enum SmashMenuTab: String, CaseIterable, Sendable { case play, leaders, awards, help }
@@ -150,7 +150,8 @@ final class SmashModel {
 
         if let i = args.firstIndex(of: "-smash-power"), i + 1 < args.count {
             let name = args[i + 1]
-            startPower = SmashPower(rawValue: name).map { .power($0) } ?? SmashBalls.named(name).map { .ball($0.id) }
+            startPower = name == "mystery" ? .mystery
+                : SmashPower(rawValue: name).map { .power($0) } ?? SmashBalls.named(name).map { .ball($0.id) }
         }
         if let i = args.firstIndex(of: "-smash-menu"), i + 1 < args.count, let tab = SmashMenuTab(rawValue: args[i + 1]) { menuTab = tab }
         if let i = args.firstIndex(of: "-smash-level"), i + 1 < args.count, let n = Int(args[i + 1]), (1...SmashLevels.all.count).contains(n) {
@@ -320,6 +321,7 @@ final class SmashModel {
             switch item {
             case .power(let x): times[item] = Int(e.remaining(x).rounded(.up))
             case .ball: if let r = e.ballRemaining { times[item] = Int(r.rounded(.up)) }
+            case .mystery, .bonus: break
             }
         }
         if powerTimes != times { powerTimes = times }
@@ -347,6 +349,12 @@ final class SmashModel {
                 loopsThisBoard += 1
                 SmashSound.play(.loop, on: soundOn); SmashSound.buzz(.loop)
             case .pill: SmashSound.play(.boom, on: soundOn, voice: voice)
+            case .pickup(.bonus(let n)):
+                SmashSound.play(.coin(n), on: soundOn)
+                SmashSound.buzz(.paddle)
+            case .pickup(.mystery):
+                // the reveal; what it turned into follows as its own pick-up
+                SmashSound.play(.mystery, on: soundOn)
             case .pickup(let item):
                 // a ball's jingle is in its own voice
                 SmashSound.play(item.good ? .good : .bad, on: soundOn, voice: item.kind?.voice ?? SmashBallVoice())

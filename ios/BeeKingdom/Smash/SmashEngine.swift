@@ -260,7 +260,8 @@ enum SmashPower: String, Codable, Sendable, CaseIterable {
     var weight: Int {
         switch self {
         case .wide, .split: 12
-        case .points: 10
+        // bonus capsules (SmashPickup.bonus) drop in its place now
+        case .points: 0
         case .laser, .sticky, .slow, .rubber: 8
         case .net, .shrink, .fast: 7
         case .bomb: 6
@@ -269,22 +270,62 @@ enum SmashPower: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// Anything that drops from a brick: a power-up or a special ball.
+/// Anything that drops from a brick: a power-up, a special ball, a mystery capsule or bonus points.
 enum SmashPickup: Hashable, Sendable {
     case power(SmashPower)
     case ball(String)
+    /// "?": turns into a random paddle or ball power-up when caught.
+    case mystery
+    /// Bonus points, worth the number on the capsule. Drops on its own table (SmashEngine.bonusValues).
+    case bonus(Int)
 
     var kind: (any SmashBallKind)? { if case .ball(let id) = self { SmashBalls.named(id) } else { nil } }
 
-    var name: String { switch self { case .power(let p): p.name; case .ball: kind?.name ?? "" } }
-    var about: String { switch self { case .power(let p): p.about; case .ball: kind?.about ?? "" } }
-    var symbol: String { switch self { case .power(let p): p.symbol; case .ball: kind?.symbol ?? "circle.fill" } }
-    var good: Bool { switch self { case .power(let p): p.good; case .ball: true } }
-    var weight: Int { switch self { case .power(let p): p.weight; case .ball: kind?.weight ?? 0 } }
-    var duration: Double? { switch self { case .power(let p): p.duration; case .ball: kind?.duration } }
+    var name: String {
+        switch self {
+        case .power(let p): p.name
+        case .ball: kind?.name ?? ""
+        case .mystery: "Mystery"
+        case .bonus(let n): "+\(n)"
+        }
+    }
+    var about: String {
+        switch self {
+        case .power(let p): p.about
+        case .ball: kind?.about ?? ""
+        case .mystery: "Turns into a random paddle or ball power-up. Could be a bad one!"
+        case .bonus(let n): "\(n) points."
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .power(let p): p.symbol
+        case .ball: kind?.symbol ?? "circle.fill"
+        case .mystery: "questionmark"
+        case .bonus: "star.fill"
+        }
+    }
+    var good: Bool { switch self { case .power(let p): p.good; default: true } }
+    var weight: Int {
+        switch self {
+        case .power(let p): p.weight
+        case .ball: kind?.weight ?? 0
+        case .mystery: 8
+        case .bonus: 0
+        }
+    }
+    var duration: Double? { switch self { case .power(let p): p.duration; case .ball: kind?.duration; default: nil } }
+    /// Takes the paddle slot or the ball slot (what a mystery capsule can turn into).
+    var slotted: Bool {
+        switch self {
+        case .power(let p): p.slot == .paddle || p == .split
+        case .ball: true
+        default: false
+        }
+    }
 
-    /// Everything that can drop, power-ups first.
-    static var all: [SmashPickup] { SmashPower.allCases.map { .power($0) } + SmashBalls.all.map { .ball($0.id) } }
+    /// Everything that can drop from the power-up table, power-ups first.
+    static var all: [SmashPickup] { SmashPower.allCases.map { .power($0) } + SmashBalls.all.map { .ball($0.id) } + [.mystery] }
 }
 
 // MARK: - How bricks break
@@ -373,6 +414,8 @@ final class SmashEngine {
     }
     struct Point: Sendable { var x: Double; var y: Double }
     struct Drop { var x: Double; var y: Double; var item: SmashPickup; var spin = 0.0 }
+    /// Words that float up from the paddle for a moment: "+250", or what a mystery capsule became.
+    struct Callout { var x: Double; var y: Double; var text: String; var color: UInt32; var age = 0.0; static let life = 1.1 }
     struct Shot { var x: Double; var y: Double }
     /// A particle. `color` 0…7 is a brick color; the named constants below are special.
     struct Bit { var x, y, vx, vy, life, maxLife, size: Double; var color: Int; var spin = 0.0; var gravity = 1.0 }
@@ -399,6 +442,10 @@ final class SmashEngine {
     static let regrowDelay = 10.0
     static let maxBalls = 12
     static let trailLength = 9
+    /// Bonus capsules: how often one drops from a brick that dropped nothing else, and the values
+    /// with their weights (small ones common; a whole board of them is worth far less than clearing it).
+    static let bonusChance = 0.14
+    static let bonusValues: [(points: Int, weight: Int)] = [(50, 45), (100, 30), (250, 17), (500, 8)]
     static let pollenColor = 100, emberColor = 101, petalColor = 102, sparkColor = 103, dustColor = 104, shardColor = 105
 
     let mode: Mode
@@ -409,6 +456,7 @@ final class SmashEngine {
     var shots: [Shot] = []
     var bits: [Bit] = []
     var fades: [Fade] = []
+    var callouts: [Callout] = []
 
     /// Where the player wants the paddle (its centre); the paddle goes there each step.
     var paddleTarget = SmashField.width / 2
@@ -515,6 +563,25 @@ final class SmashEngine {
     func remaining(_ p: SmashPower) -> Double { max(0, (effects[p] ?? 0) - clock) }
     /// Seconds left of the special ball, or nil when it lasts until lost (or there is none).
     var ballRemaining: Double? { ballUntil.map { max(0, $0 - clock) } }
+
+    /// One bar over the field for a running power-up: what it is, and the share of its time left
+    /// (nil: lasts until something happens, such as a pollen ball until it's lost).
+    struct Timer { var item: SmashPickup; var left: Double?; var seconds: Double? }
+    /// The bars over the field: the paddle slot, then the ball slot, then slow or fast ball.
+    var timers: [Timer] {
+        var out: [Timer] = []
+        for p in SmashPower.allCases where p.slot == .paddle && active(p) {
+            out.append(Timer(item: .power(p), left: p.duration.map { remaining(p) / $0 }, seconds: remaining(p)))
+        }
+        if isSpecialBall {
+            let r = ballRemaining
+            out.append(Timer(item: .ball(ballKind.id), left: r.flatMap { r in ballKind.duration.map { min(1, r / $0) } }, seconds: r))
+        }
+        for p in [SmashPower.slow, .fast] where active(p) {
+            out.append(Timer(item: .power(p), left: p.duration.map { remaining(p) / $0 }, seconds: remaining(p)))
+        }
+        return out
+    }
     var isSpecialBall: Bool { ballKind.id != SmashBalls.normal.id }
     /// What's caught now, for the chips beside the field: the special ball first.
     var activePickups: [SmashPickup] {
@@ -579,6 +646,7 @@ final class SmashEngine {
     func step(_ dt: Double) {
         updateBits(dt)
         updateFades(dt)
+        updateCallouts(dt)
         for i in bricks.indices where bricks[i].flash > 0 { bricks[i].flash -= dt }
         guard phase == .ready || phase == .playing else { return }
         clock += dt
@@ -825,6 +893,7 @@ final class SmashEngine {
         combo = 0
         drops.removeAll()
         shots.removeAll()
+        callouts.removeAll()
         if mode == .level {
             lives -= 1
             if lives <= 0 {
@@ -939,6 +1008,7 @@ final class SmashEngine {
                 bricks[k].regrowAt = clock + Self.regrowDelay
             default:
                 if rng.chance(0.11) { drop(at: br, item: randomPickup(goodOnly: false)) }
+                else if rng.chance(Self.bonusChance) { drop(at: br, item: randomBonus()) }
             }
             if !boom, bombs > 0, k == first {
                 bombs -= 1
@@ -1023,13 +1093,39 @@ final class SmashEngine {
     // MARK: Power-ups
 
     private func randomPickup(goodOnly: Bool) -> SmashPickup {
-        let pool = SmashPickup.all.filter { (!goodOnly || $0.good) && $0.weight > 0 }
+        // a gift is always good, so never a mystery that might turn bad
+        let pool = SmashPickup.all.filter { (!goodOnly || ($0.good && $0 != .mystery)) && $0.weight > 0 }
         var roll = rng.int(pool.reduce(0) { $0 + $1.weight })
         for p in pool {
             roll -= p.weight
             if roll < 0 { return p }
         }
         return .power(.points)
+    }
+
+    private func randomBonus() -> SmashPickup {
+        var roll = rng.int(Self.bonusValues.reduce(0) { $0 + $1.weight })
+        for v in Self.bonusValues {
+            roll -= v.weight
+            if roll < 0 { return .bonus(v.points) }
+        }
+        return .bonus(50)
+    }
+
+    /// What a mystery capsule turns into: any paddle or ball power-up, good or bad, by the usual odds.
+    private func mysteryPick() -> SmashPickup {
+        let pool = SmashPickup.all.filter { $0.slotted && $0.weight > 0 }
+        var roll = rng.int(pool.reduce(0) { $0 + $1.weight })
+        for p in pool {
+            roll -= p.weight
+            if roll < 0 { return p }
+        }
+        return .power(.wide)
+    }
+
+    private func callout(_ text: String, color: UInt32) {
+        callouts.append(Callout(x: max(30, min(SmashField.width - 30, paddleX)), y: SmashField.paddleY - 10, text: text, color: color))
+        if callouts.count > 8 { callouts.removeFirst() }
     }
 
     private func drop(at br: SmashBrick, item: SmashPickup) {
@@ -1053,6 +1149,22 @@ final class SmashEngine {
     }
 
     func apply(_ item: SmashPickup) {
+        switch item {
+        case .bonus(let n):
+            // points only: no slot, and not a power-up for the Collector award
+            score += n
+            events.append(.pickup(item))
+            callout("+\(n)", color: 0xFFD34D)
+            return
+        case .mystery:
+            let got = mysteryPick()
+            events.append(.pickup(.mystery))
+            callout("? \(got.name)", color: got.good ? 0xC9B6FF : 0xFF8A8F)
+            apply(got)
+            return
+        default:
+            break
+        }
         caught += 1
         score += 50
         events.append(.pickup(item))
@@ -1169,6 +1281,15 @@ final class SmashEngine {
             bits[i].vy += 320 * bits[i].gravity * dt
             if bits[i].color == Self.petalColor { bits[i].vx += sin(bits[i].life * 9) * 40 * dt }
             i += 1
+        }
+    }
+
+    private func updateCallouts(_ dt: Double) {
+        var i = 0
+        while i < callouts.count {
+            callouts[i].age += dt
+            callouts[i].y -= 28 * dt
+            if callouts[i].age >= Callout.life { callouts.remove(at: i) } else { i += 1 }
         }
     }
 

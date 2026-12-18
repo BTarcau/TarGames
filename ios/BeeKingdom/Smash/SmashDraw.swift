@@ -97,7 +97,7 @@ enum SmashDraw {
                 ctx.fill(Path(r), with: .color(c))
             }
         }
-        for d in e.drops { capsule(&ctx, d) }
+        for d in e.drops { capsule(&ctx, d, clock: clock) }
 
         if e.netOn {
             let y = SmashField.netY
@@ -119,6 +119,65 @@ enum SmashDraw {
                            with: .color(color(0xFFD93B, 0.8)), lineWidth: 1.2)
             }
         }
+        for c in e.callouts { callout(&ctx, c) }
+        timers(&ctx, e.timers, clock: clock)
+    }
+
+    // MARK: Power-up timers and callouts
+
+    /// The color of a capsule, chip or timer bar.
+    static func tint(_ item: SmashPickup) -> UInt32 {
+        switch item {
+        case .ball: item.kind?.look.glow ?? 0xFFD93B
+        case .power(let p): p.good ? 0x3B82F6 : 0xE5484D
+        case .mystery: 0x8B5CF6
+        case .bonus(let n): n >= 500 ? 0xFF7AC8 : n >= 250 ? 0xF6C344 : n >= 100 ? 0xC9D3E0 : 0xD08C57
+        }
+    }
+
+    /// A bar along the top of the field for each running power-up, shrinking as it runs out
+    /// (blinking in its last 3 s). One that lasts until something happens stays full.
+    static func timers(_ ctx: inout GraphicsContext, _ list: [SmashEngine.Timer], clock: Double) {
+        guard !list.isEmpty else { return }
+        let barW = 78.0, barH = 5.0, icon = 9.0, gap = 18.0
+        let one = icon + 4 + barW
+        var x = (SmashField.width - (Double(list.count) * one + Double(list.count - 1) * gap)) / 2
+        let y = 11.0
+        for t in list {
+            let c = tint(t.item)
+            var symbol = ctx.resolve(Image(systemName: t.item.symbol))
+            symbol.shading = .color(color(c))
+            ctx.draw(symbol, in: CGRect(x: x, y: y - icon / 2, width: icon, height: icon))
+            let track = CGRect(x: x + icon + 4, y: y - barH / 2, width: barW, height: barH)
+            ctx.fill(Path(roundedRect: track, cornerRadius: barH / 2), with: .color(.white.opacity(0.12)))
+            let share = max(0, min(1, t.left ?? 1))
+            let blink = (t.seconds ?? 99) < 3 && sin(clock * 16) < 0
+            if share > 0 {
+                let fill = CGRect(x: track.minX, y: track.minY, width: max(barH, barW * share), height: barH)
+                ctx.fill(Path(roundedRect: fill, cornerRadius: barH / 2), with: .color(color(c, blink ? 0.35 : 0.95)))
+            }
+            if t.left == nil {
+                // lasts until something happens: full, with a slow shine running along it
+                let p = (clock * 0.6).truncatingRemainder(dividingBy: 1)
+                var l = ctx
+                l.clip(to: Path(roundedRect: track, cornerRadius: barH / 2))
+                l.fill(Path(CGRect(x: track.minX - 14 + (barW + 28) * p, y: track.minY, width: 14, height: barH)),
+                       with: .linearGradient(Gradient(colors: [.white.opacity(0), .white.opacity(0.6), .white.opacity(0)]),
+                                             startPoint: CGPoint(x: track.minX - 14 + (barW + 28) * p, y: 0),
+                                             endPoint: CGPoint(x: track.minX + (barW + 28) * p, y: 0)))
+            }
+            x += one + gap
+        }
+    }
+
+    /// "+250" or "? Lasers", rising from the paddle and fading.
+    static func callout(_ ctx: inout GraphicsContext, _ c: SmashEngine.Callout) {
+        let t = c.age / SmashEngine.Callout.life
+        let a = t < 0.15 ? t / 0.15 : t > 0.6 ? max(0, 1 - (t - 0.6) / 0.4) : 1
+        let s = 1 + 0.25 * max(0, 1 - t / 0.15)
+        let text = Text(c.text).font(.system(size: 11 * s, weight: .heavy, design: .rounded))
+        ctx.draw(text.foregroundColor(.black.opacity(0.5 * a)), at: CGPoint(x: c.x + 0.8, y: c.y + 0.8))
+        ctx.draw(text.foregroundColor(color(c.color, a)), at: CGPoint(x: c.x, y: c.y))
     }
 
     // MARK: Bricks
@@ -355,17 +414,39 @@ enum SmashDraw {
         }
     }
 
-    static func capsule(_ ctx: inout GraphicsContext, _ d: SmashEngine.Drop) {
-        let fill: UInt32
-        switch d.item {
-        case .ball: fill = d.item.kind?.look.glow ?? 0xFFD93B
-        case .power(let p): fill = p.good ? 0x3B82F6 : 0xE5484D
-        }
+    static func capsule(_ ctx: inout GraphicsContext, _ d: SmashEngine.Drop, clock: Double = 0) {
+        var fill = tint(d.item)
+        // a mystery capsule shimmers through colors
+        if d.item == .mystery { fill = mix(0x8B5CF6, palette[Int(d.spin * 6) % 8], 0.35 + 0.15 * sin(d.spin * 10)) }
         let pulse = 1 + 0.06 * sin(d.spin * 8)
+        if case .bonus(let n) = d.item {
+            // a coin-like capsule with its value on it
+            let r = CGRect(x: d.x - 13, y: d.y - 6.5, width: 26, height: 13)
+            ctx.fill(Path(roundedRect: r.insetBy(dx: -2, dy: -2), cornerRadius: 9), with: .color(color(fill, 0.25)))
+            ctx.fill(Path(roundedRect: r, cornerRadius: 6.5),
+                     with: .linearGradient(Gradient(colors: [color(lighter(fill)), color(darker(fill))]),
+                                           startPoint: CGPoint(x: 0, y: r.minY), endPoint: CGPoint(x: 0, y: r.maxY)))
+            ctx.stroke(Path(roundedRect: r.insetBy(dx: 1.2, dy: 1.2), cornerRadius: 5.3), with: .color(.white.opacity(0.6)), lineWidth: 0.8)
+            // a glint sweeping across now and then
+            let g = (d.spin * 0.8).truncatingRemainder(dividingBy: 1)
+            if g < 0.35 {
+                var l = ctx
+                l.clip(to: Path(roundedRect: r, cornerRadius: 6.5))
+                let gx = r.minX - 6 + (r.width + 12) * g / 0.35
+                l.fill(Path(CGRect(x: gx - 3, y: r.minY, width: 6, height: r.height)), with: .color(.white.opacity(0.45)))
+            }
+            ctx.draw(Text("\(n)").font(.system(size: 8, weight: .black, design: .rounded)).foregroundColor(color(0x2A1A00)),
+                     at: CGPoint(x: d.x, y: d.y + 0.3))
+            return
+        }
         let r = CGRect(x: d.x - 13 * pulse, y: d.y - 6.5 * pulse, width: 26 * pulse, height: 13 * pulse)
         ctx.fill(Path(roundedRect: r.insetBy(dx: -2, dy: -2), cornerRadius: 9), with: .color(color(fill, 0.3)))
         ctx.fill(Path(roundedRect: r, cornerRadius: 6.5), with: .color(color(fill)))
         ctx.stroke(Path(roundedRect: r, cornerRadius: 6.5), with: .color(.white.opacity(0.85)), lineWidth: 1)
+        if d.item == .mystery {
+            ctx.draw(Text("?").font(.system(size: 10, weight: .black, design: .rounded)).foregroundColor(.white), at: CGPoint(x: d.x, y: d.y))
+            return
+        }
         var symbol = ctx.resolve(Image(systemName: d.item.symbol))
         symbol.shading = .color(.white)
         ctx.draw(symbol, in: CGRect(x: d.x - 4.5, y: d.y - 4.5, width: 9, height: 9))
