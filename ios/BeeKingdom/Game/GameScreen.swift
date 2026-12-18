@@ -110,6 +110,8 @@ struct GameScreen: View {
     @State private var pickingDie: DiePick?
     private struct WatchPick: Identifiable {
         let seat: Int
+        /// Solo, from End turn: the sheet's button ends the turn.
+        var endsTurn = false
         var id: Int { seat }
     }
     /// The hive whose watch is being set.
@@ -281,7 +283,7 @@ struct GameScreen: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: session.online?.news.count ?? 0)
         .sensoryFeedback(.success, trigger: session.online?.newsTick ?? 0)
         .sheet(item: $watching) { pick in
-            WatchSheet(session: session, seat: pick.seat) { watching = nil }
+            WatchSheet(session: session, seat: pick.seat, endsTurn: pick.endsTurn) { watching = nil }
                 .presentationDetents([.medium, .large])
                 .presentationBackground(Theme.panel)
         }
@@ -314,7 +316,7 @@ struct GameScreen: View {
                           let left = state.dice.filter { !$0.used }.count
                           return "You still have \(left) \(left == 1 ? "die" : "dice") to use."
                       }(),
-                      confirm: "End turn") { session.apply(.endTurn, by: viewer) }
+                      confirm: "End turn") { finishTurn() }
         .paperConfirm("This die won't do anything", isPresented: Binding(get: { wasted != nil }, set: { if !$0 { wasted = nil } }),
                       message: (wasted?.why ?? "") + " Use it anyway?",
                       confirm: "Use it anyway", cancel: "Choose again") {
@@ -848,7 +850,7 @@ struct GameScreen: View {
             }
             if state.usesWatches && !state.isOver {
                 Text(session.isOnline ? "Watches go off by themselves. Change yours from your hive, any time."
-                     : "Watches go off by themselves. Tap a hive to change its watch, any time.")
+                     : "Watches go off by themselves. Tap your hive to change your watches, any time.")
                     .font(.fellItalic(14, .footnote))
                     .foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -954,6 +956,16 @@ struct GameScreen: View {
 
     // MARK: the tray, throwing the dice, and using them
 
+    /// Ends the turn, or against the Paper Nest, first sets watches for the wasps' dice while
+    /// there's Pollen for one (the watch screen's button then ends it).
+    private func finishTurn() {
+        if session.endsTurnWithWatches(viewer) {
+            watching = WatchPick(seat: viewer, endsTurn: true)
+        } else {
+            session.apply(.endTurn, by: viewer)
+        }
+    }
+
     private var tray: some View {
         TurnTray(session: session, seat: viewer, needsThrow: needsThrow, inTheAir: inTheAir, aiming: aiming,
                  deckOpen: overlayDeckOpen || padDeckShown, diceSpace: diceSpace, slots: $slots,
@@ -964,8 +976,9 @@ struct GameScreen: View {
                  onEnd: {
                      closeDeck()
                      let canUse = legal.contains { if case .useDie = $0 { true } else { false } }
-                     if canUse { confirmEnd = true } else { session.apply(.endTurn, by: viewer) }
+                     if canUse { confirmEnd = true } else { finishTurn() }
                  },
+                 endTitle: session.endsTurnWithWatches(viewer) ? "Set watches" : "End turn",
                  sideWidth: wide ? padSides.right : nil,
                  inHand: wide ? AnyView(padInHand) : nil,
                  onIdle: closeDeck)
@@ -1594,10 +1607,17 @@ extension ScoreChip {
 
     /// The hive's watch, under its numbers: "Waggle Dance: climb the Clover Patch track".
     @ViewBuilder func watchLine(_ s: GameState) -> some View {
-        let w = s.watch(of: seat)
+        // Another player's watches are secret.
+        if session.showsWatches(of: seat) || onWatch != nil { watchLineShown(s) }
+    }
+
+    @ViewBuilder private func watchLineShown(_ s: GameState) -> some View {
+        let secret = !session.showsWatches(of: seat)
+        let list = secret ? [] : s.watches(of: seat)
+        let w: String? = list.isEmpty ? nil : list.map { session.describer.watchText($0, seat: seat) }.joined(separator: " · ")
         HStack(spacing: 4) {
             Image(systemName: w == nil ? "eye.slash" : "eye")
-            Text(w.map { session.describer.watchText($0, seat: seat) } ?? (onWatch != nil ? "No watch · tap to set" : "No watch"))
+            Text(secret ? "Watches secret · tap to set" : w ?? (onWatch != nil ? "No watch · tap to set" : "No watch"))
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
             if onWatch != nil, w != nil { Spacer(minLength: 0); Image(systemName: "chevron.right").imageScale(.small) }
@@ -1607,8 +1627,9 @@ extension ScoreChip {
     }
 
     func watchSpoken(_ s: GameState) -> String {
-        guard s.usesWatches else { return "" }
-        return s.watch(of: seat).map { ", watching \(session.describer.watchText($0, seat: seat))" } ?? ", no watch set"
+        guard s.usesWatches, session.showsWatches(of: seat) else { return "" }
+        let list = s.watches(of: seat)
+        return list.isEmpty ? ", no watch set" : ", watching " + list.map { session.describer.watchText($0, seat: seat) }.joined(separator: "; ")
     }
 }
 

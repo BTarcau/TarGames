@@ -584,10 +584,9 @@ struct Describer {
             return "\(who) paid \(waspRerollPrice) to make the wasps roll again."
         case .letWaspGo:
             return "\(who) let the wasp die be."
-        case .watch(let w?):
-            return "\(who) is now watching \(watchText(w, seat: seat))."
-        case .watch(nil):
-            return "\(who) stopped watching."
+        case .watches:
+            // Watches are secret: the log says only that they changed.
+            return "\(who) changed their watches."
         }
     }
 
@@ -674,6 +673,10 @@ struct Describer {
             case .swarmFizzled(let face):
                 flush()
                 lines.append("The swarm's \(faceName(face)) has nothing to do.")
+            case .watched(let w, let cost):
+                flush()
+                let solo = state.solo?.player ?? 0
+                lines.append("Your watch went off: \(watchAction(w, seat: solo)) (\(cost == 0 ? "free" : "\(cost) Pollen")).")
             case .grew(let level):
                 flush()
                 let top = level >= engine.cards.paperNest.levelNames.count

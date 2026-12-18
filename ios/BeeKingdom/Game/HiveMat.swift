@@ -196,14 +196,18 @@ struct HiveMat: View {
         }
     }
 
-    /// The hive's watch, in a watch game: what it's set to, and a tap to change it.
+    /// The hive's watches, in a watch game: what they're set to, and a tap to change them.
     @ViewBuilder
     private func watchRow(_ s: GameState) -> some View {
         let d = session.describer
-        let w = s.watch(of: seat)
+        // Another player's watches are secret: no row, or at one table only a way in to set them.
+        let secret = !session.showsWatches(of: seat)
+        let list = secret ? [] : s.watches(of: seat)
+        let w: String? = list.isEmpty ? nil : list.map { d.watchText($0, seat: seat) }.joined(separator: " · ")
         let row = HStack(spacing: 6) {
-            Image(systemName: w == nil ? "eye.slash" : "eye").accessibilityHidden(true)
-            Text(w.map { "Watch: " + d.watchText($0, seat: seat) } ?? (onWatch != nil ? "No watch · tap to set one" : "No watch"))
+            Image(systemName: secret ? "eye.trianglebadge.exclamationmark" : w == nil ? "eye.slash" : "eye").accessibilityHidden(true)
+            Text(secret ? "Watches kept secret · tap to see or set them"
+                 : w.map { (list.count == 1 ? "Watch: " : "\(list.count) watches: ") + $0 } ?? (onWatch != nil ? "No watch · tap to set one" : "No watch"))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if onWatch != nil { Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true) }
@@ -212,13 +216,15 @@ struct HiveMat: View {
         .foregroundStyle(w == nil ? soft : Theme.ink)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
-        let spoken = w.map { "Watching \(d.watchText($0, seat: seat))" } ?? "No watch set"
-        if let onWatch {
+        let spoken = secret ? "Watches kept secret" : w.map { "Watching \($0)" } ?? "No watch set"
+        if secret && onWatch == nil {
+            EmptyView()
+        } else if let onWatch {
             Button(action: onWatch) { row }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken)
-                .accessibilityHint("Sets this hive's watch")
+                .accessibilityHint("Sets this hive's watches")
                 .accessibilityAddTraits(.isButton)
         } else {
             row.accessibilityElement(children: .ignore).accessibilityLabel(spoken)

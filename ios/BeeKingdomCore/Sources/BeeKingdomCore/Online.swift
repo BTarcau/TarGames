@@ -320,7 +320,7 @@ public struct OnlineHost: Sendable {
     /// server has it now, put into the game before the move; nil when the server can't be
     /// reached, so no watch goes off. Returns the watches that went off.
     @discardableResult
-    public mutating func receive(_ m: SeatMove, from sender: Int, now: Date, watches: [Watch?]?) throws -> [WatchFire] {
+    public mutating func receive(_ m: SeatMove, from sender: Int, now: Date, watches: [WatchStack]?) throws -> [WatchFire] {
         guard m.seat == sender else { throw OnlineError.notYourSeat }
         guard !match.isFinished else { throw OnlineError.finished }
         guard m.move == match.moves else { throw OnlineError.stale }
@@ -330,7 +330,7 @@ public struct OnlineHost: Sendable {
     }
 
     /// The watches that would go off if `m` were made now with `watches`, without making it.
-    public func firesIf(_ m: SeatMove, watches: [Watch?]) -> [WatchFire] {
+    public func firesIf(_ m: SeatMove, watches: [WatchStack]) -> [WatchFire] {
         var copy = self
         return (try? copy.apply(m, now: match.since, watches: watches)) ?? []
     }
@@ -360,13 +360,13 @@ public struct OnlineHost: Sendable {
         match.endedEarly = true
     }
 
-    private mutating func apply(_ m: SeatMove, now: Date, watches: [Watch?]?) throws -> [WatchFire] {
+    private mutating func apply(_ m: SeatMove, now: Date, watches: [WatchStack]?) throws -> [WatchFire] {
         let before = match.state
         var s = before
         if s.usesWatches {
             let n = s.players.count
-            s.watches = watches.map { Array($0.prefix(n)) + Array(repeating: nil, count: max(0, n - $0.count)) }
-                ?? Array(repeating: nil, count: n)
+            s.watches = watches.map { Array($0.prefix(n)) + Array(repeating: [], count: max(0, n - $0.count)) }
+                ?? Array(repeating: [], count: n)
         }
         do {
             s = try engine.apply(m.action, by: m.seat, to: s)

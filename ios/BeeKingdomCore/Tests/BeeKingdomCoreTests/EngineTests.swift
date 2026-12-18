@@ -606,7 +606,7 @@ func randomAction(_ engine: Engine, _ s: GameState, _ seat: Int, _ rng: inout Se
         case .pass: return 7
         case .rerollWasp: return 9
         case .letWaspGo: return 10
-        case .watch: return 11
+        case .watches: return 11
         }
     }
     // Climb a track a third of the time when possible, or aimless play takes thousands of turns.

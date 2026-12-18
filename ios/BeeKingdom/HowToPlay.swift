@@ -529,13 +529,13 @@ struct RulesScreen: View {
                         }
                         .accessibilityElement(children: .combine)
                         rule("After each of your turns the wasps roll their dice one at a time. Their wasps only ever join claim tracks, and a \(name(.garden)) die is a raid on your hive.")
-                        rule("You may pay \(cards.paperNest.rerollCost[.nectar] ?? 1) Nectar and \(cards.paperNest.rerollCost[.pollen] ?? 1) Pollen to make a wasp die roll again, and follow one of their first \(cards.paperNest.followFirst) dice each turn for \(cards.paperNest.followCost) Pollen. The wasps never follow you.")
+                        rule("You may pay \(cards.paperNest.rerollCost[.nectar] ?? 1) Nectar and \(cards.paperNest.rerollCost[.pollen] ?? 1) Pollen to make a wasp die roll again, and follow their dice with **watches**: when you end your turn, set one watch for every \(cards.paperNest.followCost) Pollen you have. Each wasp die sets off one watch on its face, for \(cards.paperNest.followCost) Pollen, and it's used up. The wasps never follow you.")
                         rule("The first to \(cards.target) points wins at once. The wasps also win if their nest grows past its last level. The ⓘ on the nest during a game has their rules in full.")
                     }
 
                     section("Playing online") {
                         rule("Each player uses their own \(Device.name) and plays when it's their move; Game Center sends a notification. A turn waits \(hours(OnlineMatch.turnLimit)); after that the game plays for them and carries on.")
-                        rule("Online games follow with **watches**. Set yours at any time, even during someone else's turn. When it goes off it's **used up**: you pay its Pollen, it happens, and you hear about it (the first thing you see when you open the game), so you can set another while you have the Pollen.")
+                        rule("Online games follow with **watches**. Set yours at any time, even during someone else's turn. When it goes off it's **used up**: you pay its Pollen, it happens, and you hear about it (the first thing you see when you open the game), so you can set another while you have the Pollen. You may keep one watch for every follow's worth of Pollen, several on the same die too: each die sets off one of them. Your watches are secret: the others only see one when it goes off.")
                     }
                 }
                 .padding(16)

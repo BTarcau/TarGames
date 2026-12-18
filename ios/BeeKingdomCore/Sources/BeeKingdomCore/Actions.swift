@@ -22,11 +22,11 @@ public enum Action: Codable, Hashable, Sendable {
     case rerollWasp
     /// Solo: let the wasp die act.
     case letWaspGo
-    /// Watch games: set your watch, or clear it (nil). Free, and any hive may do it at any time,
-    /// in the middle of someone else's turn too; it counts at once.
-    case watch(Watch?)
+    /// Watch games: set your watches, the whole list at once (empty: none). Free, and any hive may
+    /// do it at any time, in the middle of someone else's turn too; it counts at once.
+    case watches([Watch])
 
-    public var isWatch: Bool { if case .watch = self { true } else { false } }
+    public var isWatch: Bool { if case .watches = self { true } else { false } }
 }
 
 /// What a die (or a followed die) does.

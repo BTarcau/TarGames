@@ -39,7 +39,7 @@ func awareAction(_ engine: Engine, _ s: GameState, _ seat: Int, aware: Bool = tr
     let now = worth(engine, s, seat)
     func gain(_ a: Action) -> Double {
         var start = s
-        if !aware, start.usesWatches { start.watches = start.watches!.map { _ in nil } }
+        if !aware, start.usesWatches { start.watches = start.watches!.map { _ in [] } }
         guard var t = try? engine.apply(a, by: seat, to: start) else { return -.infinity }
         if aware { t = settled(engine, t, active: seat) }
         return worth(engine, t, seat) - now
@@ -53,7 +53,7 @@ func awareAction(_ engine: Engine, _ s: GameState, _ seat: Int, aware: Bool = tr
     if let best, best.1 > 0.2 { return best.0 }
     let idle = s.dice.indices.filter { !s.dice[$0].used }.sorted()
     if !idle.isEmpty, engine.rerollPrice(s) == 0, engine.isLegal(.reroll(idle), in: s, for: seat) { return .reroll(idle) }
-    if let w = betterWatch(engine, s, seat) { return .watch(w) }
+    if let w = betterWatch(engine, s, seat) { return .watches([w]) }
     return .endTurn
 }
 
@@ -67,9 +67,9 @@ func betterWatch(_ engine: Engine, _ s: GameState, _ seat: Int) -> Watch? {
         let v = watchValue(engine, s, seat, w)
         return offTurn ? v * Double(s.dice.filter { !$0.used && $0.face == w.face }.count) : v
     }
-    let current = score(s.watch(of: seat))
+    let current = score(s.watches(of: seat).first)
     let options = engine.watchOptions(for: seat, in: s).map { ($0, score($0)) }
-    guard let top = options.max(by: { $0.1 < $1.1 }), top.1 > current + 0.5, top.0 != s.watch(of: seat) else { return nil }
+    guard let top = options.max(by: { $0.1 < $1.1 }), top.1 > current + 0.5, [top.0] != s.watches(of: seat) else { return nil }
     return top.0
 }
 
@@ -121,7 +121,7 @@ private func play(_ engine: Engine, players: Int, seed: UInt64, watches: Bool, a
         // Before each move of the active player, the attentive others look at the dice on the table.
         if s.usesWatches, s.phase == .playing, seat == s.active {
             for other in attentive where other != seat {
-                if let w = betterWatch(engine, s, other), let next = try? engine.apply(.watch(w), by: other, to: s) {
+                if let w = betterWatch(engine, s, other), let next = try? engine.apply(.watches([w]), by: other, to: s) {
                     s = next
                     if keepLog { turnLine += " (P\(other + 1) now watches \(faceWord(w.face)): \(effectWord(engine, w.effect, s.players[other])))" }
                 }
@@ -150,7 +150,7 @@ private func play(_ engine: Engine, players: Int, seed: UInt64, watches: Bool, a
             case .follow(let e): turnLine += " <\(names(seat)) follows: \(effectWord(engine, e, before.players[seat]))>"
             case .pass: break
             case .reroll(let d): turnLine += " reroll \(d.count)."
-            case .watch(let w?): turnLine += " sets watch \(faceWord(w.face)): \(effectWord(engine, w.effect, before.players[seat]))."
+            case .watches(let l): if let w = l.last { turnLine += " sets watch \(faceWord(w.face)): \(effectWord(engine, w.effect, before.players[seat]))." }
             default: break
             }
             if s.turn != before.turn || s.isOver {

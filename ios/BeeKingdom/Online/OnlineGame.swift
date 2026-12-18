@@ -211,7 +211,7 @@ final class OnlineGame: Identifiable {
 
     /// Makes this phone's move. Returns false if it can't be made now.
     func send(_ action: Action) -> Bool {
-        if case .watch(let w) = action { return setWatch(w) }
+        if case .watches(let list) = action { return setWatches(list) }
         guard !checkingWatches, let m = match, record.isLocalTurn, m.state.decider == localSeat else { return false }
         let move = SeatMove(seat: localSeat, action: action, move: m.moves)
         let host = OnlineHost(engine: engine, match: m)
@@ -241,7 +241,7 @@ final class OnlineGame: Identifiable {
 
     /// A die: reads the watches, claims the ones that go off, then uses it.
     private func useDie(_ move: SeatMove) async {
-        var watches: [Watch?]? = nil
+        var watches: [WatchStack]? = nil
         let mid = id
         for _ in 0..<4 {
             guard let m = match, m.moves == move.move else { return }
@@ -249,11 +249,12 @@ final class OnlineGame: Identifiable {
             do {
                 let current = try await withTimeout(seconds: 4) { try await WatchServer.book(mid) }
                 if let current { book = current }
-                let list = current?.list ?? Array(repeating: nil, count: m.state.players.count)
+                let list = current?.list ?? Array(repeating: [], count: m.state.players.count)
                 let fires = host.firesIf(move, watches: list)
                 if !fires.isEmpty {
                     let claims = fires.map { f in
-                        WatchServer.Fire(seat: f.seat, version: current?.watches[f.seat].version ?? 0, text: fireText(f, in: m))
+                        WatchServer.Fire(seat: f.seat, version: current?.watches[f.seat].version ?? 0, text: fireText(f, in: m),
+                                         left: list[f.seat].removingOne(f.watch))
                     }
                     book = try await withSeat { key in
                         try await withTimeout(seconds: 4) {
@@ -279,7 +280,7 @@ final class OnlineGame: Identifiable {
     }
 
     /// Applies this phone's move, plays for anyone who must be played for, and saves.
-    private func commit(_ move: SeatMove, watches: [Watch?]?) {
+    private func commit(_ move: SeatMove, watches: [WatchStack]?) {
         guard var m = match else { return }
         var host = OnlineHost(engine: engine, match: m)
         do {
@@ -450,8 +451,8 @@ final class OnlineGame: Identifiable {
         }
         if args.contains("-onlineAutoplay") {
             // A watch whenever this player has none (and right after one went off), so they keep going off.
-            let mine = view.state.watches.flatMap { $0.indices.contains(localSeat) ? $0[localSeat] : nil }
-            if !autoWatching, !news.isEmpty || (mine == nil && engine.watchActions(for: localSeat, in: view.state).contains { if case .watch(.some) = $0 { true } else { false } }) {
+            let mine = view.state.watches(of: localSeat)
+            if !autoWatching, !news.isEmpty || (mine.isEmpty && engine.maxWatches(for: localSeat, in: view.state) > 0) {
                 autoWatching = true
                 Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .milliseconds(Int.random(in: 200...1500)))
@@ -481,7 +482,10 @@ final class OnlineGame: Identifiable {
         markNewsSeen(ids)
         let s = session.state
         let options = engine.watchOptions(for: localSeat, in: s).filter { engine.watchCanGoOff($0, seat: localSeat, in: s) }
-        if let w = options.randomElement() { _ = setWatch(w) }
+        let room = engine.maxWatches(for: localSeat, in: s) - s.watches(of: localSeat).count
+        if room > 0, !options.isEmpty {
+            _ = setWatches(s.watches(of: localSeat) + (0..<Int.random(in: 1...room)).map { _ in options.randomElement()! })
+        }
     }
     #endif
 
@@ -528,26 +532,27 @@ final class OnlineGame: Identifiable {
         }
     }
 
-    /// Sets (or with nil, clears) this player's watch: shown at once, saved on the watch server.
-    private func setWatch(_ w: Watch?) -> Bool {
+    /// Sets this player's watches (the whole list; empty clears them): shown at once, saved on
+    /// the watch server.
+    private func setWatches(_ w: [Watch]) -> Bool {
         guard let m = match, !m.isFinished, m.state.usesWatches else { return false }
         let n = m.state.players.count
-        var b = book ?? WatchServer.Book(players: n, watches: Array(repeating: .init(watch: nil, version: 0), count: n),
+        var b = book ?? WatchServer.Book(players: n, watches: Array(repeating: .init(watch: [], version: 0), count: n),
                                          vote: nil, names: Array(repeating: nil, count: n))
         guard b.watches.indices.contains(localSeat) else { return false }
         let before = book
-        b.watches[localSeat].watch = w
+        b.watches[localSeat].watch = WatchStack(w)
         book = b
         publish()
         Task {
             do {
-                book = try await withSeat { key in try await WatchServer.setWatch(w, match: self.id, key: key) }
+                book = try await withSeat { key in try await WatchServer.setWatches(w, match: self.id, key: key) }
                 // Changed back meanwhile? Show the latest.
                 publish()
             } catch {
                 book = before
                 publish()
-                notice = "Your watch couldn't be saved: \(error.localizedDescription) Try again in a moment."
+                notice = "Your watches couldn't be saved: \(error.localizedDescription) Try again in a moment."
             }
         }
         return true

@@ -10,9 +10,12 @@ import Foundation
 extension Engine {
     /// A solo game: your hive against the Paper Nest at `strength` (an index into
     /// `cards.paperNest.strengths`, easiest first). You go first.
+    /// You follow the wasps with watches, set before their turn and used up when they go off
+    /// (games saved before that still ask after each wasp die).
     public func newSoloGame(hive: String, strength: Int, seed: UInt64) -> GameState {
         precondition(cards.paperNest.strengths.indices.contains(strength), "no such nest strength")
-        var s = newGame(hives: [hive, Self.nestHive], seed: seed)
+        var s = newGame(hives: [hive, Self.nestHive], seed: seed, watches: true)
+        s.watchesUsedUp = true
         let nest = 1
         s.players[nest].nestStrength = strength
         s.players[nest].nectar = 0
@@ -120,7 +123,12 @@ extension Engine {
         checkTarget(&s, actor: solo.nest)
         if s.isOver { return true }
 
-        // You may follow one of the first few wasp dice to act each turn.
+        // With watches, every watch on this face can go off (one for each wasp die).
+        if s.usesWatches {
+            fireWatches(face, free: false, in: &s)
+            return s.isOver
+        }
+        // Older games: you may follow one of the first few wasp dice to act each turn.
         let acted = s.dice.filter { $0.used && !$0.spent }.count
         let cost = cards.paperNest.followCost
         if acted <= cards.paperNest.followFirst, !s.followedBy.contains(solo.player),
@@ -341,6 +349,9 @@ extension Engine {
             s.players[nest].pollen = 0
         case .swarmActed, .swarmFizzled:
             break
+        case .watched(let w, let cost):
+            pay(cost, .pollen, seat: you, in: &s)
+            resolve(w.effect, face: w.face, ctx: PowerContext(seat: you, die: nil, depth: 0), in: &s)
         }
     }
 

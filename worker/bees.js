@@ -4,22 +4,22 @@
 // may change at any time, from any phone, without holding the match (see
 // ios/BeeKingdomCore/Sources/BeeKingdomCore/Online.swift):
 //
-// - each seat's watch, with a version that goes up whenever it changes;
+// - each seat's watches (a list: watches stack), with a version that goes up whenever they change;
 // - "your watch went off" news for each seat, kept until their phone has shown it, and pushed;
 // - a vote to end the game early.
 //
 // It knows nothing of the rules. Before a die is used, the phone holding the match reads the
 // watches, works out which go off, and claims them here: the claim counts only if none of those
 // watches changed meanwhile (otherwise it gets the watches as they are now and works it out again).
-// A claim used them up: they're cleared, and their owners hear about it.
+// A claim used them up: each fire says what that seat has left (`left`), and their owners hear about it.
 //
 // :id is the Game Center match ID. A phone takes its seat once, proving its Game Center player;
 // it gets a key for that seat (the same player asking again gets the same key, on a new phone).
 //
 // POST /bees/matches/:id/seat   {seat, players, name, player, proof, [token, env]} -> {key, book}
 // GET  /bees/matches/:id        -> {book}
-// POST /bees/matches/:id/watch  {key, watch|null} -> {book}           set or clear your watch
-// POST /bees/matches/:id/claim  {key, id, fires: [{seat, version, text}]} -> {book}
+// POST /bees/matches/:id/watch  {key, watch: [..]|null} -> {book}     set or clear your watches
+// POST /bees/matches/:id/claim  {key, id, fires: [{seat, version, text, left}]} -> {book}
 //                               409 {conflict: true, book} when a watch changed meanwhile.
 //                               `id`: the holder's, so a claim sent again counts once.
 // POST /bees/matches/:id/news   {key} -> {news: [{id, move, text, time}]}   your watches that went off
@@ -33,7 +33,7 @@
 // GET  /bees/matches/:id/live   WebSocket: {"changed": "book"|"match"|"news", book}
 //
 // `book` is {players, watches: [{watch, version}], vote: {proposer, agreed} | null,
-// names: [name|null]}. `watch` is the app's Watch, as JSON; the server only stores it.
+// names: [name|null]}. `watch` is the app's list of Watches, as JSON; the server only stores it.
 //
 // Pushes need three secrets on the Worker (Cloudflare → Workers → sudoku-leaderboard → Settings →
 // Variables and Secrets): APNS_KEY (the .p8 file's text), APNS_KEY_ID and APNS_TEAM_ID. Without
@@ -41,7 +41,7 @@
 
 const TOPIC = 'com.targames.app';
 const KEEP_FOR = 120 * 24 * 3600 * 1000;
-const MAX_WATCH = 600;   // bytes of JSON
+const MAX_WATCH = 4000;  // bytes of JSON: a seat's whole list of watches
 const NEWS_KEPT = 30;
 
 const json = (data, status = 200) =>
@@ -157,7 +157,9 @@ export class BeeGame {
     const holder = meta.seats[seat] && meta.seats[seat].name;
     for (const f of fires) {
       const s = f.seat | 0;
-      meta.watches[s] = { watch: null, version: meta.watches[s].version + 1 };
+      // What the seat has left once this watch is used up (older apps send none: all cleared).
+      const left = f.left && typeof f.left === 'object' && JSON.stringify(f.left).length <= MAX_WATCH ? f.left : null;
+      meta.watches[s] = { watch: left, version: meta.watches[s].version + 1 };
       const text = clean(f.text, 200);
       const list = (await this.ctx.storage.get('news:' + s)) || [];
       list.push({ id: cid + ':' + s, move: b.move | 0, text, time });

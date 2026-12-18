@@ -18,8 +18,10 @@ enum WatchServer {
     /// What every phone in a match may see.
     struct Book: Codable, Hashable, Sendable {
         struct Slot: Codable, Hashable, Sendable {
-            var watch: Watch?
-            /// Goes up whenever the watch changes, so a claim on an old one is refused.
+            /// The seat's watches. (The server keeps whatever JSON it's sent; a single watch or
+            /// null, from before watches stacked, reads as a list of one or none.)
+            var watch: WatchStack
+            /// Goes up whenever the watches change, so a claim on old ones is refused.
             var version: Int
         }
         var players: Int
@@ -27,8 +29,8 @@ enum WatchServer {
         var vote: EndVote?
         var names: [String?]
 
-        /// Each seat's watch.
-        var list: [Watch?] { watches.map(\.watch) }
+        /// Each seat's watches.
+        var list: [WatchStack] { watches.map(\.watch) }
     }
 
     /// A watch of this phone's player that went off, not yet shown.
@@ -46,6 +48,8 @@ enum WatchServer {
         var seat: Int
         var version: Int
         var text: String
+        /// The seat's watches left once this one is used up.
+        var left: WatchStack
     }
 
     struct Problem: LocalizedError {
@@ -95,9 +99,9 @@ enum WatchServer {
         return r.book
     }
 
-    static func setWatch(_ watch: Watch?, match: String, key: String) async throws -> Book {
-        struct Body: Encodable { var key: String; var watch: Watch? }
-        return try await bookCall(path(match, "watch"), Body(key: key, watch: watch))
+    static func setWatches(_ watches: [Watch], match: String, key: String) async throws -> Book {
+        struct Body: Encodable { var key: String; var watch: WatchStack }
+        return try await bookCall(path(match, "watch"), Body(key: key, watch: WatchStack(watches)))
     }
 
     /// Uses up the watches that went off for one die. Throws a `Problem` carrying the book as it

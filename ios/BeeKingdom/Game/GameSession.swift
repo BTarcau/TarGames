@@ -196,9 +196,25 @@ final class GameSession: Identifiable {
         return seat == viewer
     }
 
-    /// Sets (or with nil, clears) `seat`'s watch.
+    /// Watches are secret: each player sees only their own (online, this phone's seat; at one
+    /// table, the player whose turn it is). One going off is seen by all, as a move.
+    func showsWatches(of seat: Int) -> Bool {
+        if let viewer { return viewer == seat }
+        return seat == state.active
+    }
+
+    /// Sets `seat`'s watches, the whole list (empty: none).
     @discardableResult
-    func setWatch(_ w: Watch?, for seat: Int) -> Bool { apply(.watch(w), by: seat) }
+    func setWatches(_ list: [Watch], for seat: Int) -> Bool { apply(.watches(list), by: seat) }
+
+    /// Solo: End turn opens the watch screen first while you have Pollen for a watch that could
+    /// go off on the wasps' dice, and no watches yet for all of it.
+    func endsTurnWithWatches(_ seat: Int) -> Bool {
+        guard state.solo != nil, state.usesWatches, state.active == seat else { return false }
+        let set = state.watches(of: seat).count
+        guard set < engine.maxWatches(for: seat, in: state) else { return false }
+        return !engine.watchesThatCanGoOff(engine.watchOptions(for: seat, in: state), seat: seat, in: state).isEmpty
+    }
 
     /// Why using a die this way would bring nothing, to warn before it's spent; nil when it does
     /// something. Sip Nectar / Dust Pollen with no bees to gather (or a full store), or any other
@@ -539,7 +555,7 @@ final class GameSession: Identifiable {
         case .acted, .swarmActed: base = Int(500 * Pace.slow)
         case .discarded, .swarmFizzled: base = Int(450 * Pace.slow)
         case .flew, .climbed, .pushed, .gained, .youLost: base = Int(250 * Pace.slow)
-        case .claimed, .grew, .swarm: base = Int(450 * Pace.slow)
+        case .claimed, .grew, .swarm, .watched: base = Int(450 * Pace.slow)
         }
         return reduceMotion ? base / 2 : base
     }
@@ -748,7 +764,7 @@ final class GameSession: Identifiable {
                 switch $0 {
                 case .reroll, .press: false
                 // Online, watches are set apart from turns (see OnlineGame's test autoplay).
-                case .watch: !isOnline
+                case .watches: !isOnline
                 default: true
                 }
             }

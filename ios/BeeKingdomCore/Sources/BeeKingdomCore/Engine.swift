@@ -62,7 +62,7 @@ public struct Engine: Sendable {
                           turn: 0, finalRound: false, firstToTarget: nil, followedBy: [], onceUsed: [],
                           result: nil, rng: rng)
         if watches {
-            s.watches = Array(repeating: nil, count: players.count)
+            s.watches = Array(repeating: [], count: players.count)
             s.watchFires = []
         }
         return s
@@ -130,7 +130,7 @@ public struct Engine: Sendable {
     /// and the Honey Press, which have many variations.
     public func isLegal(_ action: Action, in s: GameState, for seat: Int) -> Bool {
         // Watches change at any time, from any hive (see Watch.swift).
-        if case .watch(let w) = action { return canSetWatch(w, by: seat, in: s) }
+        if case .watches(let list) = action { return canSetWatches(list, by: seat, in: s) }
         guard s.decider == seat else { return false }
         switch (s.phase, action) {
         case (.playing, .reroll(let dice)):
@@ -332,8 +332,8 @@ public struct Engine: Sendable {
         case .letWaspGo:
             letWaspGo(&s)
 
-        case .watch(let w):
-            s.watches![seat] = w
+        case .watches(let list):
+            s.watches![seat] = WatchStack(list)
         }
         return s
     }

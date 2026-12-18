@@ -32,11 +32,11 @@ public struct GameState: Codable, Hashable, Sendable {
     public var solo: Solo? = nil
     /// Set in an online game (each player on their own phone), with how it follows.
     public var online: OnlineFollows? = nil
-    /// Set in a game played with watch tokens: each seat's watch (nil: none set). See Watch.swift.
-    public var watches: [Watch?]? = nil
+    /// Set in a game played with watch tokens: each seat's watches. See Watch.swift.
+    public var watches: [WatchStack]? = nil
     /// The watches that went off this turn, oldest first (watch games only).
     public var watchFires: [WatchFire]? = nil
-    /// Online watch games: a watch is used up when it goes off (pass-and-play keeps it set).
+    /// Online and solo watch games: a watch is used up when it goes off (pass-and-play keeps it set).
     public var watchesUsedUp: Bool? = nil
 
     /// The seat that has to decide next, or nil when the game is over.
@@ -213,5 +213,7 @@ public enum NestEvent: Codable, Hashable, Sendable {
     case swarmFizzled(Face)
     /// A swarm face acts.
     case swarmActed(Face)
+    /// One of your watches went off on the last wasp die, for `cost` Pollen.
+    case watched(Watch, cost: Int)
 }
 

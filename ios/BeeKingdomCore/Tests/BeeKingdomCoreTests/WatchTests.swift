@@ -19,7 +19,7 @@ private func danceSetup(_ engine: Engine, pollen: Int = 3, fromTop: Int = 1, dic
     s.players[1].bees[0] = .track(m, step: engine.length(m) - fromTop)
     s.players[1].pollen = pollen
     let w = Watch(face: .dance, effect: .advance(bee: 0), meadow: m)
-    s.watches![1] = w
+    s.watches![1] = [w]
     return (withDice(s, dice), m, w)
 }
 
@@ -33,7 +33,7 @@ private func danceSetup(_ engine: Engine, pollen: Int = 3, fromTop: Int = 1, dic
     #expect(after.players[1].pollen == 3 - engine.rules.followCost)
     #expect(after.players[1].stats.follows == 1)
     #expect(after.followedBy == [1])
-    #expect(after.watch(of: 1) == w, "a watch stays set after it goes off")
+    #expect(after.watches(of: 1) == [w], "a watch stays set after it goes off")
     #expect(after.watchFires == [WatchFire(seat: 1, watch: w, cost: engine.rules.followCost)])
     // The claim sent seat 0's bee home too.
     #expect(after.players[0].bees[0] == .home)
@@ -54,12 +54,12 @@ private func danceSetup(_ engine: Engine, pollen: Int = 3, fromTop: Int = 1, dic
     // No Pollen to pay: nothing happens and the watch stays.
     let (poor, _, _) = try danceSetup(engine, pollen: 0)
     let a = try engine.apply(.useDie(0, .advance(bee: 0)), by: 0, to: poor)
-    #expect(a.players[1].claimed.isEmpty && a.watch(of: 1) != nil && a.watchFires == [])
+    #expect(a.players[1].claimed.isEmpty && !a.watches(of: 1).isEmpty && a.watchFires == [])
     // Another face: nothing happens either.
     var (s, _, _) = try danceSetup(engine)
     s = withDice(s, [.nectar])
     let b = try engine.apply(.useDie(0, .gather), by: 0, to: s)
-    #expect(b.players[1].claimed.isEmpty && b.watch(of: 1) != nil)
+    #expect(b.players[1].claimed.isEmpty && !b.watches(of: 1).isEmpty)
 }
 
 @Test func aClimbWatchOnlyClimbsTheMeadowItWasSetFor() throws {
@@ -78,9 +78,10 @@ private func danceSetup(_ engine: Engine, pollen: Int = 3, fromTop: Int = 1, dic
     var (s, _, _) = try danceSetup(engine, dice: [.dance, .nectar])
     // Seat 1 sees seat 0's Nectar die and switches to watching Nectar mid-turn.
     let nectar = Watch(face: .nectar, effect: .gather)
-    #expect(engine.watchActions(for: 1, in: s).contains(.watch(nectar)))
-    s = try engine.apply(.watch(nectar), by: 1, to: s)
-    #expect(s.watch(of: 1) == nectar && s.active == 0)
+    #expect(engine.watchActions(for: 1, in: s).contains(.watches(s.watches(of: 1) + [nectar])))
+    #expect(engine.isLegal(.watches([nectar]), in: s, for: 1))
+    s = try engine.apply(.watches([nectar]), by: 1, to: s)
+    #expect(s.watches(of: 1) == [nectar] && s.active == 0)
     s = try engine.apply(.useDie(1, .gather), by: 0, to: s)
     #expect(s.watchFires?.map(\.seat) == [1])
 }
@@ -91,17 +92,18 @@ private func danceSetup(_ engine: Engine, pollen: Int = 3, fromTop: Int = 1, dic
     let sets = engine.legalActions(in: s, for: 0).filter(\.isWatch)
     #expect(!sets.isEmpty)
     // Gathering both resources, flying and growing are all offered; meadow powers never are.
-    let faces = Set(sets.compactMap { if case .watch(let w?) = $0 { w.face } else { nil } })
+    let added = sets.compactMap { if case .watches(let l) = $0 { l.last } else { nil } }
+    let faces = Set(added.map(\.face))
     #expect(faces.isSuperset(of: [.fly, .nectar, .pollen, .garden]))
-    for case .watch(let w?) in sets {
+    for w in added {
         if case .fly(_, _, let power) = w.effect { #expect(power == nil) }
         if case .usePower = w.effect { Issue.record("a watch can't use a meadow power") }
     }
     let w = Watch(face: .pollen, effect: .gather)
-    let set = try engine.apply(.watch(w), by: 0, to: s)
-    #expect(set.watch(of: 0) == w)
-    #expect(engine.legalActions(in: set, for: 0).contains(.watch(nil)))
-    #expect(try engine.apply(.watch(nil), by: 0, to: set).watch(of: 0) == nil)
+    let set = try engine.apply(.watches([w]), by: 0, to: s)
+    #expect(set.watches(of: 0) == [w])
+    #expect(engine.legalActions(in: set, for: 0).contains(.watches([])))
+    #expect(try engine.apply(.watches([]), by: 0, to: set).watches(of: 0) == [])
     // Not anyone's watch before the missions are kept.
     let fresh = engine.newGame(hives: Array(hiveIDs.prefix(2)), seed: 1, watches: true)
     #expect(engine.watchActions(for: 1, in: fresh).isEmpty)
@@ -113,7 +115,7 @@ private func danceSetup(_ engine: Engine, pollen: Int = 3, fromTop: Int = 1, dic
     #expect(!s.usesWatches)
     #expect(!engine.legalActions(in: s, for: 0).contains { $0.isWatch })
     #expect(engine.watchActions(for: 1, in: s).isEmpty)
-    #expect(throws: EngineError.self) { try engine.apply(.watch(Watch(face: .pollen, effect: .gather)), by: 1, to: s) }
+    #expect(throws: EngineError.self) { try engine.apply(.watches([Watch(face: .pollen, effect: .gather)]), by: 1, to: s) }
 }
 
 @Test func anOnlineWatchGameNeverStopsToFollow() throws {
@@ -157,10 +159,10 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     // Seat 1 and seat 2 both watch for Sip Nectar (their bees at home bring Nectar).
     let w = Watch(face: .nectar, effect: .gather)
     #expect(engine.watchCanGoOff(w, seat: 1, in: host.match.state))
-    let book: [Watch?] = [nil, w, w]
+    let book: [WatchStack] = [[], [w], [w]]
     let fires = try host.receive(SeatMove(seat: 0, action: .useDie(0, .gather), move: host.match.moves), from: 0, now: t0, watches: book)
     #expect(fires.map(\.seat) == [1, 2])
-    #expect(host.match.state.watches == [nil, nil, nil])
+    #expect(host.match.state.watches == [[], [], []])
     #expect(host.match.state.players[1].pollen == 2)
     // The second Nectar die sets nothing off: both were used up.
     let again = try host.receive(SeatMove(seat: 0, action: .useDie(1, .gather), move: host.match.moves), from: 0, now: t0,
@@ -178,13 +180,13 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     var m = host.match
     m.state = withDice(m.state, [.nectar])
     m.state.players[1].pollen = 3
-    m.state.watches = [nil, w, nil]
+    m.state.watches = [[], [w], []]
     host = OnlineHost(engine: engine, match: m)
     let before = host.match.moves
     let fires = try host.receive(SeatMove(seat: 0, action: .useDie(0, .gather), move: before), from: 0, now: t0, watches: nil)
     #expect(fires.isEmpty && host.match.state.players[1].pollen == 3)
     // The game keeps the watch it knew of, and notes the move.
-    #expect(host.match.state.watches == [nil, w, nil])
+    #expect(host.match.state.watches == [[], [w], []])
     #expect(host.match.unwatched == [before])
 }
 
@@ -243,4 +245,74 @@ func randomWatchGamesAlwaysFinish(players: Int) async {
     var mine = withDice(s, [.pollen])
     mine.players[0].bees = mine.players[0].bees.map { _ in .home }
     #expect(!engine.legalActions(in: mine, for: 0).contains(.useDie(0, .gather)))
+}
+
+// MARK: - Stacked watches
+
+@Test func aHiveKeepsOneWatchForEachFollowCostOfPollen() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try startedWatching(engine)
+    let nectar = Watch(face: .nectar, effect: .gather)
+    s.players[1].pollen = 2 * engine.rules.followCost
+    #expect(engine.maxWatches(for: 1, in: s) == 2)
+    #expect(engine.isLegal(.watches([nectar, nectar]), in: s, for: 1), "the same watch twice")
+    #expect(!engine.isLegal(.watches([nectar, nectar, nectar]), in: s, for: 1), "no Pollen for a third")
+    s = try engine.apply(.watches([nectar, nectar]), by: 1, to: s)
+    // Adding is offered no more; taking one away is.
+    #expect(!engine.watchActions(for: 1, in: s).contains { if case .watches(let l) = $0 { l.count > 2 } else { false } })
+    #expect(engine.watchActions(for: 1, in: s).contains(.watches([nectar])))
+    // Pollen spent since doesn't take a watch away.
+    s.players[1].pollen = 0
+    #expect(engine.isLegal(.watches([nectar]), in: s, for: 1))
+    #expect(engine.isLegal(.watches([nectar, Watch(face: .pollen, effect: .gather)]), in: s, for: 1), "swapping one is fine")
+    #expect(!engine.isLegal(.watches([nectar, nectar, nectar]), in: s, for: 1), "but not a third")
+}
+
+@Test func oneDieSetsOffOneWatchOfEachHive() throws {
+    let engine = Engine(cards: cardSet)
+    var s = try startedWatching(engine)
+    let nectar = Watch(face: .nectar, effect: .gather)
+    s.players[1].pollen = 3
+    s.watches![1] = [nectar, nectar]
+    s.watchesUsedUp = true
+    s = withDice(s, [.nectar, .nectar, .nectar])
+    s = try engine.apply(.useDie(0, .gather), by: 0, to: s)
+    #expect(s.watchFires?.count == 1 && s.watches(of: 1) == [nectar], "one went off, one is left")
+    s = try engine.apply(.useDie(1, .gather), by: 0, to: s)
+    #expect(s.watchFires?.count == 2 && s.watches(of: 1) == [])
+    s = try engine.apply(.useDie(2, .gather), by: 0, to: s)
+    #expect(s.watchFires?.count == 2, "none left for the third")
+    #expect(s.players[1].pollen == 3 - 2 * engine.rules.followCost)
+}
+
+@Test func twoClimbWatchesOnOneBeeClimbItTwice() throws {
+    let engine = Engine(cards: cardSet)
+    var (s, m, w) = try danceSetup(engine, fromTop: 3, dice: [.dance, .dance], length: 4)
+    s.watches![1] = [w, w]
+    s.watchesUsedUp = true
+    s = try engine.apply(.useDie(0, .advance(bee: 0)), by: 0, to: s)
+    s = try engine.apply(.useDie(1, .advance(bee: 0)), by: 0, to: s)
+    #expect(s.players[1].bees[0] == .track(m, step: engine.length(m) - 1))
+    #expect(s.watches(of: 1) == [])
+}
+
+@Test func aWatchThatCantGoOffLetsTheNextOneGo() throws {
+    let engine = Engine(cards: cardSet)
+    var (s, m, w) = try danceSetup(engine)
+    // The first Dance watch is for a meadow the bee has left; the second is for where it is now.
+    let other = try #require(s.table.first { $0 != m && engine.meadow($0).track == .waggleDance })
+    let stale = Watch(face: .dance, effect: .advance(bee: 0), meadow: other)
+    s.watches![1] = [stale, w]
+    s = try engine.apply(.useDie(0, .advance(bee: 0)), by: 0, to: s)
+    #expect(s.watchFires?.map(\.watch) == [w])
+}
+
+@Test func oldSavesWithOneWatchStillLoad() throws {
+    let w = Watch(face: .nectar, effect: .gather)
+    let one = try JSONEncoder().encode(w)
+    let old = "[null, \(String(decoding: one, as: UTF8.self))]"
+    let stacks = try JSONDecoder().decode([WatchStack].self, from: Data(old.utf8))
+    #expect(stacks == [[], [w]])
+    let again = try JSONDecoder().decode([WatchStack].self, from: JSONEncoder().encode(stacks))
+    #expect(again == stacks)
 }

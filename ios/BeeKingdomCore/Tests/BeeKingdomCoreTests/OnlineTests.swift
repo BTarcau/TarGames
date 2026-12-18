@@ -237,7 +237,7 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int) -> O
 private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64) throws -> OnlineMatch {
     var now = t0
     var saved = try newTestMatch(engine, players: players, seed: seed).encoded()
-    var book = [Watch?](repeating: nil, count: players)
+    var book = [WatchStack](repeating: [], count: players)
     var chooser = SeededRandom(seed: seed &* 17 &+ 3)
     var moves = 0
     var fired = 0
@@ -253,7 +253,7 @@ private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64) throws
         if chooser.int(below: 3) == 0 {
             let other = (seat + 1 + chooser.int(below: players - 1)) % players
             let options = engine.watchOptions(for: other, in: engine.view(host.match.state, for: other))
-            if !options.isEmpty { book[other] = options[chooser.int(below: options.count)] }
+            if !options.isEmpty { book[other] = [options[chooser.int(below: options.count)]] }
         }
 
         if chooser.int(below: 40) == 0 {
@@ -262,10 +262,10 @@ private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64) throws
         } else {
             let action = randomAction(engine, view.state, seat, &chooser)
             let move = SeatMove(seat: seat, action: action, move: view.moves)
-            if case .watch(let w) = action {
+            if case .watches(let w) = action {
                 // A watch goes to the watch server, not into the match.
                 #expect(rejection(host, move, from: seat) == .engine(.illegal(action)))
-                book[seat] = w
+                book[seat] = WatchStack(w)
                 continue
             }
             if chooser.int(below: 25) == 0 {
@@ -279,8 +279,8 @@ private func playOnlineGame(_ engine: Engine, players: Int, seed: UInt64) throws
                 #expect(fires == expected)
                 // The server marks the ones that went off as used.
                 for f in fires {
-                    #expect(f.seat != seat && book[f.seat] == f.watch)
-                    book[f.seat] = nil
+                    #expect(f.seat != seat && book[f.seat].list.contains(f.watch))
+                    book[f.seat] = book[f.seat].removingOne(f.watch)
                 }
                 fired += fires.count
                 #expect(host.match.state.watches == book)

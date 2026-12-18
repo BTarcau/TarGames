@@ -23,6 +23,8 @@ struct TurnTray: View {
     let onReroll: () -> Void
     let onPress: () -> Void
     let onEnd: () -> Void
+    /// "End turn", or against the Paper Nest "Set watches" while there's Pollen for one.
+    var endTitle = "End turn"
     /// iPad: the tray is a panel this wide in the left column, not a drawer across the bottom.
     var sideWidth: CGFloat? = nil
     /// iPad: what the die in hand can do that isn't about a meadow, shown under the dice.
@@ -360,7 +362,7 @@ struct TurnTray: View {
             }
             Spacer(minLength: 0)
           }
-            Button(action: onEnd) { Text("End turn").frame(maxWidth: stacked ? .infinity : nil) }
+            Button(action: onEnd) { Text(endTitle).frame(maxWidth: stacked ? .infinity : nil) }
                 .buttonStyle(PaperButtonStyle(kind: done ? .primary : .outline))
                 .modifier(Pulse(on: done && !reduceMotion))
         }

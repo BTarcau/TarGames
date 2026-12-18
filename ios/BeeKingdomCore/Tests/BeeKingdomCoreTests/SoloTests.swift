@@ -248,7 +248,8 @@ private func raid(_ json: String) -> Raid { try! JSONDecoder().decode(Raid.self,
         engine.runNest(&s)
         guard case .rolled(let die, let face) = s.solo!.log.first, face == .dance || face == .buzz else { continue }
         #expect(s.solo!.log[1] == .discarded(die: die))
-        #expect(s.dice[die].used && s.dice[die].spent)
+        // With watches the wasps' turn runs to its end, and the dice are yours again by then.
+        if s.active == nest { #expect(s.dice[die].used && s.dice[die].spent) }
         if case .following(let f, _, _) = s.phase { #expect(f != face || s.dice.filter { $0.used && !$0.spent }.count > 0) }
         return
     }
@@ -277,11 +278,41 @@ private func raid(_ json: String) -> Raid { try! JSONDecoder().decode(Raid.self,
     Issue.record("never asked about a reroll")
 }
 
-@Test func youMayFollowOneOfTheFirstThreeWaspDice() throws {
+@Test func soloGamesFollowTheWaspsWithWatches() throws {
+    let engine = Engine(cards: cardSet)
+    let s = engine.newSoloGame(hive: "amber", strength: 0, seed: 3)
+    #expect(s.usesWatches && s.watchesUsedUp == true)
+    #expect(engine.watchActions(for: s.solo!.nest, in: s).isEmpty, "the nest keeps no watches")
+}
+
+@Test func everyWaspDieSetsOffOneWatchWithNoLimit() throws {
+    let engine = Engine(cards: cardSet)
+    let nectar = Watch(face: .nectar, effect: .gather)
+    for seed in UInt64(1)...400 {
+        var s = nestsTurn(try soloStarted(engine, seed: seed))
+        s.players[you].nectar = 0
+        s.players[you].pollen = 6
+        s.watches![you] = [nectar, nectar, nectar, nectar, nectar, nectar]
+        engine.runNest(&s)
+        while case .waspDie = s.phase { s = try engine.apply(.letWaspGo, by: you, to: s) }
+        #expect(!s.phase.isFollowing, "nobody is asked to follow")
+        let nectars = (s.solo?.log ?? []).filter { if case .acted(_, .nectar) = $0 { true } else { false } }.count
+        guard nectars >= 2 else { continue }
+        let follows = s.players[you].stats.follows
+        #expect(follows >= 2, "more than one wasp die set a watch off")
+        #expect(s.watches(of: you).count == 6 - follows, "each one used up")
+        return
+    }
+    Issue.record("never rolled two Nectar wasp dice")
+}
+
+@Test func olderSoloGamesStillAskAfterOneOfTheFirstThreeWaspDice() throws {
     let engine = Engine(cards: cardSet)
     var followedOnce = false
     for seed in UInt64(1)...300 {
         var s = nestsTurn(try soloStarted(engine, seed: seed))
+        s.watches = nil
+        s.watchesUsedUp = nil
         s.players[you].nectar = 0
         s.players[you].pollen = 5
         engine.runNest(&s)
