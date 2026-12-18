@@ -270,7 +270,7 @@ private struct SmashHelpView: View {
             section("Power-ups") {
                 ForEach(SmashPower.allCases, id: \.self) { p in
                     row(name: p.name, about: p.about) {
-                        Image(systemName: p.symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                        SmashPickupIcon(item: .power(p)).foregroundStyle(.white).frame(width: 14, height: 14)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(p.good ? Color(hex: 0x3B82F6) : Color(hex: 0xE5484D), in: Capsule())
                     }

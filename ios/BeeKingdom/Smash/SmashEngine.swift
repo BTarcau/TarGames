@@ -180,13 +180,13 @@ struct SmashBrick: Codable, Sendable {
 /// Split ball is the one ball power-up that doubles up: it adds balls of whatever kind is in play.
 /// The rest (slow, fast, extra ball, net, bomb, +500) take no slot.
 enum SmashPower: String, Codable, Sendable, CaseIterable {
-    case wide, shrink, laser, sticky, rubber, split, slow, fast, life, net, bomb, points
+    case wide, shrink, laser, sticky, rubber, rocket, magnet, cannon, split, slow, fast, life, net, bomb, points
 
     enum Slot: Sendable { case paddle, none }
 
     var slot: Slot {
         switch self {
-        case .wide, .shrink, .laser, .sticky, .rubber: .paddle
+        case .wide, .shrink, .laser, .sticky, .rubber, .rocket, .magnet, .cannon: .paddle
         default: .none
         }
     }
@@ -200,6 +200,9 @@ enum SmashPower: String, Codable, Sendable, CaseIterable {
         case .laser: "Lasers"
         case .sticky: "Sticky paddle"
         case .rubber: "Rubber paddle"
+        case .rocket: "Rockets"
+        case .magnet: "Magnet"
+        case .cannon: "Side cannons"
         case .split: "Split ball"
         case .slow: "Slow ball"
         case .fast: "Fast ball"
@@ -217,6 +220,9 @@ enum SmashPower: String, Codable, Sendable, CaseIterable {
         case .laser: "The paddle fires lasers for 10 s."
         case .sticky: "Catch the ball, tap to let go. 15 s."
         case .rubber: "Puts spin on the ball like a ping-pong bat: slide the paddle as the ball lands and it curves. The faster you slide, the more it spins. 20 s."
+        case .rocket: "\(SmashEngine.rocketLoad) rockets: tap to fire one straight up. It blows up the first brick it hits and the bricks touching it. Lasts until they're gone."
+        case .magnet: "Magnet ends pull a falling ball toward the paddle as it comes close. 20 s."
+        case .cannon: "Little guns on the paddle's ends fire a pellet every 0.6 s. Each pellet is one hit. 12 s."
         case .split: "Every ball splits into three of the same kind. A ball waiting on the paddle launches as three."
         case .slow: "The ball slows down for 12 s."
         case .fast: "The ball speeds up for 10 s."
@@ -233,7 +239,11 @@ enum SmashPower: String, Codable, Sendable, CaseIterable {
         case .shrink: "arrow.right.and.line.vertical.and.arrow.left"
         case .laser: "bolt.fill"
         case .sticky: "hand.raised.fill"
+        // the three below draw their own icons (SmashDraw.powerIcon); these are stand-ins
         case .rubber: "tropicalstorm"
+        case .rocket: "arrowshape.up.fill"
+        case .magnet: "dot.radiowaves.up.forward"
+        case .cannon: "smallcircle.filled.circle"
         case .split: "circle.grid.3x3.fill"
         case .slow: "tortoise.fill"
         case .fast: "hare.fill"
@@ -251,6 +261,8 @@ enum SmashPower: String, Codable, Sendable, CaseIterable {
         case .laser: 10
         case .sticky: 15
         case .rubber: 20
+        case .magnet: 20
+        case .cannon: 12
         case .slow: 12
         case .fast: 10
         default: nil
@@ -262,8 +274,8 @@ enum SmashPower: String, Codable, Sendable, CaseIterable {
         case .wide, .split: 12
         case .points: 10
         case .laser, .sticky, .slow, .rubber: 8
-        case .net, .shrink, .fast: 7
-        case .bomb: 6
+        case .net, .shrink, .fast, .magnet, .cannon: 7
+        case .bomb, .rocket: 6
         case .life: 3
         }
     }
@@ -368,12 +380,16 @@ final class SmashEngine {
         /// (positive curves right while going up), and the angle the ball's stripe has turned.
         var spin = 0.0
         var spinAngle = 0.0
+        /// The magnet paddle has this ball in its pull (so its hum plays once a fall).
+        var pulled = false
         /// Where the ball has just been, newest last: every ball draws a fading trail.
         var trail: [Point] = []
     }
     struct Point: Sendable { var x: Double; var y: Double }
     struct Drop { var x: Double; var y: Double; var item: SmashPickup; var spin = 0.0 }
     struct Shot { var x: Double; var y: Double }
+    /// A rocket from the rocket paddle: flies straight up until it hits a brick. `age` is for its flame.
+    struct Rocket { var x: Double; var y: Double; var age = 0.0 }
     /// A particle. `color` 0…7 is a brick color; the named constants below are special.
     struct Bit { var x, y, vx, vy, life, maxLife, size: Double; var color: Int; var spin = 0.0; var gravity = 1.0 }
     /// A brick playing its break animation.
@@ -389,6 +405,8 @@ final class SmashEngine {
 
     enum Event: Equatable {
         case launch, paddle, rubber, wall, brick(row: Int), crack, steel, boom, portal, newBall, loop, pill
+        /// A rocket goes up / a rocket blows up / a ball comes into the magnet's pull / the side cannons fire.
+        case rocket, rocketBoom, magnet, cannon
         case pickup(SmashPickup), ballLost, cleared, over
     }
 
@@ -398,6 +416,12 @@ final class SmashEngine {
     static let spinFade = 0.95
     static let regrowDelay = 10.0
     static let maxBalls = 12
+    /// Rockets the rocket paddle gives; how far above the paddle the magnet pulls, and how hard;
+    /// seconds between side-cannon shots.
+    static let rocketLoad = 8
+    static let magnetReach = 90.0
+    static let magnetPull = 480.0
+    static let cannonEvery = 0.6
     static let trailLength = 9
     static let pollenColor = 100, emberColor = 101, petalColor = 102, sparkColor = 103, dustColor = 104, shardColor = 105
 
@@ -407,6 +431,8 @@ final class SmashEngine {
     var balls: [Ball] = []
     var drops: [Drop] = []
     var shots: [Shot] = []
+    var rocketsFlying: [Rocket] = []
+    var pellets: [Shot] = []
     var bits: [Bit] = []
     var fades: [Fade] = []
 
@@ -436,6 +462,8 @@ final class SmashEngine {
     private(set) var combo = 0
     private var speedBase: Double
     private var laserWait = 0.0
+    private var cannonWait = 0.0
+    private var rocketsLeft = 0
     private var rng: SmashRandom
     private var spare = 0.0
     private var trailWait = 0.0
@@ -512,7 +540,8 @@ final class SmashEngine {
     // MARK: Reading the state
 
     func active(_ p: SmashPower) -> Bool { (effects[p] ?? 0) > clock }
-    func remaining(_ p: SmashPower) -> Double { max(0, (effects[p] ?? 0) - clock) }
+    /// Seconds left of a timed power-up (0 for Rockets, which last until they're used up).
+    func remaining(_ p: SmashPower) -> Double { p.duration == nil ? 0 : max(0, (effects[p] ?? 0) - clock) }
     /// Seconds left of the special ball, or nil when it lasts until lost (or there is none).
     var ballRemaining: Double? { ballUntil.map { max(0, $0 - clock) } }
     var isSpecialBall: Bool { ballKind.id != SmashBalls.normal.id }
@@ -526,6 +555,10 @@ final class SmashEngine {
     var hasStuckBall: Bool { balls.contains { $0.stuck } }
     /// A tap would do something special now (beyond launching).
     var canTap: Bool { !hasStuckBall && ballKind.canTap(self) }
+    /// Rockets left to fire (0 unless the rocket paddle is on).
+    var rockets: Int { active(.rocket) ? rocketsLeft : 0 }
+    /// A tap would fire a rocket now.
+    var canFire: Bool { phase == .playing && !hasStuckBall && rockets > 0 }
 
     /// The balls' speed now.
     var speed: Double {
@@ -542,9 +575,21 @@ final class SmashEngine {
 
     // MARK: Input
 
-    /// A tap: launch the ball (or let go of a caught one); otherwise whatever the ball does.
+    /// A tap: launch the ball (or let go of a caught one); otherwise whatever the ball does (a pollen
+    /// loop comes first while it's ready), or else fire a rocket.
     func tap() {
-        if hasStuckBall { launch() } else if phase == .playing { ballKind.tapped(self) }
+        if hasStuckBall { launch() } else if phase == .playing {
+            if !ballKind.canTap(self) && rockets > 0 { fireRocket() } else { ballKind.tapped(self) }
+        }
+    }
+
+    /// Fires one rocket straight up from the middle of the paddle.
+    func fireRocket() {
+        guard canFire else { return }
+        rocketsFlying.append(Rocket(x: paddleX, y: SmashField.paddleY - 4))
+        rocketsLeft -= 1
+        if rocketsLeft <= 0 { effects[.rocket] = nil }
+        events.append(.rocket)
     }
 
     func launch() {
@@ -596,6 +641,8 @@ final class SmashEngine {
         moveSliders(dt)
         regrow()
         fireLasers(dt)
+        fireCannons(dt)
+        moveRockets(dt)
         moveBalls(dt)
         recordTrails(dt)
         moveDrops(dt)
@@ -651,6 +698,15 @@ final class SmashEngine {
                 b.spinAngle += b.spin * 6 * dt
                 b.spin *= 1 - Self.spinFade * dt
                 if abs(b.spin) < 0.02 { b.spin = 0 }
+            }
+            // the magnet steers a falling ball sideways toward the paddle as it comes close
+            if active(.magnet), b.vy > 0, b.y < SmashField.paddleY, SmashField.paddleY - b.y < Self.magnetReach {
+                let near = 1 - (SmashField.paddleY - b.y) / Self.magnetReach
+                let dx = paddleX - b.x
+                b.vx += max(-1, min(1, dx / 50)) * Self.magnetPull * (0.35 + 0.65 * near) * dt
+                if !b.pulled && abs(dx) > paddleW / 2 { b.pulled = true; events.append(.magnet) }
+            } else if b.vy < 0 {
+                b.pulled = false
             }
             // keep the speed, and never let the ball run nearly flat
             let v = max(1, (b.vx * b.vx + b.vy * b.vy).squareRoot())
@@ -825,6 +881,9 @@ final class SmashEngine {
         combo = 0
         drops.removeAll()
         shots.removeAll()
+        pellets.removeAll()
+        rocketsFlying.removeAll()
+        rocketsLeft = 0
         if mode == .level {
             lives -= 1
             if lives <= 0 {
@@ -1020,6 +1079,96 @@ final class SmashEngine {
         }
     }
 
+    // MARK: Side cannons and rockets
+
+    private func fireCannons(_ dt: Double) {
+        if active(.cannon) && phase == .playing {
+            cannonWait -= dt
+            if cannonWait <= 0 {
+                cannonWait = Self.cannonEvery
+                let reach = paddleW / 2 + 3
+                pellets.append(Shot(x: paddleX - reach, y: SmashField.paddleY - 5))
+                pellets.append(Shot(x: paddleX + reach, y: SmashField.paddleY - 5))
+                events.append(.cannon)
+            }
+        } else {
+            cannonWait = 0.15
+        }
+        var i = 0
+        while i < pellets.count {
+            pellets[i].y -= 400 * dt
+            let s = pellets[i]
+            var gone = s.y < 0
+            if !gone, let j = brickAt(x: s.x, y: s.y, pad: 2) {
+                breakStyle = .crumble
+                breakDir = (0, -1)
+                hit(j, by: 1)
+                gone = true
+            }
+            if gone { pellets.remove(at: i) } else { i += 1 }
+        }
+    }
+
+    private func moveRockets(_ dt: Double) {
+        var i = 0
+        while i < rocketsFlying.count {
+            rocketsFlying[i].y -= 330 * dt
+            rocketsFlying[i].age += dt
+            let r = rocketsFlying[i]
+            if bits.count < 500, rng.chance(0.5) {
+                let l = rng.range(0.15, 0.35)
+                bits.append(Bit(x: r.x + rng.range(-1.5, 1.5), y: r.y + 7, vx: rng.range(-15, 15), vy: rng.range(40, 90),
+                                life: l, maxLife: l, size: rng.range(1.5, 2.8), color: Self.emberColor, gravity: 0))
+            }
+            var gone = r.y < 0
+            if !gone, let j = brickAt(x: r.x, y: r.y - 6, pad: 3) {
+                rocketBlast(at: j)
+                gone = true
+            }
+            if gone { rocketsFlying.remove(at: i) } else { i += 1 }
+        }
+    }
+
+    /// The live brick (not a portal) at (x, y), allowing `pad` units either side.
+    private func brickAt(x: Double, y: Double, pad: Double) -> Int? {
+        bricks.indices.first { j in
+            let b = bricks[j]
+            return b.alive && b.kind != .portal && x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y && y <= b.y + b.h
+        }
+    }
+
+    /// A rocket blows up on brick `j`: it and the bricks touching it break. Steel, bumpers and
+    /// locked locks shrug it off as usual.
+    private func rocketBlast(at j: Int) {
+        let hitBrick = bricks[j]
+        events.append(.rocketBoom)
+        breakStyle = .blast
+        breakDir = (0, -1)
+        var targets = [j]
+        for n in bricks.indices where n != j && bricks[n].alive
+            && abs(bricks[n].cx - hitBrick.cx) < SmashField.brickW * 1.2
+            && abs(bricks[n].cy - hitBrick.cy) < SmashField.brickH * 1.2 {
+            targets.append(n)
+        }
+        for n in targets where bricks[n].alive {
+            let o = bricks[n]
+            if o.kind.counts && !(o.kind == .lock && o.locked) {
+                bricks[n].revealed = true
+                bricks[n].hits = 1
+                hit(n, by: 99)
+            } else if n == j {
+                hit(n, by: 1)   // steel and the like clang
+            }
+        }
+        guard bits.count < 500 else { return }
+        for k in 0..<14 {
+            let a = Double(k) / 14 * 2 * .pi
+            let l = rng.range(0.25, 0.45)
+            bits.append(Bit(x: hitBrick.cx, y: hitBrick.cy, vx: cos(a) * 170, vy: sin(a) * 120,
+                            life: l, maxLife: l, size: rng.range(2, 3.5), color: Self.sparkColor, gravity: 0.2))
+        }
+    }
+
     // MARK: Power-ups
 
     private func randomPickup(goodOnly: Bool) -> SmashPickup {
@@ -1091,6 +1240,9 @@ final class SmashEngine {
         case .life:
             if mode == .level { lives = min(lives + 1, 9) } else { lost = max(0, lost - 1) }
         case .net: netOn = true
+        case .rocket:
+            effects[.rocket] = .infinity
+            rocketsLeft = Self.rocketLoad
         case .bomb: bombs = min(bombs + 1, 3)
         case .points: score += 500
         default: break
