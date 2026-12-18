@@ -9,6 +9,8 @@ import UIKit
 enum SmashSound {
     enum Kind: Hashable {
         case paddle, rubber, wall, brick(Int), crack, steel, boom, good, bad, loop, lost, launch, cleared, portal
+        /// A material brick hit, and breaking; a fuse burning; a ghost going to static.
+        case chip(SmashBrickKind), rubble(SmashBrickKind), fizz, tvStatic
     }
 
     private struct Key: Hashable { var kind: Kind; var voice: SmashBallVoice }
@@ -104,8 +106,68 @@ enum SmashSound {
                 out[from + i] += level * wave
             }
         }
+        /// Noise, smoothed by `soft` (0: hiss … 0.95: a dull rumble), dying away over `length`.
+        func hiss(length: Double, peak: Double, soft: Double = 0, at start: Double = 0, grit: Double = 1, into out: inout [Double]) {
+            let n = Int(length * rate), from = Int(start * rate)
+            if out.count < from + n { out += Array(repeating: 0, count: from + n - out.count) }
+            var last = 0.0
+            for i in 0..<n {
+                let t = Double(i) / rate
+                let raw = (noise.unit() * 2 - 1) * (noise.chance(grit) ? 1 : 0.15)
+                last = last * soft + raw * (1 - soft)
+                let level = (t < 0.002 ? t / 0.002 : 1) * pow(0.001, t / length) * peak / max(0.25, 1 - soft)
+                out[from + i] += level * last
+            }
+        }
         samples = []
         switch kind {
+        case .chip(let m):
+            switch m {
+            case .sandstone:
+                hiss(length: 0.07, peak: 0.22, soft: 0.6, grit: 0.4, into: &samples)
+            case .ice:
+                tone(2350, length: 0.08, peak: 0.13, into: &samples)
+                tone(3520, length: 0.05, peak: 0.08, into: &samples)
+                hiss(length: 0.03, peak: 0.08, into: &samples)
+            case .stone:
+                tone(150, to: 110, length: 0.07, peak: 0.3, into: &samples)
+                hiss(length: 0.04, peak: 0.12, soft: 0.5, into: &samples)
+            default:
+                tone(1250, length: 0.05, peak: 0.16, into: &samples)
+                tone(1870, length: 0.04, peak: 0.1, into: &samples)
+                hiss(length: 0.02, peak: 0.08, into: &samples)
+            }
+        case .rubble(let m):
+            switch m {
+            case .sandstone:
+                // a soft collapse, like a sandcastle going
+                hiss(length: 0.28, peak: 0.25, soft: 0.75, grit: 0.35, into: &samples)
+                tone(120, to: 70, length: 0.15, peak: 0.12, into: &samples)
+            case .ice:
+                // a tinkle of falling pieces
+                for (k, hz) in [2640.0, 3960, 3130, 4700, 2960].enumerated() {
+                    tone(hz, length: 0.12, peak: 0.1, at: Double(k) * 0.035, into: &samples)
+                }
+                hiss(length: 0.06, peak: 0.12, into: &samples)
+            case .stone:
+                hiss(length: 0.3, peak: 0.3, soft: 0.85, into: &samples)
+                tone(95, to: 50, length: 0.25, peak: 0.3, into: &samples)
+            default:
+                // a sharp crack, then a ring
+                hiss(length: 0.04, peak: 0.2, into: &samples)
+                tone(1400, length: 0.05, peak: 0.16, into: &samples)
+                tone(720, length: 0.3, peak: 0.12, at: 0.02, into: &samples)
+                tone(1080, length: 0.22, peak: 0.06, at: 0.02, into: &samples)
+            }
+        case .fizz:
+            // a quick sizzle that pops
+            hiss(length: 0.13, peak: 0.14, soft: 0.15, grit: 0.6, into: &samples)
+            tone(600, to: 1500, length: 0.1, peak: 0.06, into: &samples)
+        case .tvStatic:
+            // a burst of snow with a mains hum under it, cut off with a click
+            hiss(length: 0.3, peak: 0.18, into: &samples)
+            tone(60, length: 0.3, peak: 0.12, square: true, into: &samples)
+            tone(15700, length: 0.25, peak: 0.02, into: &samples)
         case .paddle: voiced(392, length: 0.07, peak: 0.25, into: &samples)
         case .rubber:
             // a soft rubbery "thwock": a low thump that bends up, with a little fizz of spin

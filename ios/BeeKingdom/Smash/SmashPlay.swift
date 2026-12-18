@@ -68,8 +68,12 @@ private struct SmashFieldOverlay: View {
 
     var body: some View {
         ZStack {
-            if let r = model.result {
+            if let r = model.result, model.endFaded {
                 SmashResultCard(model: model, result: r)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            } else if model.result != nil {
+                // the field is fading to dark; the result card comes when it's done
+                Color.clear
             } else if model.paused {
                 VStack(spacing: 12) {
                     Text("Paused").font(TGFont.display(.title)).foregroundStyle(.white)
@@ -101,6 +105,7 @@ private struct SmashFieldOverlay: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: model.phase)
+        .animation(.easeOut(duration: 0.3), value: model.endFaded)
         .animation(.easeOut(duration: 0.15), value: model.canLoop)
     }
 

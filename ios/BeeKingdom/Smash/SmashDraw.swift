@@ -30,6 +30,11 @@ enum SmashDraw {
         case .lock: b.locked ? 0x4A5262 : 0xFFD34D
         case .ghost: 0xB9A6FF
         case .bumper: 0xFF5FA2
+        case .fuse: 0x5B3B22
+        case .sandstone: 0xD9B47A
+        case .ice: 0xC4EBFF
+        case .stone: 0x8C8274
+        case .marble: 0xEDE9E1
         }
     }
 
@@ -42,6 +47,11 @@ enum SmashDraw {
         case SmashEngine.sparkColor: 0xFFF6C2
         case SmashEngine.dustColor: 0x9AA3B8
         case SmashEngine.shardColor: 0xFFB8F7
+        case SmashEngine.sandColor: 0xE3C58E
+        case SmashEngine.iceColor: 0xE4F6FF
+        case SmashEngine.stoneColor: 0x737985
+        case SmashEngine.marbleColor: 0xF4F1EA
+        case SmashEngine.staticColor: 0xFFFFFF
         default: palette[((code % 8) + 8) % 8]
         }
     }
@@ -119,7 +129,16 @@ enum SmashDraw {
                            with: .color(color(0xFFD93B, 0.8)), lineWidth: 1.2)
             }
         }
+
+        // a new board fades in from dark, and a cleared one fades back to dark before the result
+        let dark = max(max(0, 1 - e.age / fadeIn), e.phase == .cleared ? min(fadeOutDepth, e.clearedAge / fadeOut * fadeOutDepth) : 0)
+        if dark > 0.001 { ctx.fill(Path(roundedRect: frame, cornerRadius: 10), with: .color(bg.opacity(dark))) }
     }
+
+    /// Seconds a new board takes to fade in, and a cleared one to fade to dark (and how dark).
+    static let fadeIn = 0.45
+    static let fadeOut = 0.9
+    static let fadeOutDepth = 0.92
 
     // MARK: Bricks
 
@@ -154,7 +173,7 @@ enum SmashDraw {
         }
 
         let shape = Path(roundedRect: rect, cornerRadius: 3)
-        let opacity: Double = b.kind == .glass ? 0.28 : b.kind == .ghost ? 0.6 : 1
+        let opacity: Double = b.kind == .glass ? 0.28 : b.kind == .ghost ? 0.6 : b.kind == .ice ? 0.8 : 1
         ctx.fill(shape, with: .linearGradient(Gradient(colors: [color(lighter(main), opacity), color(main, opacity), color(darker(main), opacity)]),
                                               startPoint: CGPoint(x: 0, y: rect.minY), endPoint: CGPoint(x: 0, y: rect.maxY)))
         // the shine along the top
@@ -241,10 +260,136 @@ enum SmashDraw {
                 bars.addLine(to: CGPoint(x: x, y: rect.maxY - 1.5))
             }
             ctx.stroke(bars, with: .color(.black.opacity(0.35)), lineWidth: 1)
+        case .fuse:
+            fuse(&ctx, b, rect: rect, clock: clock)
+        case .sandstone, .ice, .stone, .marble:
+            material(&ctx, b, rect: rect)
         default:
             break
         }
         flash(&ctx, shape, b)
+    }
+
+    /// A fuse: a braided cord through a dark brick; once the burn reaches it, it glows and spits.
+    private static func fuse(_ ctx: inout GraphicsContext, _ b: SmashBrick, rect: CGRect, clock: Double) {
+        let cy = b.cy
+        var cord = Path()
+        cord.move(to: CGPoint(x: rect.minX, y: cy))
+        var up = true
+        for x in stride(from: rect.minX + 2.5, through: rect.maxX, by: 2.5) {
+            cord.addLine(to: CGPoint(x: x, y: cy + (up ? -1.6 : 1.6)))
+            up.toggle()
+        }
+        ctx.stroke(cord, with: .color(color(0xE0B77E)), style: StrokeStyle(lineWidth: 1.3, lineJoin: .round))
+        ctx.stroke(Path { $0.move(to: CGPoint(x: rect.minX, y: cy)); $0.addLine(to: CGPoint(x: rect.maxX, y: cy)) },
+                   with: .color(color(0x2A1A0E, 0.6)), lineWidth: 0.6)
+        guard b.burnAt != nil else { return }
+        let pulse = 0.5 + 0.5 * sin(clock * 40 + Double(b.col))
+        ctx.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(color(0xFF7A1A, 0.35 + 0.3 * pulse)))
+        ctx.fill(Path(ellipseIn: CGRect(x: b.cx - 4, y: cy - 4, width: 8, height: 8)), with: .color(color(0xFFF2B0, 0.6 + 0.4 * pulse)))
+        for k in 0..<4 {
+            let a = clock * 25 + Double(k) * 1.6 + Double(b.col)
+            let r = 4 + 3 * abs(sin(a * 1.7))
+            ctx.fill(Path(ellipseIn: CGRect(x: b.cx + cos(a) * r - 0.8, y: cy + sin(a) * r - 0.8, width: 1.6, height: 1.6)),
+                     with: .color(color(0xFFE066)))
+        }
+    }
+
+    /// Sandstone, ice, stone and marble: each its own surface, and cracks and chips as it's hit.
+    private static func material(_ ctx: inout GraphicsContext, _ b: SmashBrick, rect: CGRect) {
+        let seed = b.row * 7 + b.col * 13
+        func jitter(_ k: Int) -> Double { Double((seed * 37 + k * 101) % 17) / 16 - 0.5 }
+        switch b.kind {
+        case .sandstone:
+            // soft layers
+            for (k, y) in [rect.minY + 4.5, rect.minY + 8.5].enumerated() {
+                var band = Path()
+                band.move(to: CGPoint(x: rect.minX + 1, y: y))
+                band.addCurve(to: CGPoint(x: rect.maxX - 1, y: y + jitter(k)), control1: CGPoint(x: rect.midX - 6, y: y - 1.5),
+                              control2: CGPoint(x: rect.midX + 6, y: y + 1.5))
+                ctx.stroke(band, with: .color(color(0xA9814A, 0.55)), lineWidth: 0.9)
+            }
+            for k in 0..<5 {
+                let x = rect.minX + 3 + Double((seed + k * 7) % 25), y = rect.minY + 2 + Double((seed + k * 5) % 9)
+                ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1, height: 1)), with: .color(color(0x8C6A3A, 0.6)))
+            }
+        case .ice:
+            var shine = Path()
+            shine.move(to: CGPoint(x: rect.minX + 5, y: rect.maxY - 1))
+            shine.addLine(to: CGPoint(x: rect.minX + 10, y: rect.minY + 1))
+            shine.move(to: CGPoint(x: rect.minX + 10, y: rect.maxY - 1))
+            shine.addLine(to: CGPoint(x: rect.minX + 13, y: rect.minY + 3))
+            ctx.stroke(shine, with: .color(.white.opacity(0.75)), lineWidth: 1)
+            // frost along the bottom
+            var frost = Path()
+            for k in 0..<9 {
+                let x = rect.minX + 2 + Double(k) * 3.3, h = 1.2 + Double((seed + k * 5) % 3) * 0.7
+                frost.addRoundedRect(in: CGRect(x: x, y: rect.maxY - h - 0.5, width: 2.6, height: h), cornerSize: CGSize(width: 1, height: 1))
+            }
+            ctx.fill(frost, with: .color(.white.opacity(0.7)))
+            ctx.stroke(Path(roundedRect: rect, cornerRadius: 3), with: .color(color(0xF2FBFF)), lineWidth: 1)
+        case .stone:
+            // dressed blocks: straight mortar grooves, each with a light edge
+            let split = rect.minX + rect.width * (0.5 + 0.2 * jitter(1))
+            var grooves = Path()
+            grooves.move(to: CGPoint(x: split, y: rect.minY + 1)); grooves.addLine(to: CGPoint(x: split, y: rect.maxY - 1))
+            var edges = Path()
+            edges.move(to: CGPoint(x: split + 1, y: rect.minY + 1)); edges.addLine(to: CGPoint(x: split + 1, y: rect.maxY - 1))
+            ctx.stroke(grooves, with: .color(color(0x625A4E, 0.8)), lineWidth: 1.4)
+            ctx.stroke(edges, with: .color(color(0xC2B8A6, 0.5)), lineWidth: 0.6)
+            for k in 0..<4 {
+                let x = rect.minX + 3 + Double((seed + k * 11) % 26), y = rect.minY + 2 + Double((seed + k * 3) % 8)
+                ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1.4, height: 1.4)), with: .color(color(0xB5AB9A, 0.8)))
+            }
+            ctx.stroke(Path(roundedRect: rect, cornerRadius: 3), with: .color(.black.opacity(0.3)), lineWidth: 0.8)
+        default:
+            // marble veins
+            var vein = Path()
+            vein.move(to: CGPoint(x: rect.minX + 2, y: rect.minY + 3 + 3 * (jitter(1) + 0.5)))
+            vein.addCurve(to: CGPoint(x: rect.maxX - 2, y: rect.maxY - 2), control1: CGPoint(x: rect.midX - 4, y: rect.maxY),
+                          control2: CGPoint(x: rect.midX + 2, y: rect.minY))
+            vein.move(to: CGPoint(x: rect.midX + 3 * jitter(2), y: rect.minY + 1))
+            vein.addQuadCurve(to: CGPoint(x: rect.midX + 9, y: rect.maxY - 1), control: CGPoint(x: rect.midX + 1, y: rect.midY))
+            ctx.stroke(vein, with: .color(color(0x9A958C, 0.75)), lineWidth: 0.7)
+            ctx.stroke(Path(roundedRect: rect, cornerRadius: 3), with: .color(color(0xB8B2A6, 0.6)), lineWidth: 0.7)
+        }
+
+        // the damage: more cracks (and on stone and sandstone, chipped corners) with each hit taken
+        let taken = b.kind.hits - b.hits
+        guard taken > 0 else { return }
+        let ice = b.kind == .ice
+        let crackColor: Color = ice ? .white.opacity(0.95) : .black.opacity(b.kind == .marble ? 0.5 : 0.7)
+        var crack = Path()
+        let hit = CGPoint(x: rect.midX + jitter(3) * 14, y: rect.midY + jitter(4) * 4)
+        let arms = ice ? 3 + 2 * taken : 1 + taken
+        for k in 0..<arms {
+            let a = Double(k) / Double(arms) * 2 * .pi + jitter(k + 5) * 1.2
+            let len = (ice ? 9.0 : 7.0) + Double(taken) * 3
+            let mid = CGPoint(x: hit.x + cos(a) * len * 0.5 + jitter(k + 9) * 3, y: hit.y + sin(a) * len * 0.3)
+            crack.move(to: hit)
+            crack.addLine(to: mid)
+            crack.addLine(to: CGPoint(x: hit.x + cos(a) * len, y: hit.y + sin(a) * len * 0.55))
+        }
+        var l = ctx
+        l.clip(to: Path(roundedRect: rect, cornerRadius: 3))
+        if ice {
+            // a frosted bruise round the hit, then bright cracks with a dark edge
+            l.fill(Path(ellipseIn: CGRect(x: hit.x - 4, y: hit.y - 3, width: 8, height: 6)), with: .color(.white.opacity(0.35 + 0.2 * Double(taken))))
+            l.stroke(crack, with: .color(color(0x3C7FA6, 0.5)), lineWidth: 1.5)
+        }
+        l.stroke(crack, with: .color(crackColor), lineWidth: ice ? 0.7 : b.kind == .marble ? 0.8 : 1)
+        if !ice && b.kind != .marble {
+            // chips knocked off the corners
+            let corners = [(rect.minX, rect.minY, 1.0, 1.0), (rect.maxX, rect.maxY, -1.0, -1.0), (rect.maxX, rect.minY, -1.0, 1.0)]
+            for (x, y, sx, sy) in corners.prefix(taken) {
+                var chip = Path()
+                chip.move(to: CGPoint(x: x, y: y))
+                chip.addLine(to: CGPoint(x: x + sx * 5, y: y))
+                chip.addLine(to: CGPoint(x: x, y: y + sy * 4))
+                chip.closeSubpath()
+                l.fill(chip, with: .color(bg))
+            }
+        }
     }
 
     private static func flash(_ ctx: inout GraphicsContext, _ shape: Path, _ b: SmashBrick) {
@@ -323,6 +468,50 @@ enum SmashDraw {
             l.fill(Path(CGRect(x: rect.minX - gap, y: rect.minY, width: rect.width / 2, height: rect.height)), with: .color(color(main)))
             l.fill(Path(CGRect(x: rect.midX + gap, y: rect.minY, width: rect.width / 2, height: rect.height)), with: .color(color(main)))
             l.fill(Path(CGRect(x: rect.midX - 1, y: rect.minY - 2, width: 2, height: rect.height + 4)), with: .color(color(0xFFF6C2)))
+        case .spark:
+            // flares white-hot, then shrinks to a fizzing point
+            let s = t < 0.3 ? 1 + t : 1.3 * (1 - (t - 0.3) / 0.7)
+            l.fill(Path(roundedRect: scaled(rect, sx: s, sy: s), cornerRadius: 3), with: .color(color(t < 0.3 ? 0xFFF2B0 : 0xFF8A1F)))
+            l.fill(Path(ellipseIn: CGRect(x: b.cx - 6 * s, y: b.cy - 6 * s, width: 12 * s, height: 12 * s)), with: .color(.white))
+        case .staticTV:
+            tvStatic(&ctx, rect: rect, f: f)
+        }
+    }
+
+    /// A brick turning into TV static: snow that flickers, then the picture shuts off to a bright
+    /// line and a dot, like an old set switched off.
+    private static func tvStatic(_ ctx: inout GraphicsContext, rect: CGRect, f: SmashEngine.Fade) {
+        let t = f.t
+        let frame = Int(f.age * 40)
+        let seed = f.brick.row * 131 + f.brick.col * 17
+        func noise(_ a: Int, _ b: Int) -> Int {
+            var h = UInt32(truncatingIfNeeded: a &* 73856093 ^ b &* 19349663 ^ (frame + seed) &* 83492791)
+            h ^= h >> 13; h = h &* 0x5BD1E995; h ^= h >> 15
+            return Int(h % 4)
+        }
+        if t < 0.72 {
+            // snow, in four greys, with a rolling band and a flicker every other frame
+            var l = ctx
+            l.opacity = frame % 3 == 1 ? 0.55 : 1
+            let cell = 2.0
+            let cols = Int(rect.width / cell), rows = Int(rect.height / cell)
+            var greys = [Path](repeating: Path(), count: 4)
+            for r in 0..<rows {
+                for c in 0..<cols {
+                    greys[noise(c, r)].addRect(CGRect(x: rect.minX + Double(c) * cell, y: rect.minY + Double(r) * cell, width: cell, height: cell))
+                }
+            }
+            for (k, shade) in [0.08, 0.35, 0.65, 0.95].enumerated() { l.fill(greys[k], with: .color(Color(white: shade))) }
+            let bandY = rect.minY + (Double(frame % 8) / 8) * rect.height
+            l.fill(Path(CGRect(x: rect.minX, y: bandY, width: rect.width, height: 2)), with: .color(.white.opacity(0.45)))
+            l.stroke(Path(roundedRect: rect, cornerRadius: 2), with: .color(color(0xB9A6FF, 0.5)), lineWidth: 0.8)
+        } else {
+            // switched off: squeezed to a line, then a dot
+            let u = (t - 0.72) / 0.28
+            let h = max(0.8, rect.height * (1 - u * 3))
+            let w = u < 0.35 ? rect.width : rect.width * max(0.06, 1 - (u - 0.35) / 0.65)
+            ctx.fill(Path(roundedRect: CGRect(x: rect.midX - w / 2, y: rect.midY - h / 2, width: w, height: h), cornerRadius: h / 2),
+                     with: .color(.white.opacity(1 - u * 0.6)))
         }
     }
 

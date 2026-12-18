@@ -108,6 +108,8 @@ final class SmashModel {
     private(set) var phase: SmashEngine.Phase = .ready
     private(set) var powers: [SmashPickup] = []
     private(set) var canLoop = false
+    /// The field has faded to dark after a clear (or wasn't cleared): the result card can show.
+    private(set) var endFaded = true
     /// Whole seconds left on each timed power-up or ball, for the chips beside the field.
     private(set) var powerTimes: [SmashPickup: Int] = [:]
 
@@ -290,6 +292,10 @@ final class SmashModel {
             if auto { autoplay(e) }
             e.advance(dt)
             handle(e)
+        } else if !paused && e.phase == .cleared {
+            // the last bricks finish breaking as the field fades to dark
+            e.advance(dt)
+            e.events.removeAll()
         } else {
             e.advance(0)
         }
@@ -315,6 +321,8 @@ final class SmashModel {
         let p = e.activePickups
         if powers != p { powers = p }
         if canLoop != e.canTap { canLoop = e.canTap }
+        let faded = e.phase != .cleared || e.clearedAge >= SmashDraw.fadeOut
+        if endFaded != faded { endFaded = faded }
         var times: [SmashPickup: Int] = [:]
         for item in p {
             switch item {
@@ -354,6 +362,10 @@ final class SmashModel {
             case .ballLost:
                 SmashSound.play(.lost, on: soundOn); SmashSound.buzz(.lost)
                 save()
+            case .chip(let m): SmashSound.play(.chip(m), on: soundOn)
+            case .rubble(let m): SmashSound.play(.rubble(m), on: soundOn)
+            case .fizz: SmashSound.play(.fizz, on: soundOn)
+            case .tvStatic: SmashSound.play(.tvStatic, on: soundOn)
             case .cleared: finish(e, cleared: true)
             case .over: finish(e, cleared: false)
             }
