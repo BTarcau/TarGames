@@ -203,6 +203,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = BeeKingdom.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = BeeKingdomMac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = T5C5GL2LW4;
 				CURRENT_PROJECT_VERSION = 15;
@@ -240,6 +241,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = BeeKingdom.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = BeeKingdomMac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = T5C5GL2LW4;
 				CURRENT_PROJECT_VERSION = 15;
