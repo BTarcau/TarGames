@@ -267,8 +267,8 @@ private struct GlassBottomBar: View {
 
 // MARK: - The pieces in your hand
 
-/// The pieces that fit somewhere now, as glass you can pick up. Pieces that fit nowhere are
-/// counted underneath rather than shown as choices.
+/// Every piece still in hand, in its usual place. Pieces that fit somewhere now are glass you can
+/// pick up; pieces that fit nowhere stay in the tray, grayed out, so you can see what you still hold.
 private struct GlassTray: View {
     let model: GlassModel
     let player: Int
@@ -276,27 +276,26 @@ private struct GlassTray: View {
     var body: some View {
         let (playable, stuck) = model.tray(for: player)
         let tint = model.tint(player)
-        VStack(alignment: .leading, spacing: 8) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 8)], spacing: 8) {
-                ForEach(playable, id: \.self) { p in
-                    let on = model.held?.piece == p
-                    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    Button { model.pick(p) } label: {
-                        GlassPieceView(cells: GlassPiece.all[p].orientations[0], tint: tint, unit: 11)
-                            .frame(width: 62, height: 62)
-                            .contentShape(shape)
-                    }
-                    .buttonStyle(.plain)
-                    .glassPane(on ? tint : nil, strength: 0.3, in: shape, interactive: true)
-                    .overlay(shape.strokeBorder(on ? tint : .clear, lineWidth: 2))
-                    .accessibilityLabel("Piece of \(GlassPiece.all[p].size) square\(GlassPiece.all[p].size == 1 ? "" : "s")")
-                    .accessibilityAddTraits(on ? .isSelected : [])
+        let open = Set(playable)
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 8)], spacing: 8) {
+            ForEach((playable + stuck).sorted(), id: \.self) { p in
+                let on = model.held?.piece == p
+                let fits = open.contains(p)
+                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+                let name = "Piece of \(GlassPiece.all[p].size) square\(GlassPiece.all[p].size == 1 ? "" : "s")"
+                Button { model.pick(p) } label: {
+                    GlassPieceView(cells: GlassPiece.all[p].orientations[0], tint: tint, unit: 11)
+                        .saturation(fits ? 1 : 0)
+                        .opacity(fits ? 1 : 0.35)
+                        .frame(width: 62, height: 62)
+                        .contentShape(shape)
                 }
-            }
-            if !stuck.isEmpty {
-                let squares = stuck.reduce(0) { $0 + GlassPiece.all[$1].size }
-                Text("\(stuck.count) piece\(stuck.count == 1 ? "" : "s") (\(squares) square\(squares == 1 ? "" : "s")) can't fit anywhere right now.")
-                    .font(.caption).foregroundStyle(TGTheme.muted)
+                .buttonStyle(.plain)
+                .disabled(!fits)
+                .glassPane(on ? tint : nil, strength: 0.3, in: shape, interactive: fits)
+                .overlay(shape.strokeBorder(on ? tint : .clear, lineWidth: 2))
+                .accessibilityLabel(fits ? name : "\(name), can't fit anywhere now")
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }
