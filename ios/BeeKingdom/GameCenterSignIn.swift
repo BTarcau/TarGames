@@ -38,7 +38,8 @@ enum GameCenterSignIn {
         guard let matches = try? await GKTurnBasedMatch.loadMatches(), !matches.isEmpty else { return }
         let me = GKLocalPlayer.local.gamePlayerID
         for match in matches {
-            guard let data = match.matchData, !data.isEmpty, OnlineMatch.isOlderThanWatchServer(data) else { continue }
+            guard let data = match.matchData, !data.isEmpty, !GlassOnlineMatch.isGlass(data),
+                  OnlineMatch.isOlderThanWatchServer(data) else { continue }
             do {
                 if match.status != .ended,
                    let mine = match.participants.first(where: { $0.player?.gamePlayerID == me }),

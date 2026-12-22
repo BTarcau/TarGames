@@ -99,11 +99,12 @@ final class OnlineHub {
         do {
             let loaded = try await transport.loadMatches()
             let removed = Self.removed
-            for r in loaded where !removed.contains(r.id) {
+            // Glass Points games share the Game Center list; they're GlassOnline's
+            for r in loaded where !removed.contains(r.id) && !GlassOnlineMatch.isGlass(r.data) {
                 if let g = games.first(where: { $0.id == r.id }) { if !g.sending { g.update(r) } } else { add(r) }
             }
             // Gone from Game Center (removed on another device, say).
-            let ids = Set(loaded.map(\.id))
+            let ids = Set(loaded.filter { !GlassOnlineMatch.isGlass($0.data) }.map(\.id))
             games.removeAll { !ids.contains($0.id) && $0 !== open }
             problem = nil
         } catch {
@@ -125,7 +126,7 @@ final class OnlineHub {
             Task { await refresh() }
             return
         }
-        if Self.removed.contains(record.id) { return }
+        if Self.removed.contains(record.id) || GlassOnlineMatch.isGlass(record.data) { return }
         let wasMyTurn = games.first(where: { $0.id == record.id })?.record.isLocalTurn ?? false
         if case .updated(_, let becameActive) = event, !becameActive, record.isLocalTurn, !wasMyTurn,
            !record.isOver, UIApplication.shared.applicationState != .active {

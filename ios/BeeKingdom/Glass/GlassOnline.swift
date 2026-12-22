@@ -1,0 +1,182 @@
+import SwiftUI
+
+// Glass Points online, through Game Center's turn-based matches (the same transport as Bee
+// Kingdom's, with a player group of its own so the two games never match players together).
+// People only, 2 to 4: computers play only in games on one phone. The phone holding the turn
+// replays the match, plays, and passes the turn to whoever plays next; Game Center keeps the game
+// between turns, sends the notifications, and passes a turn on after 48 hours (that player is
+// then out). See GlassOnlineMatch for what's saved.
+//
+// Testing in the simulator: start the app with -localOnline [Name] (as for Bee Kingdom) and the
+// games go through a folder on the Mac instead; ios/glass-online-peer.swift plays the other seats.
+
+@MainActor @Observable
+final class GlassOnline {
+    static let shared = GlassOnline()
+
+    let transport: MatchTransport
+    /// This player's Glass Points games, the ones waiting on them first.
+    private(set) var games: [MatchRecord] = []
+    private(set) var loading = false
+    private(set) var problem: String?
+    /// Told when a game changes (a turn arrived, someone joined or left).
+    var onUpdate: ((MatchRecord) -> Void)?
+    private var started = false
+
+    private init() {
+        #if DEBUG && targetEnvironment(simulator)
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-localOnline") {
+            let name = i + 1 < args.count && !args[i + 1].hasPrefix("-") ? args[i + 1] : UIDevice.current.name
+            transport = LocalTransport(playerName: name)
+            return
+        }
+        #endif
+        transport = GameCenterTransport()
+    }
+
+    var isSignedIn: Bool { transport.isSignedIn }
+    var canInvite: Bool { transport.canInvite }
+
+    /// Game Center's player group for a game of this many: Glass Points' own ("GL" and the count).
+    static func group(players: Int) -> Int { 0x474C00 + players }
+
+    func start() async {
+        guard !started else { return }
+        started = true
+        await transport.signIn()
+        Task { [weak self] in
+            guard let events = self?.transport.events else { return }
+            for await event in events { self?.handle(event) }
+        }
+        await refresh()
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
+                await self?.refresh()
+            }
+        }
+    }
+
+    func refresh() async {
+        guard transport.isSignedIn else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let all = try await transport.loadMatches()
+            games = all.filter { GlassOnlineMatch.isGlass($0.data) }
+            sort()
+            problem = nil
+            for g in games { onUpdate?(g) }
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
+    private func handle(_ event: MatchEvent) {
+        switch event {
+        case .signedIn:
+            Task { await refresh() }
+        case .updated(let r, _), .ended(let r), .opened(let r):
+            guard GlassOnlineMatch.isGlass(r.data) else { return }
+            keep(r)
+            onUpdate?(r)
+        }
+    }
+
+    private func keep(_ r: MatchRecord) {
+        if let i = games.firstIndex(where: { $0.id == r.id }) { games[i] = r } else { games.append(r) }
+        sort()
+    }
+
+    private func sort() {
+        games.sort { a, b in
+            func rank(_ r: MatchRecord) -> Int { r.isOver ? 2 : r.isLocalTurn ? 0 : 1 }
+            if rank(a) != rank(b) { return rank(a) < rank(b) }
+            let ta = a.participants.compactMap(\.lastTurn).max() ?? .distantPast
+            let tb = b.participants.compactMap(\.lastTurn).max() ?? .distantPast
+            return ta > tb
+        }
+    }
+
+    var yourTurns: Int { games.filter { $0.isLocalTurn && !$0.isOver }.count }
+
+    // MARK: Starting
+
+    /// Finds players through Game Center: a game someone else started that's waiting for a
+    /// player, or a new one this phone starts and plays first in.
+    func findPlayers(_ players: Int) async throws -> MatchRecord {
+        let r = try await transport.findMatch(players: players, code: Self.group(players: players))
+        return try await claimed(r, players: players)
+    }
+
+    /// A match from Game Center's invite screen.
+    func invited(_ r: MatchRecord, players: Int) async throws -> MatchRecord {
+        try await claimed(r, players: players)
+    }
+
+    /// A brand-new match gets Glass Points' data at once, so it's never an empty match that
+    /// Bee Kingdom might take for one of its own.
+    private func claimed(_ r: MatchRecord, players: Int) async throws -> MatchRecord {
+        var r = r
+        if r.data.isEmpty, r.isLocalTurn {
+            let data = GlassOnlineMatch(players: max(2, min(4, r.participants.count))).encoded()
+            try await transport.save(data, in: r.id)
+            r.data = data
+        }
+        keep(r)
+        return r
+    }
+
+    // MARK: Turns
+
+    /// Sends the game on: to whoever plays next, or as finished.
+    func send(_ match: GlassOnlineMatch, game: GlassGame, in r: MatchRecord, mover: String) async throws -> MatchRecord {
+        let data = match.encoded()
+        var r = r
+        r.data = data
+        if game.isOver {
+            try await transport.end(data, in: r.id, winners: game.winners)
+            r.isOver = true
+            r.currentSeat = nil
+        } else {
+            try await transport.pass(data, in: r.id, to: game.turn, timeout: GlassOnlineMatch.turnLimit,
+                                     message: "\(mover) played. Your turn in Glass Points.")
+            r.currentSeat = game.turn
+        }
+        keep(r)
+        return r
+    }
+
+    func reload(_ id: String) async throws -> MatchRecord {
+        let r = try await transport.reload(id)
+        keep(r)
+        return r
+    }
+
+    /// Leaves a game still going: if this phone holds the turn, it's out and the turn goes on.
+    func leave(_ r: MatchRecord) async throws {
+        var nextSeat: Int?
+        var data: Data?
+        if r.isLocalTurn, let seat = r.localSeat, var m = try? GlassOnlineMatch.decoded(r.data), var game = m.replay() {
+            m.steps.append(.out(seat))
+            game.resign(seat)
+            data = m.encoded()
+            nextSeat = game.isOver ? nil : game.turn
+        }
+        try await transport.quit(r.id, data: data, nextSeat: nextSeat)
+        try? await transport.remove(r.id)
+        games.removeAll { $0.id == r.id }
+    }
+
+    /// Takes a finished game off the list.
+    func remove(_ r: MatchRecord) async throws {
+        try await transport.remove(r.id)
+        games.removeAll { $0.id == r.id }
+    }
+
+    func inviteScreen(players: Int, onMatch: @escaping (MatchRecord) -> Void, onCancel: @escaping () -> Void) -> UIViewController? {
+        guard let gc = transport as? GameCenterTransport else { return nil }
+        return gc.inviteScreen(players: players, message: "Come play Glass Points with me!",
+                               group: Self.group(players: players), onMatch: onMatch, onCancel: onCancel)
+    }
+}

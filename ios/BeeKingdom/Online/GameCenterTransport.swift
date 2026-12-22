@@ -92,11 +92,14 @@ final class GameCenterTransport: NSObject, MatchTransport, GKLocalPlayerListener
     }
 
     /// Game Center's own screen for inviting friends (by name, or through Messages).
-    func inviteScreen(players: Int, onMatch: @escaping (MatchRecord) -> Void, onCancel: @escaping () -> Void) -> UIViewController {
+    /// `group` keeps one game's players apart from another's (Glass Points uses its own).
+    func inviteScreen(players: Int, message: String = "Come play Bee Kingdom with me!", group: Int? = nil,
+                      onMatch: @escaping (MatchRecord) -> Void, onCancel: @escaping () -> Void) -> UIViewController {
         let request = GKMatchRequest()
         request.minPlayers = players
         request.maxPlayers = players
-        request.inviteMessage = "Come play Bee Kingdom with me!"
+        request.inviteMessage = message
+        if let group { request.playerGroup = group }
         let vc = GKTurnBasedMatchmakerViewController(matchRequest: request)
         vc.showExistingMatches = false
         let delegate = InviteDelegate(onMatch: { [weak self] m in
