@@ -32,6 +32,9 @@ struct TGSettingsScreen: View {
                 if websSolved > 0 {
                     section("Webs") { startOver }
                 }
+                Text(build).font(.footnote).foregroundStyle(TGTheme.muted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 6)
             }
             .padding(20)
             .frame(maxWidth: 560)
@@ -50,6 +53,14 @@ struct TGSettingsScreen: View {
         } message: {
             Text(warning)
         }
+    }
+
+    /// The build that is running, read from the app itself, so it is right in every build.
+    private var build: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        let number = info?["CFBundleVersion"] as? String ?? ""
+        return "TarGames \(version), build \(number)"
     }
 
     private var warning: String {
