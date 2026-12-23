@@ -13,29 +13,36 @@ struct TrailBoardView: View {
 
     var body: some View {
         let g = model.game
+        let plain = TrailTheme.plain
         ZStack {
-            Canvas { context, size in
-                if let g { Self.drawGround(g, dark: scheme == .dark, in: &context, size: size) }
-            }
-            if let g, !g.path.isEmpty {
-                TrailWorm(cells: g.path, columns: g.N, filled: CGFloat(g.path.count))
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: g.path.count)
-            }
-            Canvas { context, size in
-                if let g { Self.drawNumbers(g, in: &context, size: size) }
+            if plain {
+                Canvas { context, size in
+                    if let g { Self.drawPlain(g, in: &context, size: size) }
+                }
+            } else {
+                Canvas { context, size in
+                    if let g { Self.drawGround(g, dark: scheme == .dark, in: &context, size: size) }
+                }
+                if let g, !g.path.isEmpty {
+                    TrailWorm(cells: g.path, columns: g.N, filled: CGFloat(g.path.count))
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: g.path.count)
+                }
+                Canvas { context, size in
+                    if let g { Self.drawNumbers(g, in: &context, size: size) }
+                }
             }
         }
         .overlay { TrailTouchSurface(model: model) }
-        .padding(4)
-        .background(Theme.Card.trackLine)
+        .padding(plain ? 2 : 4)
+        .background(plain ? TGTheme.paper : Theme.Card.trackLine)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0x3a2716), lineWidth: 2))
-        .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(plain ? TGTheme.lineStrong : Color(hex: 0x3a2716), lineWidth: 2))
+        .shadow(color: .black.opacity(plain ? 0 : 0.4), radius: 6, y: 3)
         .aspectRatio(1, contentMode: .fit)
         .accessibilityElement()
         .accessibilityLabel(g.map { "Trail board, \($0.path.count) of \($0.cells) squares filled" } ?? "Trail board")
         .accessibilityValue(g.map(Self.spoken) ?? "")
-        .accessibilityHint("Drag from the 1 through every square. With VoiceOver, use the actions to move the worm one square at a time.")
+        .accessibilityHint("Drag from the 1 through every square. With VoiceOver, use the actions to move one square at a time.")
         .accessibilityAction(named: "Move up") { announce(model.nudge(dx: 0, dy: -1)) }
         .accessibilityAction(named: "Move down") { announce(model.nudge(dx: 0, dy: 1)) }
         .accessibilityAction(named: "Move left") { announce(model.nudge(dx: -1, dy: 0)) }
@@ -52,7 +59,7 @@ struct TrailBoardView: View {
         func place(_ c: Int) -> String { "row \(c / g.N + 1), column \(c % g.N + 1)" }
         if g.done { return "Solved" }
         var parts: [String] = []
-        if let h = g.head { parts.append("The worm's head is at " + place(h)) } else { parts.append("No worm yet") }
+        if let h = g.head { parts.append((TrailTheme.plain ? "Trail ends at " : "The worm's head is at ") + place(h)) } else { parts.append(TrailTheme.plain ? "No trail yet" : "No worm yet") }
         let next = g.nextNumber
         if let c = g.nums.firstIndex(of: next) { parts.append("\(next) is at " + place(c)) }
         if let h = g.head {
@@ -61,9 +68,68 @@ struct TrailBoardView: View {
             let blocked = sides.filter { side in
                 side.2 && g.walls.contains { ($0[0] == h && $0[1] == side.1) || ($0[1] == h && $0[0] == side.1) }
             }.map(\.0)
-            if !blocked.isEmpty { parts.append("Twig " + blocked.joined(separator: " and ")) }
+            if !blocked.isEmpty { parts.append((TrailTheme.plain ? "Wall " : "Twig ") + blocked.joined(separator: " and ")) }
         }
         return parts.joined(separator: ". ")
+    }
+
+    /// The Classic look, drawn as the web draws its SVG (each square is 100 units): tinted squares,
+    /// a grid, walls, the trail as one thick line and the numbers on discs.
+    private static func drawPlain(_ g: TrailGame, in context: inout GraphicsContext, size: CGSize) {
+        let N = g.N, u = min(size.width, size.height) / CGFloat(N * 100)
+        func center(_ c: Int) -> CGPoint { CGPoint(x: (CGFloat(c % N) * 100 + 50) * u, y: (CGFloat(c / N) * 100 + 50) * u) }
+        let on = Set(g.path)
+        let trail = g.done ? TGTheme.good : TGTheme.accent
+
+        var filled = Path()
+        for c in g.path { filled.addRect(CGRect(x: CGFloat(c % N) * 100 * u, y: CGFloat(c / N) * 100 * u, width: 100 * u, height: 100 * u)) }
+        context.fill(filled, with: .color(g.done ? TGTheme.goodSoft : TGTheme.accentSoft))
+
+        var grid = Path()
+        for k in 1..<N {
+            let p = CGFloat(k) * 100 * u, full = CGFloat(N) * 100 * u
+            grid.move(to: CGPoint(x: p, y: 0)); grid.addLine(to: CGPoint(x: p, y: full))
+            grid.move(to: CGPoint(x: 0, y: p)); grid.addLine(to: CGPoint(x: full, y: p))
+        }
+        context.stroke(grid, with: .color(TGTheme.line), lineWidth: max(1, 2 * u))
+
+        // walls: the border line between squares a and b (a is above or left of b)
+        var walls = Path()
+        for w in g.walls where w.count == 2 {
+            let a = w[0], b = w[1], ar = CGFloat(a / N), ac = CGFloat(a % N)
+            if b == a + 1 {
+                walls.move(to: CGPoint(x: (ac + 1) * 100 * u, y: ar * 100 * u))
+                walls.addLine(to: CGPoint(x: (ac + 1) * 100 * u, y: (ar + 1) * 100 * u))
+            } else {
+                walls.move(to: CGPoint(x: ac * 100 * u, y: (ar + 1) * 100 * u))
+                walls.addLine(to: CGPoint(x: (ac + 1) * 100 * u, y: (ar + 1) * 100 * u))
+            }
+        }
+        context.stroke(walls, with: .color(TGTheme.ink), style: StrokeStyle(lineWidth: 12 * u, lineCap: .round))
+
+        if let first = g.path.first {
+            var line = Path()
+            line.move(to: center(first))
+            for c in g.path.dropFirst() { line.addLine(to: center(c)) }
+            if g.path.count == 1 { line.addLine(to: center(first)) }
+            var faint = context
+            faint.opacity = 0.9
+            faint.stroke(line, with: .color(trail), style: StrokeStyle(lineWidth: (N > 8 ? 40 : 44) * u, lineCap: .round, lineJoin: .round))
+        }
+        if let h = g.head, !g.done {
+            let p = center(h)
+            context.fill(Path(ellipseIn: CGRect(x: p.x - 16 * u, y: p.y - 16 * u, width: 32 * u, height: 32 * u)), with: .color(TGTheme.accent))
+        }
+
+        let next = g.nextNumber
+        for c in 0..<g.cells where g.nums[c] != 0 {
+            let p = center(c), hit = on.contains(c), isNext = !g.done && g.nums[c] == next
+            let disc = Path(ellipseIn: CGRect(x: p.x - 31 * u, y: p.y - 31 * u, width: 62 * u, height: 62 * u))
+            context.fill(disc, with: .color(hit ? trail : TGTheme.paper))
+            context.stroke(disc, with: .color(isNext ? TGTheme.gold : (hit ? trail : TGTheme.lineStrong)), lineWidth: (isNext ? 7 : 4) * u)
+            context.draw(Text("\(g.nums[c])").font(.system(size: 40 * u, weight: .bold)).foregroundStyle(hit ? TGTheme.onAccent : TGTheme.ink),
+                         at: p, anchor: .center)
+        }
     }
 
     /// The soil, the squares the worm has turned over, the grid and the twigs.

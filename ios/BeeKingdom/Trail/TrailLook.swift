@@ -1,29 +1,89 @@
 import SwiftUI
 import UIKit
 
-// Trail's look: an earthworm in fall soil, on Bee Kingdom's old-print paper and type (Theme, Fell).
+// Trail's looks (TrailSkin). The earthworm in fall soil is on Bee Kingdom's old-print paper and type (Theme, Fell).
 // The paintings live in design/trail and are cut out by design/make-trail-art.py.
 
-enum TrailTheme {
-    /// For times and counts: IM Fell's old numerals write 1 as an I.
-    static func digits(_ style: Font.TextStyle, _ weight: Font.Weight = .semibold) -> Font { .system(style, design: .serif).weight(weight) }
+/// The looks Trail can wear. The player picks one in Settings on the home screen (TGSettings.swift),
+/// which lists every case here: to add a look, add a case with its name and a line about it, then
+/// give it its colors, type, ground and board where `TrailSkin.current` is asked.
+enum TrailSkin: String, CaseIterable, Identifiable {
+    /// A painted earthworm in fall soil, on Bee Kingdom's paper and type.
+    case earthworm
+    /// The first look: a plain blue trail on a white board, as the web game has it.
+    case classic
 
-    static let bg = Theme.background
-    static let paper = Theme.panel
-    static let ink = Theme.ink
-    static let muted = Theme.muted
-    static let line = Theme.line
-    static let lineStrong = Color(light: 0x8a7245, dark: 0x8a7a58)
-    /// Maple-leaf russet.
-    static let accent = Color(light: 0x9a4420, dark: 0xe59a68)
-    static let onAccent = Theme.onAccent
-    /// Moss: solved.
-    static let good = Color(light: 0x4f6b2c, dark: 0xaac77e)
-    static let gold = Color(light: 0xc98a12, dark: 0xf0b94a)
-    static let goldSoft = Color(light: 0xf8e8bf, dark: 0x3b301a)
-    static let bad = Theme.expired
-    static let helped = Color(light: 0xb5581a, dark: 0xf59a4a)
-    static let onBadge = Color(light: 0xfcf7ea, dark: 0x1a1208)
+    static let key = "trail-skin"
+
+    /// The look chosen in Settings; the earthworm until one is chosen.
+    static var current: TrailSkin {
+        UserDefaults.standard.string(forKey: key).flatMap(TrailSkin.init(rawValue:)) ?? .earthworm
+    }
+
+    var id: String { rawValue }
+
+    /// Trail's tile on the home screen in this look.
+    var tile: String {
+        switch self {
+        case .earthworm: "TileTrail"
+        case .classic: "TileTrailClassic"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .earthworm: "Earthworm"
+        case .classic: "Classic"
+        }
+    }
+
+    var about: String {
+        switch self {
+        case .earthworm: "A painted worm in fall soil"
+        case .classic: "A plain blue trail"
+        }
+    }
+}
+
+/// Trail's colors, in the look that's chosen.
+enum TrailTheme {
+    static var plain: Bool { TrailSkin.current == .classic }
+
+    /// For times and counts: IM Fell's old numerals write 1 as an I.
+    static func digits(_ style: Font.TextStyle, _ weight: Font.Weight = .semibold) -> Font {
+        plain ? .system(style).weight(weight) : .system(style, design: .serif).weight(weight)
+    }
+
+    static var bg: Color { plain ? TGTheme.bg : Theme.background }
+    static var paper: Color { plain ? TGTheme.paper : Theme.panel }
+    static var ink: Color { plain ? TGTheme.ink : Theme.ink }
+    static var muted: Color { plain ? TGTheme.muted : Theme.muted }
+    static var line: Color { plain ? TGTheme.line : Theme.line }
+    static var lineStrong: Color { plain ? TGTheme.lineStrong : Color(light: 0x8a7245, dark: 0x8a7a58) }
+    /// Maple-leaf russet on the earthworm's paper.
+    static var accent: Color { plain ? TGTheme.accent : Color(light: 0x9a4420, dark: 0xe59a68) }
+    static var onAccent: Color { plain ? TGTheme.onAccent : Theme.onAccent }
+    /// Solved: moss on the earthworm's paper.
+    static var good: Color { plain ? TGTheme.good : Color(light: 0x4f6b2c, dark: 0xaac77e) }
+    static var gold: Color { plain ? TGTheme.gold : Color(light: 0xc98a12, dark: 0xf0b94a) }
+    static var goldSoft: Color { plain ? TGTheme.goldSoft : Color(light: 0xf8e8bf, dark: 0x3b301a) }
+    static var bad: Color { plain ? TGTheme.bad : Theme.expired }
+    static var helped: Color { plain ? TGTheme.helped : Color(light: 0xb5581a, dark: 0xf59a4a) }
+    static var onBadge: Color { plain ? TGTheme.onBadge : Color(light: 0xfcf7ea, dark: 0x1a1208) }
+}
+
+extension Font {
+    /// Trail's type in the look that's chosen: IM Fell for the earthworm, the system's for Classic.
+    static func trail(_ size: CGFloat, _ style: Font.TextStyle = .body) -> Font {
+        TrailTheme.plain ? .system(style) : .fell(size, style)
+    }
+    static func trailItalic(_ size: CGFloat, _ style: Font.TextStyle = .body) -> Font {
+        TrailTheme.plain ? .system(style) : .fellItalic(size, style)
+    }
+    static func trailCaps(_ size: CGFloat, _ style: Font.TextStyle = .headline) -> Font {
+        guard TrailTheme.plain else { return .fellCaps(size, style) }
+        return style == .largeTitle ? TGFont.display(size: 26, relativeTo: .title) : .system(style).weight(.semibold)
+    }
 }
 
 /// The forest floor behind every Trail screen: bare soil with fallen leaves around it.
@@ -31,10 +91,24 @@ struct TrailGround: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        if TrailTheme.plain {
+            TrailTheme.bg.ignoresSafeArea().accessibilityHidden(true)
+        } else {
+            painting
+        }
+    }
+
+    private var painting: some View {
         GeometryReader { box in
+            // the painting is tall, for a phone. On a screen that's wider than tall (the iPad) it
+            // is laid on its side, so the whole of it shows and it isn't blown up to fill the width
+            let sideways = box.size.width > box.size.height
             Image("TrailGround")
                 .resizable()
+                .interpolation(.high)
                 .scaledToFill()
+                .frame(width: sideways ? box.size.height : box.size.width, height: sideways ? box.size.width : box.size.height)
+                .rotationEffect(.degrees(sideways ? 90 : 0))
                 .frame(width: box.size.width, height: box.size.height)
                 .clipped()
         }
@@ -217,7 +291,7 @@ struct TrailPanel<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let title {
-                Text(title).font(.fellCaps(22, .headline)).foregroundStyle(TrailTheme.ink).accessibilityAddTraits(.isHeader)
+                Text(title).font(.trailCaps(22, .headline)).foregroundStyle(TrailTheme.ink).accessibilityAddTraits(.isHeader)
             }
             content
         }
@@ -233,7 +307,7 @@ extension View {
     func trailPaper(_ corner: CGFloat, line: Color = TrailTheme.line) -> some View {
         background {
             RoundedRectangle(cornerRadius: corner, style: .continuous).fill(TrailTheme.paper)
-                .shadow(color: .black.opacity(0.3), radius: 5, y: 3)
+                .shadow(color: .black.opacity(TrailTheme.plain ? 0 : 0.3), radius: 5, y: 3)
         }
         .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(line, lineWidth: 1))
     }
@@ -254,14 +328,14 @@ struct TrailHeader<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 Button(action: home) {
                     Label("TarGames", systemImage: "chevron.left")
-                        .font(.fell(16, .subheadline))
+                        .font(.trail(16, .subheadline))
                         .foregroundStyle(TrailTheme.muted)
                         .frame(minHeight: 28, alignment: .leading)
                         .contentShape(Rectangle().inset(by: -8))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back to TarGames")
-                Text(title).font(.fellCaps(34, .largeTitle)).foregroundStyle(TrailTheme.ink)
+                Text(title).font(.trailCaps(34, .largeTitle)).foregroundStyle(TrailTheme.ink)
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -281,7 +355,7 @@ struct TrailSeg<Value: Hashable>: View {
                 let on = option.value == selection
                 Button { selection = option.value } label: {
                     Text(option.label)
-                        .font(.fellCaps(18, .subheadline))
+                        .font(.trailCaps(18, .subheadline))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 36)
@@ -308,8 +382,8 @@ struct TrailBadge: View {
         HStack(spacing: 9) {
             TGMedal(ring: earned ? TrailTheme.gold : TrailTheme.line, star: TrailTheme.paper).frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 0) {
-                Text(name).font(.fellCaps(17, .subheadline)).foregroundStyle(earned ? TrailTheme.ink : TrailTheme.muted)
-                Text(detail).font(.fellItalic(15, .footnote)).foregroundStyle(TrailTheme.muted)
+                Text(name).font(.trailCaps(17, .subheadline)).foregroundStyle(earned ? TrailTheme.ink : TrailTheme.muted)
+                Text(detail).font(.trailItalic(15, .footnote)).foregroundStyle(TrailTheme.muted)
             }
             Spacer(minLength: 0)
         }

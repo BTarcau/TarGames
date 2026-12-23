@@ -189,9 +189,9 @@ final class GlassModel {
         if sending { return "Sending your move…" }
         let p = game.turn
         if r.participants.indices.contains(p), r.participants[p].playerID == nil {
-            return "Waiting for a player to join. Game Center is finding one."
+            return "Waiting for a player to join."
         }
-        return "\(name(p))'s turn. You'll get a notification when it's yours."
+        return "\(name(p))'s turn. You'll be notified."
     }
 
     // MARK: Setting up

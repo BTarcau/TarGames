@@ -12,7 +12,7 @@ m = int(S * 0.03)
 img = img.crop((m, m, S - m, S - m))
 # deepen everything darker than the paper around it, which is the ink and the web
 fine = img.filter(ImageFilter.MinFilter(3))
-img = Image.blend(img, fine, 0.6).resize((512, 512), Image.LANCZOS)
+img = Image.blend(img, fine, 0.6).resize((1024, 1024), Image.LANCZOS)
 
 out = os.path.join(here, "..", "ios", "BeeKingdom", "Assets.xcassets", "TileWebs.imageset")
 os.makedirs(out, exist_ok=True)

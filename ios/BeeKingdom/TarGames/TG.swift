@@ -274,7 +274,7 @@ enum TGGame: String, CaseIterable, Identifiable {
     var tile: String {
         switch self {
         case .sudoku: "TileSudoku"
-        case .trail: "TileTrail"
+        case .trail: TrailSkin.current.tile   // follows the theme chosen in Settings
         case .webs: "TileWebs"
         case .smash: "TileSmash"
         case .glass: "TileGlass"

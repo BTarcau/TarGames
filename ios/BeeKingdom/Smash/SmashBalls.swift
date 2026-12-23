@@ -164,7 +164,7 @@ struct MegaBall: SmashBallKind {
 struct PollenBall: SmashBallKind {
     let id = "pollen"
     let name = "Pollen ball"
-    let about = "Each time it leaves the paddle you get one tap, any time and anywhere: it loops and shoots off into the bricks. Lasts until you lose the ball or catch another ball power-up."
+    let about = "Tap once after each launch: it loops and shoots into the bricks. Lasts until you lose it or catch another ball."
     let symbol = "camera.macro"
     var duration: Double? { nil }
     var weight: Int { 8 }
@@ -280,7 +280,7 @@ struct PowerBall: SmashBallKind {
 struct PillBall: SmashBallKind {
     let id = "pill"
     let name = "Pill ball"
-    let about = "Tumbles end over end. Each hit clears the bricks in a circle around it, then it tumbles the other way. 12 s."
+    let about = "Tumbles end over end, clearing a circle of bricks with each hit. 12 s."
     let symbol = "capsule.fill"
     var duration: Double? { 12 }
     var weight: Int { 7 }

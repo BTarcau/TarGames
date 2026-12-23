@@ -91,26 +91,53 @@ private struct WebsHome: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                HStack {
-                    WebsBack(title: "TarGames", action: home)
-                    Spacer()
-                    WebsHelpButton(help: $help)
+        GeometryReader { box in
+            if TGPad.isWide(box.size) {
+                // an iPad on its side: the painting as tall as the screen, the levels beside it
+                let art = min(box.size.height - 48, box.size.width * 0.5)
+                HStack(spacing: 40) {
+                    WebsPainting().frame(width: art, height: art)
+                    VStack(spacing: 18) {
+                        title
+                        ForEach(WebsLevel.allCases) { level in row(level) }
+                    }
+                    .frame(maxWidth: 460)
+                    .tgPadText()
                 }
-                WebsPainting().frame(width: 240, height: 240)
-                VStack(spacing: 2) {
-                    Text("Webs").font(.fellCaps(46, .largeTitle)).foregroundStyle(Theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Find the words that hang together").font(.fellItalic(18)).foregroundStyle(Theme.muted)
+                .padding(.horizontal, 24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .top) { bar.padding(.horizontal, 18) }
+            } else {
+                ScrollView {
+                    VStack(spacing: 18) {
+                        bar
+                        WebsPainting().frame(width: 240, height: 240)
+                        title
+                        ForEach(WebsLevel.allCases) { level in row(level) }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 24)
+                    .readingWidth(520)
                 }
-                ForEach(WebsLevel.allCases) { level in row(level) }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 24)
-            .readingWidth(520)
         }
-        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var bar: some View {
+        HStack {
+            WebsBack(title: "TarGames", action: home)
+            Spacer()
+            WebsHelpButton(help: $help)
+        }
+    }
+
+    private var title: some View {
+        VStack(spacing: 2) {
+            Text("Webs").font(.fellCaps(46, .largeTitle)).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text("Find the words that hang together").font(.fellItalic(18)).foregroundStyle(Theme.muted)
+        }
     }
 
     private func row(_ level: WebsLevel) -> some View {
@@ -160,7 +187,7 @@ private struct WebsLevelScreen: View {
                     .buttonStyle(PaperButtonStyle(kind: .primary, fontSize: 20))
                 }
                 SectionLabel(title: "Webs", note: "\(model.solved(level)) of \(model.webs(level).count) solved")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 58, maximum: 76), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: TGPad.isPad ? 76 : 58, maximum: TGPad.isPad ? 96 : 76), spacing: 10)], spacing: 10) {
                     ForEach(model.open(level)) { web($0) }
                 }
                 if left > 0 {
@@ -170,7 +197,8 @@ private struct WebsLevelScreen: View {
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 24)
-            .readingWidth(520)
+            .readingWidth(TGPad.isPad ? 720 : 520)
+            .tgPadText()
         }
     }
 
@@ -204,49 +232,82 @@ private struct WebsPlay: View {
     @Binding var help: Bool
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 0) {
-                WebsBack(title: puzzle.level.name) { model.leave() }
-                Spacer()
-                Text(TGDay.clock(game.time)).font(.fell(18)).monospacedDigit().foregroundStyle(Theme.muted)
-                    .padding(.trailing, 6)
-                    .accessibilityLabel("Time \(TGDay.clock(game.time))")
-                Button { model.soundOn.toggle() } label: {
-                    Image(systemName: model.soundOn ? "speaker.wave.2" : "speaker.slash").foregroundStyle(Theme.muted)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
+        GeometryReader { room in
+            if TGPad.isWide(room.size) {
+                // an iPad on its side: the letters as tall as the screen, the clue and the rest beside them
+                let column = min(440, max(340, room.size.width * 0.34))
+                HStack(spacing: 28) {
+                    board(biggest: 130)
+                        .padding(.vertical, 14)
+                    VStack(spacing: 16) {
+                        bar
+                        clue
+                        readout.frame(height: 48)
+                        Spacer(minLength: 0)
+                        if game.done { WebsResult(model: model, puzzle: puzzle, game: game) } else { footer }
+                    }
+                    .frame(width: column)
+                    .padding(.bottom, 16)
+                    .tgPadText()
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sound")
-                .accessibilityValue(model.soundOn ? "on" : "off")
-                WebsHelpButton(help: $help)
+                .padding(.horizontal, 24)
+                .frame(maxWidth: .infinity)
+            } else {
+                VStack(spacing: 10) {
+                    bar
+                    clue
+                    readout.frame(height: 40)
+                    board(biggest: 84)
+                    if game.done { WebsResult(model: model, puzzle: puzzle, game: game) } else { footer }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
+                .readingWidth(620)
             }
-            VStack(spacing: 0) {
-                Text("Web \(model.number(puzzle))").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted)
-                Text(puzzle.clue).font(.fell(27, .title)).foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 14)
-            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-
-            readout.frame(height: 40)
-
-            GeometryReader { box in
-                let cell = min(box.size.width / CGFloat(puzzle.cols), box.size.height / CGFloat(puzzle.rows), 84)
-                WebsBoardView(model: model, puzzle: puzzle, game: game, cell: cell)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-
-            if game.done { WebsResult(model: model, puzzle: puzzle, game: game) } else { footer }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
-        .readingWidth(620)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var bar: some View {
+        HStack(spacing: 0) {
+            WebsBack(title: puzzle.level.name) { model.leave() }
+            Spacer()
+            Text(TGDay.clock(game.time)).font(.fell(18)).monospacedDigit().foregroundStyle(Theme.muted)
+                .padding(.trailing, 6)
+                .accessibilityLabel("Time \(TGDay.clock(game.time))")
+            Button { model.soundOn.toggle() } label: {
+                Image(systemName: model.soundOn ? "speaker.wave.2" : "speaker.slash").foregroundStyle(Theme.muted)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Sound")
+            .accessibilityValue(model.soundOn ? "on" : "off")
+            WebsHelpButton(help: $help)
+        }
+    }
+
+    private var clue: some View {
+        VStack(spacing: 0) {
+            Text("Web \(model.number(puzzle))").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted)
+            Text(puzzle.clue).font(.fell(27, .title)).foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// The letters, as big as fit the room, up to `biggest` points a letter.
+    private func board(biggest: CGFloat) -> some View {
+        GeometryReader { box in
+            let cell = min(box.size.width / CGFloat(puzzle.cols), box.size.height / CGFloat(puzzle.rows), biggest)
+            WebsBoardView(model: model, puzzle: puzzle, game: game, cell: cell)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 
     /// The word being picked, or what the last one was, or how far along the web is.
@@ -289,7 +350,7 @@ private struct WebsPlay: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(game.drops) \(game.drops == 1 ? "dewdrop" : "dewdrops"). Three buy a hint.")
             if !game.canHint {
-                Text(game.hint?.ordered == true ? "Follow the dotted thread" : "Other words earn dew; three drops buy a hint")
+                Text(game.hint?.ordered == true ? "Follow the dotted thread" : "Three dewdrops buy a hint")
                     .font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted)
                     .lineLimit(2).minimumScaleFactor(0.8)
             }
@@ -367,19 +428,19 @@ private struct WebsHelp: View {
                     Spacer()
                     PaperCloseButton { dismiss() }
                 }
-                rule("The threads", "Every web has a clue. Find the words that fit it: drag through touching letters, turning any way you like, corners too. Or tap the letters, then tap the last one again.") {
+                rule("The threads", "Find the words that fit the clue. Drag through touching letters, any direction, or tap them and tap the last one again.") {
                     swatch(WebsTheme.silk, WebsTheme.silkLine, "W")
                 }
-                rule("The bridge", "One word or phrase names the theme and runs from one side of the board to the other. It turns gold.") {
+                rule("The bridge", "One word names the theme and crosses the board side to side. It turns gold.") {
                     swatch(WebsTheme.bridge, WebsTheme.bridgeLine, "B")
                 }
-                rule("Every letter counts", "The words and the bridge use every letter once. No letter is left over.") {
+                rule("Every letter counts", "Every letter is used once.") {
                     WebsOrb(spokes: 10, rounds: 4, color: Theme.muted).frame(width: 40, height: 40)
                 }
-                rule("Dewdrops", "Any other word of four letters or more earns a dewdrop, and it may use letters from words you've found. Three drops buy a hint, which rings a word's letters. Three more show their order.") {
+                rule("Dewdrops", "Other words of four letters or more earn a dewdrop, even through found letters. Three buy a hint; three more show its order.") {
                     NectarDrop().fill(WebsTheme.dew).frame(width: 36, height: 36)
                 }
-                rule("Points", "Each web is worth 100, with up to 50 more for speed and 10 off for each hint, but never less than 50. Only your first solve counts. Your total goes on that level's leaderboard.") {
+                rule("Points", "100 a web, up to 50 more for speed, 10 off a hint. Only your first solve counts.") {
                     WebsSpider(size: 48)
                 }
                 Button { dismiss() } label: { Text("Start spinning").frame(maxWidth: .infinity) }
