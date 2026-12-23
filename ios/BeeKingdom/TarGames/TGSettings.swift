@@ -1,12 +1,15 @@
 import SwiftUI
 
 /// Settings, opened from the gear on the home screen: the choices that belong to the whole app
-/// or that a game keeps out of its own screens. For now, the look Trail wears.
+/// or that a game keeps out of its own screens: the look Trail wears, and starting Webs over.
 ///
 /// A new Trail look appears here by itself once it is a case of `TrailSkin` (TrailLook.swift).
 struct TGSettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(TrailSkin.key) private var trailSkin = TrailSkin.earthworm.rawValue
+    /// Webs solved, in all levels; with none, starting over isn't offered.
+    @State private var websSolved = 0
+    @State private var websReset = false
 
     var body: some View {
         ScrollView {
@@ -26,6 +29,9 @@ struct TGSettingsScreen: View {
                         }
                     }
                 }
+                if websSolved > 0 {
+                    section("Webs") { startOver }
+                }
             }
             .padding(20)
             .frame(maxWidth: 560)
@@ -34,6 +40,46 @@ struct TGSettingsScreen: View {
         }
         .background(TGTheme.bg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
+        .onAppear { websSolved = WebsProgress.solved }
+        .alert("Start Webs over?", isPresented: $websReset) {
+            Button("Start over", role: .destructive) {
+                WebsProgress.startOver()
+                websSolved = 0
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(warning)
+        }
+    }
+
+    private var warning: String {
+        var text = "Every web in Easy, Medium and Hard can be solved again. This won't change the leaderboards: they keep your best totals, and only move once new totals pass them."
+        if websSolved < WebsProgress.total {
+            text += " You've solved \(websSolved) of \(WebsProgress.total), so that progress is lost: you start again from the first webs with no points."
+        }
+        return text
+    }
+
+    private var startOver: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return Button { websReset = true } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Completed webs").font(.body.weight(.semibold)).foregroundStyle(TGTheme.ink)
+                    Text("\(websSolved) of \(WebsProgress.total) solved, all levels").font(.footnote).foregroundStyle(TGTheme.muted)
+                }
+                Spacer(minLength: 0)
+                Text("Start over").font(.body.weight(.semibold)).foregroundStyle(.red)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(TGTheme.paper, in: shape)
+            .overlay(shape.strokeBorder(TGTheme.line, lineWidth: 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Asks first")
     }
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {

@@ -269,7 +269,8 @@ final class WebsModel {
         guard !testing, GKLocalPlayer.local.isAuthenticated else { return }
         for level in WebsLevel.allCases where points(level) > 0 {
             do {
-                try await GKLeaderboard.submitScore(points(level), context: 0, player: GKLocalPlayer.local, leaderboardIDs: [level.leaderboardID])
+                // the context carries how many webs the total comes from, for the leaderboard to show
+                try await GKLeaderboard.submitScore(points(level), context: solved(level), player: GKLocalPlayer.local, leaderboardIDs: [level.leaderboardID])
             } catch {
                 print("Webs leaderboard: \(error.localizedDescription)")
             }
@@ -314,4 +315,26 @@ enum WebsHaptics {
     static func tick() { select.selectionChanged() }
     static func found() { soft.impactOccurred() }
     static func no() { note.notificationOccurred(.warning) }
+}
+
+/// Starting Webs over, from Settings on the home screen (TGSettings.swift), while Webs is shut.
+enum WebsProgress {
+    /// How many webs there are in all, read from webs.json.
+    static let total: Int = {
+        struct Only: Decodable { var id: String }
+        guard let url = Bundle.main.url(forResource: "webs", withExtension: "json"),
+              let all = try? JSONDecoder().decode([Only].self, from: Data(contentsOf: url)) else { return 0 }
+        return all.count
+    }()
+
+    static var solved: Int { (TGStore.get("webs-scores") as [String: WebsScore]? ?? [:]).count }
+
+    /// Forgets every solved web, in all three levels, so each can be solved, and scored, again.
+    /// Game Center keeps the best totals it was sent, so the leaderboards don't move until new
+    /// totals pass them.
+    static func startOver() {
+        let scores: [String: WebsScore] = TGStore.get("webs-scores") ?? [:]
+        for id in scores.keys { TGStore.remove("webs-g-" + id) }
+        TGStore.remove("webs-scores")
+    }
 }

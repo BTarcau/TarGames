@@ -193,7 +193,7 @@ private struct WebsLevelScreen: View {
                 if left > 0 {
                     Text("\(left) more open as you solve these.").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted)
                 }
-                WebsLeaders(level: level, points: model.points(level))
+                WebsLeaders(level: level, points: model.points(level), solved: model.solved(level))
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 24)

@@ -6,12 +6,16 @@ struct WebsLeaders: View {
     let level: WebsLevel
     /// This player's total, so the list is read again when it changes.
     let points: Int
+    /// How many of the level's webs this player has solved, for their own row when Game Center has no count.
+    let solved: Int
 
     struct Row: Identifiable, Sendable {
         var id: Int { rank }
         var rank: Int
         var name: String
         var points: Int
+        /// How many webs the points come from; 0 when the score was sent before the app kept count.
+        var webs: Int
         var me: Bool
     }
 
@@ -20,7 +24,7 @@ struct WebsLeaders: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(title: "\(level.name) leaderboard", note: "total points")
+            SectionLabel(title: "\(level.name) leaderboard", note: "webs solved · total points")
             if rows.isEmpty {
                 Text(note).font(.fellItalic(17)).foregroundStyle(Theme.muted)
             }
@@ -29,7 +33,14 @@ struct WebsLeaders: View {
                     Text("\(r.rank)").font(.fellItalic(17)).foregroundStyle(Theme.muted).frame(minWidth: 26, alignment: .leading)
                     Text(r.name).font(.fell(19)).foregroundStyle(r.me ? Theme.accent : Theme.ink).lineLimit(1)
                     Spacer(minLength: 8)
-                    Text("\(r.points)").font(.fell(19)).monospacedDigit().foregroundStyle(Theme.ink)
+                    // after a level is started over, the total on the board still comes from the old count
+                    let webs = r.webs > 0 ? r.webs : r.me ? solved : 0
+                    if webs > 0 {
+                        Text(webs == 1 ? "1 web" : "\(webs) webs").font(.fellItalic(17)).foregroundStyle(Theme.muted)
+                            .accessibilityLabel(webs == 1 ? "1 web solved," : "\(webs) webs solved,")
+                    }
+                    Text("\(r.points)").font(.fell(19)).monospacedDigit().foregroundStyle(Theme.ink).frame(minWidth: 52, alignment: .trailing)
+                        .accessibilityLabel("\(r.points) points")
                 }
                 .padding(.vertical, 5)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
@@ -58,7 +69,7 @@ struct WebsLeaders: View {
         let (mine, top, _) = try await board.loadEntries(for: .global, timeScope: .allTime, range: NSRange(location: 1, length: 25))
         let me = GKLocalPlayer.local.gamePlayerID
         func row(_ e: GKLeaderboard.Entry) -> Row {
-            Row(rank: e.rank, name: e.player.displayName, points: e.score, me: e.player.gamePlayerID == me)
+            Row(rank: e.rank, name: e.player.displayName, points: e.score, webs: e.context, me: e.player.gamePlayerID == me)
         }
         var out = top.map(row)
         if let mine, !out.contains(where: \.me) { out.append(row(mine)) }
