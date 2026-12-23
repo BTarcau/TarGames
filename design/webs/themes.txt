@@ -1,0 +1,40 @@
+# Webs: the themes. design/webs/make.sh lays each one out as a board.
+#
+# level | how sly the clue is, 0 (plain) to 5 (a pun or a twist) | clue | bridge | words
+#
+# The bridge names the theme and runs from one side of the board to the other. The letters of the
+# bridge and the words must fill the board exactly: easy 5x6 = 30, medium 6x7 = 42, hard 6x8 = 48.
+# Every word has 4 letters or more.
+
+easy | 0 | Eight-legged artist | SPIDER WEB | SILK THREAD WEAVER SPINS
+easy | 1 | Sweet home | BEEHIVE | HONEY QUEEN DRONE COMB BUZZ
+easy | 1 | Two by two | NOAHS ARK | RAIN DOVE FLOOD OLIVE BOAT
+easy | 1 | Rise and shine | BREAKFAST | EGGS TOAST BACON PANCAKE
+easy | 1 | In the beginning | CREATION | LIGHT EARTH STARS ANIMALS
+easy | 2 | A promise in the sky | RAINBOW | GREEN YELLOW ORANGE VIOLET
+easy | 2 | From sheep to throne | KING DAVID | SLING STONE HARP GOLIATH
+easy | 2 | Green thumbs welcome | GARDEN | SEEDS SPADE ROSE WATER BLOOM
+easy | 2 | No room at the inn | NATIVITY | MARY JOSEPH SHEPHERD STAR
+easy | 2 | A healthy centerpiece | FRUIT BOWL | APPLE PEACH GRAPE CHERRY
+
+medium | 1 | The dawn chorus | SONGBIRDS | ROBIN FINCH WREN SPARROW THRUSH ORIOLE
+medium | 1 | Joseph's line of work | CARPENTER | HAMMER CHISEL PLANE SAWDUST NAILS VISE
+medium | 1 | Roughing it | CAMPING TRIP | TENT LANTERN FIREWOOD SMORES HIKING
+medium | 2 | Four ways to tell it | THE GOSPELS | MATTHEW MARK LUKE JOHN MIRACLE SAVIOR
+medium | 2 | He took the wrong boat | RUNAWAY PROPHET | STORM WHALE SAILORS NINEVEH SHIP
+medium | 2 | Cousins of the lilies we consider | WILDFLOWER | DAISY POPPY CLOVER LUPINE YARROW FLAX
+medium | 2 | Please stand and open to... | HYMNBOOK | VERSE CHORUS MELODY ORGAN TENOR HARMONY
+medium | 3 | Loop the loop | KNITTING | YARN PURL STITCH NEEDLES SWEATER MITTEN
+medium | 3 | It takes a lot of culture | SOURDOUGH | STARTER FLOUR CRUST CRUMB WATER RISING
+medium | 3 | Check, please | BLACK AND WHITE | KNIGHT BISHOP QUEEN ROOK PAWN KING
+
+hard | 2 | Sixty-six in all | BOOKS OF THE BIBLE | GENESIS PSALMS ROMANS ESTHER PROVERBS
+hard | 2 | Seven laps and a shout | BATTLE OF JERICHO | JOSHUA TRUMPETS PRIESTS RAHAB MARCHED
+hard | 3 | Grown from within | FRUIT OF THE SPIRIT | LOVE KINDNESS PATIENCE FAITHFULNESS
+hard | 3 | Mouths closed overnight | THE LIONS DEN | DANIEL DARIUS PRAYER ANGEL DECREE FAITHFUL
+hard | 3 | Out on a limb | FAMILY TREE | ANCESTOR GRANDMA COUSIN NEPHEW ROOTS BRANCH
+hard | 4 | Grounds for celebration | COFFEEHOUSE | ESPRESSO LATTE MOCHA AMERICANO ROAST CREMA
+hard | 4 | Cold medalists | WINTER SPORTS | LUGE SKELETON BOBSLED SLALOM CURLING RINK
+hard | 4 | Four with plenty of pluck | STRING QUARTET | VIOLA CELLO VIOLIN ROSIN BRIDGE ENSEMBLE
+hard | 5 | He nailed it | REFORMATION | LUTHER THESES CALVIN GRACE FAITH SCRIPTURE
+hard | 5 | They work without a computer | WEB DESIGNERS | SPINNERET SPIRAL ANCHOR SILK FRAME SPOKES

@@ -173,11 +173,24 @@ final class TGToasts {
     }
 
     fileprivate(set) var toasts: [Toast] = []
+    /// Counts the bursts; `confettiOn` is true only while one is in the air, so a screen that's built
+    /// again later doesn't throw an old one.
     fileprivate(set) var confettiRun = 0
+    fileprivate(set) var confettiOn = false
 
     func achievement(_ name: String) { show(Toast(title: "Achievement unlocked", text: name, medal: true), for: 3.2) }
     func notice(_ title: String, _ text: String) { show(Toast(title: title, text: text, medal: false), for: 2.6) }
-    func confetti() { confettiRun += 1 }
+    func confetti() {
+        confettiRun += 1
+        confettiOn = true
+        let run = confettiRun
+        Task {
+            try? await Task.sleep(for: .seconds(2.7))
+            if confettiRun == run { confettiOn = false }
+        }
+    }
+    /// Clears any confetti still falling: the player has moved on.
+    func stopConfetti() { confettiOn = false }
 
     private func show(_ toast: Toast, for seconds: Double) {
         toasts.append(toast)
@@ -201,7 +214,7 @@ private struct TGOverlays: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                if model.confettiRun > 0, !reduceMotion {
+                if model.confettiOn, !reduceMotion {
                     TGConfetti().id(model.confettiRun).allowsHitTesting(false).ignoresSafeArea()
                 }
             }
@@ -230,6 +243,7 @@ private struct TGOverlays: ViewModifier {
                 .animation(.spring(duration: 0.35, bounce: 0.3), value: model.toasts)
                 .allowsHitTesting(false)
             }
+            .onDisappear { model.stopConfetti() }
     }
 }
 
