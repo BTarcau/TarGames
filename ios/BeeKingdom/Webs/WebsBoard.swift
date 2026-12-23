@@ -56,9 +56,9 @@ struct WebsBoardView: View {
     private func tile(_ c: Int, _ letter: String, owner: WebsWord?, ringed: Bool, first: Bool) -> some View {
         let picked = model.path.contains(c) || model.pressed == c
         let bridge = owner == puzzle.bridge
-        let fill: Color = owner != nil ? (bridge ? WebsTheme.bridge : WebsTheme.silk) : picked ? Theme.accent : Theme.panel
+        let fill: Color = picked ? Theme.accent : owner != nil ? (bridge ? WebsTheme.bridge : WebsTheme.silk) : Theme.panel
         let edge: Color = owner != nil ? (bridge ? WebsTheme.bridgeLine : WebsTheme.silkLine) : ringed ? WebsTheme.hint : Theme.line
-        let ink: Color = owner != nil ? (bridge ? Theme.Card.ink : Theme.ink) : picked ? Theme.onAccent : Theme.ink
+        let ink: Color = picked ? Theme.onAccent : owner != nil ? (bridge ? Theme.Card.ink : Theme.ink) : Theme.ink
         return ZStack {
             Circle().fill(fill)
             Circle().strokeBorder(edge, style: StrokeStyle(lineWidth: ringed ? 3 : 1.2, dash: ringed && !first ? [5, 3.5] : []))
@@ -71,8 +71,8 @@ struct WebsBoardView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(letter)
         .accessibilityValue(spoken(c, owner: owner, ringed: ringed))
-        .accessibilityHint(owner == nil && !game.done ? (model.path.last == c && model.path.count > 1 ? "Finishes the word" : "Adds this letter") : "")
-        .accessibilityAddTraits(owner == nil && !game.done ? .isButton : [])
+        .accessibilityHint(!game.done ? (model.path.last == c && model.path.count > 1 ? "Finishes the word" : "Adds this letter") : "")
+        .accessibilityAddTraits(!game.done ? .isButton : [])
         .accessibilityAction { model.tap(c) }
     }
 

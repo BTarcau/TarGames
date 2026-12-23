@@ -376,7 +376,7 @@ private struct WebsHelp: View {
                 rule("Every letter counts", "The words and the bridge use every letter once. No letter is left over.") {
                     WebsOrb(spokes: 10, rounds: 4, color: Theme.muted).frame(width: 40, height: 40)
                 }
-                rule("Dewdrops", "Any other word of four letters or more earns a dewdrop. Three drops buy a hint, which rings a word's letters. Three more show their order.") {
+                rule("Dewdrops", "Any other word of four letters or more earns a dewdrop, and it may use letters from words you've found. Three drops buy a hint, which rings a word's letters. Three more show their order.") {
                     NectarDrop().fill(WebsTheme.dew).frame(width: 36, height: 36)
                 }
                 rule("Points", "Each web is worth 100, with up to 50 more for speed and 10 off for each hint, but never less than 50. Only your first solve counts. Your total goes on that level's leaderboard.") {

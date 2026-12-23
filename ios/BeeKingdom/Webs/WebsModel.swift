@@ -131,11 +131,6 @@ final class WebsModel {
 
     // MARK: Picking letters: drag through them, or tap them one by one
 
-    var used: Set<Int> {
-        guard let puzzle, let game else { return [] }
-        return game.used(in: puzzle)
-    }
-
     var traced: String {
         guard let puzzle else { return "" }
         let letters = Array(puzzle.letters)
@@ -145,7 +140,7 @@ final class WebsModel {
     func down(_ c: Int?) {
         dragging = false
         pressed = nil
-        guard game?.done == false, let c, !used.contains(c) else { return }
+        guard game?.done == false, let c else { return }
         pressed = c
         note = nil
         WebsHaptics.tick()
@@ -161,7 +156,7 @@ final class WebsModel {
         if path.count >= 2, c == path[path.count - 2] {
             path.removeLast()
             WebsHaptics.tick()
-        } else if !path.contains(c), !used.contains(c), let last = path.last, puzzle.grid.touching(last, c) {
+        } else if !path.contains(c), let last = path.last, puzzle.grid.touching(last, c) {
             path.append(c)
             WebsHaptics.tick()
         }
@@ -180,7 +175,7 @@ final class WebsModel {
 
     /// A tap adds a letter; tapping the last one again finishes the word.
     func tap(_ c: Int) {
-        guard game?.done == false, let puzzle, !used.contains(c) else { return }
+        guard game?.done == false, let puzzle else { return }
         note = nil
         if let last = path.last {
             if c == last {
