@@ -1,14 +1,14 @@
 import SwiftUI
 import Combine
 
-// Trail, ported from trail/index.html: draw one trail through every square, passing the numbers
-// in order, without crossing a wall. Four sections on a bottom tab bar: Play, Leaders, Awards, Stats.
+// Trail, with the rules of trail/index.html: lead an earthworm through every square, passing the
+// numbers in order, without crossing a twig. The look is in TrailLook.swift. Four sections on a bottom tab bar: Play, Leaders, Awards, Stats.
 //
 // Launch arguments for testing (any of them also stops scores being sent to the leaderboard):
 //   -trail-reset                 forget every saved Trail game, stat and award first
 //   -trail-mode daily|easy|hard  open that level
 //   -trail-seed <number>         make that level's puzzle from this seed
-//   -trail-stage half|almost|win|draw  a trail half drawn, one square short, finished a moment after
+//   -trail-stage half|almost|win|draw  a worm half grown, one square short, finished a moment after
 //                                opening, or drawn as one stroke that goes out and backs up
 //   -trail-tab play|lb|ach|stats open on that section
 
@@ -50,19 +50,23 @@ struct TrailRoot: View {
             .scrollDismissesKeyboard(.interactively)
             TrailTabBar(model: model)
         }
-        .background(TGTheme.bg.ignoresSafeArea())
+        .background(TrailGround())
+        .tint(TrailTheme.accent)
         .overlay {
             if model.busy {
                 Text("Making a puzzle…")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(TGTheme.ink)
+                    .font(.fellCaps(19, .body))
+                    .foregroundStyle(TrailTheme.ink)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(TGTheme.bg.opacity(0.7).ignoresSafeArea())
+                    .background(TrailTheme.bg.opacity(0.7).ignoresSafeArea())
                     .accessibilityAddTraits(.updatesFrequently)
             }
         }
         .tgOverlays()
-        .task { await model.start() }
+        .task {
+            TrailWormArt.warm()
+            await model.start()
+        }
         .onReceive(clock) { _ in if scenePhase == .active { model.tick() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.cameToFront() } else { model.save() }
@@ -79,44 +83,47 @@ private struct TrailPlayView: View {
     var body: some View {
         let g = model.game
         VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                TGHeader("Trail") {
-                    HStack(spacing: 14) {
-                        stat("Time", TGDay.clock(g?.time ?? 0))
-                        stat("Best", (g.flatMap { model.stats[$0.mode]?.best }).map(TGDay.clock) ?? "–")
+            TrailPanel {
+                VStack(alignment: .leading, spacing: 1) {
+                    TrailHeader("Trail") {
+                        HStack(spacing: 14) {
+                            stat("Time", TGDay.clock(g?.time ?? 0))
+                            stat("Best", (g.flatMap { model.stats[$0.mode]?.best }).map(TGDay.clock) ?? "–")
+                        }
                     }
+                    if let g, g.mode == .daily, let day = g.daily { dailyLine(g, day) }
                 }
-                if let g, g.mode == .daily, let day = g.daily { dailyLine(g, day) }
+                TrailLevelPicker(model: model)
+                if g?.done != true {
+                    Text(rules)
+                        .font(.fell(16, .footnote))
+                        .foregroundStyle(TrailTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-
-            TrailLevelPicker(model: model)
 
             if let g, g.done { TrailBanner(model: model, game: g) }
-            else {
-                Text(rules)
-                    .font(.footnote)
-                    .foregroundStyle(TGTheme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
 
             TrailBoardView(model: model)
 
-            HStack(spacing: 6) {
+            if g?.done != true { HStack(spacing: 6) {
                 tool("Undo", .undo, enabled: model.canUndo) { model.undo() }
                 tool("Start over", .restart, enabled: model.canClear) { model.clear() }
                 tool("Hint", .hint, enabled: model.canHint) { model.hint() }
-            }
+            } }
 
             HStack(spacing: 12) {
                 Button { model.soundOn.toggle() } label: {
                     HStack(spacing: 6) {
                         Image(systemName: model.soundOn ? "checkmark.square.fill" : "square")
-                            .foregroundStyle(model.soundOn ? TGTheme.accent : TGTheme.muted)
+                            .foregroundStyle(model.soundOn ? TrailTheme.accent : TrailTheme.muted)
                         Text("Sound")
                     }
-                    .font(.footnote)
-                    .foregroundStyle(TGTheme.muted)
+                    .font(.fell(16, .footnote))
+                    .foregroundStyle(TrailTheme.muted)
+                    .padding(.horizontal, 14)
                     .frame(minHeight: 44)
+                    .trailPaper(12)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -127,12 +134,11 @@ private struct TrailPlayView: View {
                 if g?.mode != .daily {
                     Button { model.newGame() } label: {
                         Text("New puzzle")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(TGTheme.ink)
+                            .font(.fellCaps(18, .subheadline))
+                            .foregroundStyle(TrailTheme.ink)
                             .padding(.horizontal, 14)
-                            .frame(minHeight: 36)
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(TGTheme.lineStrong, lineWidth: 1))
                             .frame(minHeight: 44)
+                            .trailPaper(12)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -143,15 +149,15 @@ private struct TrailPlayView: View {
 
     private var rules: AttributedString {
         let walls = !(model.game?.walls.isEmpty ?? true)
-        return trailText([("Start at ", false), ("1", true), (" and drag one trail through ", false), ("every square", true)]
-                         + (walls ? [(", passing the numbers in order. The trail can't cross a ", false), ("wall", true), (".", false)]
+        return trailText([("Start at ", false), ("1", true), (" and lead the worm through ", false), ("every square", true)]
+                         + (walls ? [(", passing the numbers in order. It can't cross a ", false), ("twig", true), (".", false)]
                                   : [(", passing the numbers in order.", false)])
                          + [(" Drag back to undo a step.", false)])
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
-        (Text(label + " ").foregroundStyle(TGTheme.muted) + Text(value).fontWeight(.semibold).foregroundStyle(TGTheme.ink))
-            .font(.subheadline)
+        (Text(label + " ").foregroundStyle(TrailTheme.muted) + Text(value).font(TrailTheme.digits(.subheadline)).foregroundStyle(TrailTheme.ink))
+            .font(.fell(18, .subheadline))
             .monospacedDigit()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
@@ -164,28 +170,29 @@ private struct TrailPlayView: View {
         if g.done {
             text += AttributedString(" · ")
             var solved = AttributedString("Solved")
-            solved.foregroundColor = TGTheme.good
-            solved.font = .footnote.weight(.semibold)
+            solved.foregroundColor = TrailTheme.good
+            solved.font = .fellCaps(16, .footnote)
             text += solved
         }
-        return Text(text).font(.footnote).foregroundStyle(TGTheme.muted)
+        return Text(text).font(.fell(16, .footnote)).foregroundStyle(TrailTheme.muted)
     }
 
     private func tool(_ label: String, _ icon: TrailIcon.Kind, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 TrailIcon(kind: icon).stroke(style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)).frame(width: 18, height: 18)
-                Text(label).font(.footnote).lineLimit(1).minimumScaleFactor(0.7)
+                Text(label).font(.fell(16, .footnote)).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .foregroundStyle(TGTheme.ink)
+            .foregroundStyle(TrailTheme.ink)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(TGTheme.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(TGTheme.line, lineWidth: 1))
+            .trailPaper(12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // gone when it can't be used, but the others keep their places
+        .opacity(enabled ? 1 : 0)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
+        .accessibilityHidden(!enabled)
     }
 }
 
@@ -195,8 +202,9 @@ func trailText(_ parts: [(String, Bool)]) -> AttributedString {
     for (text, strong) in parts {
         var piece = AttributedString(text)
         if strong {
-            piece.foregroundColor = TGTheme.ink
-            piece.font = .footnote.weight(.semibold)
+            piece.foregroundColor = TrailTheme.ink
+            // IM Fell's 1 looks like an I
+            piece.font = text == "1" ? TrailTheme.digits(.footnote) : .fellCaps(16, .footnote)
         }
         out += piece
     }
@@ -214,12 +222,12 @@ private struct TrailLevelPicker: View {
                 let dot = mode == .daily && !model.dailyDoneToday
                 Button { model.pickLevel(mode) } label: {
                     HStack(spacing: 5) {
-                        Text(mode.name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
-                        if dot { Circle().fill(on ? TGTheme.onAccent : TGTheme.gold).frame(width: 6, height: 6) }
+                        Text(mode.name).font(.fellCaps(18, .subheadline)).lineLimit(1).minimumScaleFactor(0.7)
+                        if dot { Circle().fill(on ? TrailTheme.onAccent : TrailTheme.gold).frame(width: 6, height: 6) }
                     }
                     .frame(maxWidth: .infinity, minHeight: 36)
-                    .foregroundStyle(on ? TGTheme.onAccent : TGTheme.muted)
-                    .background(on ? TGTheme.accent : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .foregroundStyle(on ? TrailTheme.onAccent : TrailTheme.muted)
+                    .background(on ? TrailTheme.accent : .clear, in: Capsule())
                     .contentShape(Rectangle().inset(by: -4))
                 }
                 .buttonStyle(.plain)
@@ -228,8 +236,8 @@ private struct TrailLevelPicker: View {
             }
         }
         .padding(4)
-        .background(TGTheme.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(TGTheme.line, lineWidth: 1))
+        .background(TrailTheme.bg, in: Capsule())
+        .overlay(Capsule().strokeBorder(TrailTheme.line, lineWidth: 1))
     }
 }
 
@@ -242,26 +250,25 @@ private struct TrailBanner: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(game.mode == .daily ? "Daily solved" : "Solved")
-                    .font(TGFont.display(.headline)).foregroundStyle(TGTheme.good)
+                    .font(.fellCaps(23, .headline)).foregroundStyle(TrailTheme.good)
                     .accessibilityAddTraits(.isHeader)
-                Text(detail).font(.subheadline).foregroundStyle(TGTheme.muted).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(.fell(18, .subheadline)).foregroundStyle(TrailTheme.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Button { model.playAgain() } label: {
                 Text(game.mode == .daily ? "Play Easy or Hard" : "New puzzle")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(TGTheme.onAccent)
+                    .font(.fellCaps(18, .subheadline))
+                    .foregroundStyle(TrailTheme.onAccent)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
-                    .background(TGTheme.good, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(TrailTheme.good, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(TGTheme.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(TGTheme.good, lineWidth: 1))
+        .trailPaper(16, line: TrailTheme.good)
     }
 
     private var detail: AttributedString {
@@ -270,8 +277,8 @@ private struct TrailBanner: View {
         out += AttributedString(". ")
         if game.isBest == true {
             var best = AttributedString("New best time!")
-            best.foregroundColor = TGTheme.good
-            best.font = .subheadline.weight(.semibold)
+            best.foregroundColor = TrailTheme.good
+            best.font = .fellCaps(18, .subheadline)
             out += best
         } else if game.bestOk == false {
             out += AttributedString("Not counted for best time (more than \(TrailModel.maxHints) hints).")
@@ -292,15 +299,14 @@ private struct TrailAwardsView: View {
         let got = TrailAward.all.filter { model.earned[$0.id] != nil }
         let rest = TrailAward.all.filter { model.earned[$0.id] == nil }
         VStack(alignment: .leading, spacing: 10) {
-            TGHeader("Awards") {
-                Text("\(got.count) of \(TrailAward.all.count) earned").font(.subheadline).foregroundStyle(TGTheme.muted)
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
+            TrailPanel { TrailHeader("Awards") {
+                Text("\(got.count) of \(TrailAward.all.count) earned").font(.fell(18, .subheadline)).foregroundStyle(TrailTheme.muted)
+            } }
+            TrailPanel { LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
                 ForEach(got + rest) { a in
-                    TGBadge(name: a.name, detail: a.desc, earned: model.earned[a.id] != nil)
-                        .frame(maxHeight: .infinity)
+                    TrailBadge(name: a.name, detail: a.desc, earned: model.earned[a.id] != nil)
                 }
-            }
+            } }
         }
     }
 }
@@ -313,9 +319,11 @@ private struct TrailStatsView: View {
     var body: some View {
         let m = model.statMode, st = model.stats[m] ?? TrailStats(), isDaily = m == .daily
         VStack(alignment: .leading, spacing: 10) {
-            TGHeader("Stats")
-            TGSeg(options: TrailMode.allCases.map { (value: $0, label: $0.name) }, selection: $model.statMode)
-            TGPanel(m.name + " stats") {
+            TrailPanel {
+                TrailHeader("Stats")
+                TrailSeg(options: TrailMode.allCases.map { (value: $0, label: $0.name) }, selection: $model.statMode)
+            }
+            TrailPanel(m.name + " stats") {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .topLeading), count: 3), alignment: .leading, spacing: 12) {
                     cell("Played", "\(st.played)")
                     cell("Solved", "\(st.solved)", st.played > 0 ? "\(Int((100 * Double(st.solved) / Double(st.played)).rounded()))% solved" : nil)
@@ -330,10 +338,10 @@ private struct TrailStatsView: View {
 
     private func cell(_ label: String, _ value: String, _ note: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label.uppercased()).font(.caption2).kerning(0.6).foregroundStyle(TGTheme.muted)
+            Text(label.uppercased()).font(.fell(14, .caption2)).kerning(0.6).foregroundStyle(TrailTheme.muted)
                 .lineLimit(2).minimumScaleFactor(0.8)
-            Text(value).font(TGFont.display(size: 21, relativeTo: .title3)).monospacedDigit().foregroundStyle(TGTheme.ink)
-            if let note { Text(note).font(.caption2).foregroundStyle(TGTheme.muted) }
+            Text(value).font(TrailTheme.digits(.title3)).monospacedDigit().foregroundStyle(TrailTheme.ink)
+            if let note { Text(note).font(.fell(14, .caption2)).foregroundStyle(TrailTheme.muted) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -358,8 +366,8 @@ private struct TrailTabBar: View {
         .padding(.horizontal, 6)
         .padding(.top, 4)
         .frame(maxWidth: .infinity)
-        .background(TGTheme.paper.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(TGTheme.line).frame(height: 1) }
+        .background(TrailTheme.paper.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Rectangle().fill(TrailTheme.line).frame(height: 1) }
     }
 
     private func tab(_ tab: TrailTab, _ label: String, _ icon: TrailIcon.Kind, dot: Bool = false) -> some View {
@@ -371,14 +379,14 @@ private struct TrailTabBar: View {
                     .frame(width: 22, height: 22)
                     .overlay(alignment: .topTrailing) {
                         if dot {
-                            Circle().fill(TGTheme.gold).frame(width: 8, height: 8)
-                                .overlay(Circle().strokeBorder(TGTheme.paper, lineWidth: 2).padding(-2))
+                            Circle().fill(TrailTheme.gold).frame(width: 8, height: 8)
+                                .overlay(Circle().strokeBorder(TrailTheme.paper, lineWidth: 2).padding(-2))
                                 .offset(x: 5, y: -1)
                         }
                     }
-                Text(label).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(label).font(.fellCaps(14, .caption2)).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .foregroundStyle(on ? TGTheme.accent : TGTheme.muted)
+            .foregroundStyle(on ? TrailTheme.accent : TrailTheme.muted)
             .frame(maxWidth: .infinity, minHeight: 46)
             .contentShape(Rectangle())
         }
