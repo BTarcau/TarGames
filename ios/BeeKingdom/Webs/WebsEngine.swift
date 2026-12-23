@@ -120,12 +120,8 @@ struct WebsGame: Codable, Equatable, Sendable {
 
     func isFound(_ word: WebsWord) -> Bool { found.contains(word.text) }
 
-    /// The squares found words already use: they can't be traced again.
-    func used(in puzzle: WebsPuzzle) -> Set<Int> {
-        Set(puzzle.all.filter(isFound).flatMap(\.cells))
-    }
-
     /// Takes a finished trace. `isWord` says whether something off the theme is a real word.
+    /// A found word's letters stay in play for dewdrop words; the found word itself earns nothing more.
     mutating func submit(_ path: [Int], in puzzle: WebsPuzzle, isWord: (String) -> Bool) -> Outcome {
         let grid = puzzle.grid
         let text = String(path.map { grid.letters[$0] })
@@ -140,7 +136,7 @@ struct WebsGame: Codable, Equatable, Sendable {
             return hit.text == puzzle.bridge.text ? .bridge(hit.text) : .theme(hit.text)
         }
         if text.count < Self.shortest { return .short }
-        if others.contains(text) { return .again(text) }
+        if others.contains(text) || puzzle.all.contains(where: { isFound($0) && $0.letters == text }) { return .again(text) }
         guard !done, isWord(text) else { return .unknown(text) }
         others.append(text)
         drops += 1

@@ -6,24 +6,24 @@
 # bridge and the words must fill the board exactly: easy 5x6 = 30, medium 6x7 = 42, hard 6x8 = 48.
 # Every word has 4 letters or more.
 
-easy | 0 | Eight-legged artist | SPIDER WEB | SILK THREAD WEAVER SPINS
+easy | 0 | A sticky situation | SPIDER WEB | SILK THREAD WEAVER SPINS
 easy | 1 | Sweet home | BEEHIVE | HONEY QUEEN DRONE COMB BUZZ
 easy | 1 | Two by two | NOAHS ARK | RAIN DOVE FLOOD OLIVE BOAT
 easy | 1 | Rise and shine | BREAKFAST | EGGS TOAST BACON PANCAKE
 easy | 1 | In the beginning | CREATION | LIGHT EARTH STARS ANIMALS
-easy | 2 | A promise in the sky | RAINBOW | GREEN YELLOW ORANGE VIOLET
-easy | 2 | From sheep to throne | KING DAVID | SLING STONE HARP GOLIATH
-easy | 2 | Green thumbs welcome | GARDEN | SEEDS SPADE ROSE WATER BLOOM
+easy | 2 | Showing your true colors | RAINBOW | GREEN YELLOW ORANGE VIOLET
+easy | 2 | A giant upset | KING DAVID | SLING STONE HARP GOLIATH
+easy | 2 | How does yours grow? | GARDEN | SEEDS SPADE ROSE WATER BLOOM
 easy | 2 | No room at the inn | NATIVITY | MARY JOSEPH SHEPHERD STAR
-easy | 2 | A healthy centerpiece | FRUIT BOWL | APPLE PEACH GRAPE CHERRY
+easy | 2 | Pick of the bunch | FRUIT BOWL | APPLE PEACH GRAPE CHERRY
 
 medium | 1 | The dawn chorus | SONGBIRDS | ROBIN FINCH WREN SPARROW THRUSH ORIOLE
-medium | 1 | Joseph's line of work | CARPENTER | HAMMER CHISEL PLANE SAWDUST NAILS VISE
+medium | 1 | Against the grain | CARPENTER | HAMMER CHISEL PLANE SAWDUST NAILS VISE
 medium | 1 | Roughing it | CAMPING TRIP | TENT LANTERN FIREWOOD SMORES HIKING
 medium | 2 | Four ways to tell it | THE GOSPELS | MATTHEW MARK LUKE JOHN MIRACLE SAVIOR
-medium | 2 | He took the wrong boat | RUNAWAY PROPHET | STORM WHALE SAILORS NINEVEH SHIP
-medium | 2 | Cousins of the lilies we consider | WILDFLOWER | DAISY POPPY CLOVER LUPINE YARROW FLAX
-medium | 2 | Please stand and open to... | HYMNBOOK | VERSE CHORUS MELODY ORGAN TENOR HARMONY
+medium | 2 | Going overboard | RUNAWAY PROPHET | STORM WHALE SAILORS NINEVEH SHIP
+medium | 2 | Consider the lilies | WILDFLOWER | DAISY POPPY CLOVER LUPINE YARROW FLAX
+medium | 2 | On that note | HYMNBOOK | VERSE CHORUS MELODY ORGAN TENOR HARMONY
 medium | 3 | Loop the loop | KNITTING | YARN PURL STITCH NEEDLES SWEATER MITTEN
 medium | 3 | It takes a lot of culture | SOURDOUGH | STARTER FLOUR CRUST CRUMB WATER RISING
 medium | 3 | Check, please | BLACK AND WHITE | KNIGHT BISHOP QUEEN ROOK PAWN KING
@@ -38,3 +38,2076 @@ hard | 4 | Cold medalists | WINTER SPORTS | LUGE SKELETON BOBSLED SLALOM CURLING
 hard | 4 | Four with plenty of pluck | STRING QUARTET | VIOLA CELLO VIOLIN ROSIN BRIDGE ENSEMBLE
 hard | 5 | He nailed it | REFORMATION | LUTHER THESES CALVIN GRACE FAITH SCRIPTURE
 hard | 5 | They work without a computer | WEB DESIGNERS | SPINNERET SPIRAL ANCHOR SILK FRAME SPOKES
+
+easy | 1 | Trouble in paradise | GARDEN OF EDEN | ADAM FRUIT TREE RIVER
+easy | 2 | Older than dirt | FATHER ADAM | GARDEN DUST NAMES SLEEP
+easy | 3 | A rib-tickler | MOTHER EVE | SERPENT GARDEN ADAM SONS
+easy | 2 | All's well | REBEKAH | CAMELS ISAAC PITCHER WATER
+easy | 2 | Don't rock the boat | BABY MOSES | BASKET RIVER REEDS CRIED
+easy | 3 | Too hot to handle | BURNING BUSH | MOSES HOLY FLAME SHEEP
+easy | 2 | Frog in your throat | TEN PLAGUES | FROGS FLIES BOILS GNATS
+easy | 3 | Make way | THE RED SEA | MOSES WAVES PARTED STAFF
+easy | 2 | Sacred cow | GOLDEN CALF | AARON IDOL MOSES PEOPLE
+easy | 1 | Handle with care | THE ARK | COVENANT PRIESTS GOLD POLES
+easy | 2 | Stick with me | FAITHFUL RUTH | NAOMI BOAZ GLEAN MOAB
+easy | 2 | Splitting the difference | WISE SOLOMON | TEMPLE GOLD QUEEN BABY
+easy | 2 | Special delivery | ELIJAH | RAVENS FIRE CHARIOT PROPHET
+easy | 2 | Words to live by | PROVERBS | WISDOM SLOTH ANTS SOLOMON
+easy | 2 | Cross my heart | THE COVENANT | CLOUD NOAH EARTH SKIES
+easy | 1 | Take five | SABBATH | REST SEVENTH BLESSED PEACE
+easy | 2 | Blow your own horn | SHOFAR | TRUMPET BLAST SOUND JUBILEE
+easy | 2 | Flowing with sweetness | PROMISED LAND | HONEY MILK SPIES FIGS
+easy | 2 | Wet or dry? | GIDEON | FLEECE TRUMPET TORCHES JARS
+easy | 2 | Worth the wait | RACHEL | JACOB LABAN SHEEP WELL SEVEN
+easy | 2 | Best house on the block | THE TEMPLE | SOLOMON CEDAR ALTAR GOLD
+easy | 2 | Mind the gap | NEHEMIAH | WALL GATES BUILDERS SWORD
+easy | 3 | Grin and bear it | PATIENT JOB | FAITH ASHES BOILS TRUST
+easy | 3 | Read between the lines | THE WALL | DANIEL FEAST BANQUET KINGS
+easy | 2 | Scraping the barrel | THE WIDOW | ELIJAH FLOUR BORROW HOUSE
+easy | 1 | Head and shoulders above | TALL SAUL | SPEAR CROWN SAMUEL THRONE
+easy | 2 | Sibling rivalry | CAIN AND ABEL | FLOCK FIELD ANGRY MARK
+easy | 3 | It's all Greek to me | TOWER OF BABEL | BRICK CITY SKIES TALL
+easy | 3 | Bring down the house | MIGHTY SAMSON | LION HONEY HAIR FOXES
+easy | 2 | Waiting on the call | YOUNG SAMUEL | HANNAH VOICE LAMP ROBE
+easy | 1 | Heads up | GOLIATH | GIANT HELMET SHIELD BATTLE
+easy | 3 | Not even singed | FIERY FURNACE | ANGEL GOLD KING BOUND
+easy | 3 | Eat and run | PASSOVER | LAMB EGYPT BREAD DOORPOST
+easy | 3 | Burning the midnight oil | HANUKKAH | MENORAH LAMPS EIGHT FEAST
+easy | 1 | From the top | IN THE BEGINNING | REST WORD DARK FISH
+easy | 3 | Stairway to heaven | BIG DREAM | LADDER STONE ANGELS NIGHT
+easy | 2 | Lean times | FAMINE | JOSEPH GRAIN SACKS BROTHERS
+easy | 1 | The long way round | WILDERNESS | MOSES WATER MANNA QUAIL
+easy | 1 | Playing by ear | SHEPHERD BOY | DAVID HARP SHEEP SLING
+easy | 3 | Come clean | NAAMAN | JORDAN RIVER ELISHA LEPROSY
+easy | 1 | City on a hill | JERUSALEM | WALL GATES TEMPLE PRAYER
+easy | 2 | Far from home | BABYLON | EXILE DANIEL WILLOWS HARPS
+easy | 2 | Perfect timing | SEASONS | TIME PLANT REAP LAUGH DANCE
+easy | 1 | Go forth and multiply | ANIMALS | BIRDS WHALES CATTLE BEASTS
+easy | 3 | Don't look back | LOTS WIFE | SALT PILLAR ANGELS LOOKED
+easy | 1 | Soul food | BIBLE FOODS | HONEY FIGS DATES OLIVES
+easy | 2 | Green thumb | FIG LEAVES | ADAM SEWED APRONS GARDEN
+easy | 2 | Head in the clouds | MOUNT ARARAT | NOAH RAVEN DOVE WATERS
+easy | 2 | Speak up for me | BROTHER AARON | STAFF MOSES ROBE BUDS
+easy | 2 | Shake your tambourine | MIRIAM | SISTER DANCE TIMBREL BASKET
+easy | 2 | Lend me your ear | OBEY GOD | LISTEN HEAR TRUST HEED WALK
+easy | 1 | Over the river | JORDAN | JOSHUA PRIESTS TWELVE FLOOD
+easy | 1 | Gift-wrapped and travel-worn | WISE MEN | MYRRH CAMEL KINGS TREASURE
+easy | 1 | Deck the halls | CHRISTMAS | CAROL WREATH ANGEL BELLS
+easy | 1 | Hark, who goes there | ANGEL CHOIR | GLORY PEACE SING HEAVEN
+easy | 1 | The darkest hour | GOOD FRIDAY | CROSS NAILS THORNS VEIL
+easy | 1 | Wave them in | PALM SUNDAY | HOSANNA CROWD KING COLT
+easy | 1 | Pull up a chair | LAST SUPPER | BREAD TABLE JUDAS TOWEL
+easy | 0 | Follow the leader | APOSTLES | PETER ANDREW JAMES PHILIP
+easy | 2 | A net gain | FISHERMEN | PETER ANDREW JAMES SHORE
+easy | 2 | Something to crow about | SIMON PETER | ROCK BOAT DENIAL ANDREW
+easy | 1 | Show me the proof | DOUBTING THOMAS | SIDE TWIN LORD DOOR
+easy | 1 | Home again, home again | PRODIGAL SON | ROBE RING FEAST FATHER
+easy | 1 | Count to a hundred | LOST SHEEP | SEARCH FLOCK HILLS FOUND
+easy | 1 | Sow what | THE SOWER | SEED ROCKS THORNS HARVEST
+easy | 2 | Great oaks, small beginnings | MUSTARD SEED | TINY BIRDS GARDEN TREE
+easy | 1 | On solid ground | WISE BUILDER | ROCK HOUSE FLOOD WINDS
+easy | 1 | Just what the doctor ordered | HEALINGS | BLIND LAME LEPER CRIPPLED
+easy | 1 | Take the plunge | BAPTISM | RIVER JORDAN SPIRIT REPENT
+easy | 1 | Repeat after me | LORDS PRAYER | DAILY BREAD GLORY AMEN
+easy | 2 | Onward and upward | ASCENSION | CLOUD HEAVEN GLORY MOUNT
+easy | 1 | Yours truly, with love | EPISTLES | ROMANS TITUS JUDE HEBREWS
+easy | 1 | The end is near | REVELATION | LAMB THRONE SEALS CROWN
+easy | 1 | For whom they toll | CHURCH BELLS | TOWER CHIME ROPE SOUND
+easy | 1 | A safe place inside | SANCTUARY | PULPIT ALTAR CHOIR CROSS
+easy | 1 | Sunday best | WORSHIP | PRAISE PRAYER SERMON PSALM
+easy | 1 | Chip in | OFFERING | TITHE GIVE COINS CHEERFUL
+easy | 1 | Tending the flock | PASTOR | SERMON PULPIT VISIT COUNSEL
+easy | 1 | Bring a dish | POTLUCK | SALAD SHARE TABLE BLESSING
+easy | 1 | Sing your heart out | CHURCH CHOIR | ALTO TENOR BASS ANTHEM
+easy | 1 | Under the big top | REVIVAL | SINGING AMEN SAWDUST ALTAR
+easy | 1 | Happy campers | BIBLE CAMP | CABIN CANOE VERSES BUNKS
+easy | 1 | Stop the presses | GOOD NEWS | GRACE CROSS RISEN TIDINGS
+easy | 2 | Hitch your wagon to it | THE STAR | MAGI SHINING HEAVEN WONDER
+easy | 1 | The night shift | SHEPHERDS | SHEEP LAMBS FIELDS ANGEL
+easy | 1 | Through thick and thin | FOUR FRIENDS | ROOF TILES FAITH CROWD
+easy | 1 | High point of town | STEEPLE | SPIRE TOWER CROSS POINTING
+easy | 1 | Let it go | FORGIVENESS | MERCY GRACE DEBTS MEND
+easy | 1 | Dressed for battle | ARMOR OF GOD | BELT TRUTH SHIELD FAITH
+easy | 1 | Eating humble pie | HUMILITY | MODEST SERVE LOWLY GENTLE
+easy | 2 | The moral of the story | PARABLES | SOWER PEARL TALENTS SHEEP
+easy | 1 | There's no place like it | HEAVEN | MANSION GLORY THRONE ANGELS
+easy | 1 | Hometown boy | NAZARETH | WORKSHOP JOSEPH MARY HILL
+easy | 1 | Home sweet stable | MANGER SCENE | STRAW SHEEP MARY ANGEL
+easy | 1 | Full of joy | HAPPY WORDS | GLAD MERRY JOYFUL JOLLY
+easy | 1 | Take a load off | TIME TO REST | SLEEP PEACE QUIET STILL
+easy | 1 | Show them the ropes | WAYS TO TEACH | TRAIN GUIDE COACH LEAD
+easy | 1 | Lift every voice | MAKE MUSIC | SING CHIME STRUM HARMONY
+easy | 2 | Lend a hand | SERVING OTHERS | FEED VISIT GIVE HELP
+easy | 1 | Turn the other cheek | GENTLENESS | MEEK KIND TENDER HUMBLE
+easy | 1 | Stained with color | CHURCH WINDOW | GLASS ARCH LIGHT PANE
+easy | 1 | Little drummer boys | PAGEANT | SHEPHERD ANGEL DONKEY STAR
+easy | 1 | From sea to sea | GOING ABROAD | SHIP TRAVEL PLANE VISA
+easy | 1 | Say cheese and crackers | SNACK TIME | JUICE APPLES GRAPES MILK
+easy | 2 | Tie the knot | HAPPY COUPLE | BRIDE GROOM RING ALTAR
+easy | 1 | Put it in writing | BIBLE LETTERS | JAMES JUDE TITUS JOHN
+easy | 1 | Make a joyful noise | PRAISE BAND | DRUM GUITAR PIANO FLUTE
+easy | 1 | Where there is smoke | BARBECUE | BURGER HOTDOG GRILL KEBAB
+easy | 1 | No walk in the park | PICNIC | BASKET SANDWICH NAPKIN ANTS
+easy | 2 | Child's play | CANDY SHOP | CARAMEL TAFFY FUDGE MINT
+easy | 1 | Save some room | DESSERT | PUDDING CAKE TART TIRAMISU
+easy | 1 | We all scream for it | ICE CREAM | VANILLA CONE SUNDAE SCOOP
+easy | 1 | A slice of life | PIZZERIA | CRUST SAUCE OVEN MUSHROOM
+easy | 1 | Too many cooks | KITCHEN | STOVE FRIDGE PANTRY KETTLE
+easy | 1 | The main squeeze | CITRUS | LEMON LIME ORANGE TANGERINE
+easy | 2 | In a jam | BERRY PATCH | THORNS JUICY RIPE SWEET
+easy | 1 | Toss it around | SALAD BAR | LETTUCE TOMATO ONION BEET
+easy | 2 | Get to the bottom | ROOT CROPS | CARROT TURNIP BEET ONION
+easy | 1 | Going bananas | ISLAND FRUIT | MANGO PAPAYA KIWI DATE
+easy | 1 | Brown bag it | LUNCHBOX | APPLE NAPKIN COOKIE JUICE
+easy | 1 | Say it with a smile | CHEESES | SWISS GOUDA PARMESAN COLBY
+easy | 2 | Rolling in dough | BAKERY | BREAD BAGEL DONUT CROISSANT
+easy | 2 | Flat out delicious | PANCAKES | BATTER SYRUP BUTTER STACK
+easy | 1 | Trick or treat | SWEET TOOTH | GUMMY TOFFEE TAFFY MINT
+easy | 1 | How does it grow | VEGGIE GARDEN | TOMATO SOIL HOSE BEAN
+easy | 2 | Until the cows come home | DAIRY CASE | MILK YOGURT BUTTER CREAM
+easy | 2 | Walking on eggshells | HEN HOUSE | NEST SHELL CARTON ROOSTER
+easy | 1 | Good for the soul | SOUP POT | BROTH NOODLE CARROT CELERY
+easy | 1 | Variety show | SPICE RACK | CUMIN NUTMEG CLOVE CURRY
+easy | 2 | On a roll | SUSHI BAR | WASABI GINGER SALMON NORI
+easy | 2 | Seeing red | TOMATOES | SAUCE KETCHUP SALSA PASTE
+easy | 1 | Just popping in | POPCORN | KERNEL BUTTER BUCKET MOVIE
+easy | 2 | I kneed it | BREAD DOUGH | FLOUR YEAST WATER KNEAD
+easy | 2 | When life gets sour | LEMONADE | SUGAR WATER PITCHER STAND
+easy | 1 | Oh my gourd | PUMPKIN PATCH | VINES SEEDS FARM STEM
+easy | 1 | Get stuffed | TURKEY DINNER | GRAVY YAMS ROLLS CORN
+easy | 2 | Out to lunch | MIDDAY MEAL | SOUP SALAD CHIPS PICKLE
+easy | 2 | A tough one to crack | NUT MIX | ALMOND CASHEW WALNUT PEANUT
+easy | 2 | Appealing bunch | BANANAS | YELLOW PEEL SPLIT SMOOTHIE
+easy | 1 | Give it a whirl | SMOOTHIE | YOGURT BANANA MANGO HONEY
+easy | 1 | Easy as can be | APPLE PIE | LATTICE CRUST SUGAR SLICE
+easy | 1 | Warm and fuzzy | HOT COCOA | KETTLE STEAM SPOON WINTER
+easy | 1 | Can you pass it | CONDIMENTS | RELISH HONEY SALSA MAYO
+easy | 2 | Fun guys | MUSHROOMS | BUTTON MOREL FOREST CAPS
+easy | 1 | Where's the beef | BUTCHER | STEAK SAUSAGE BRISKET RIBS
+easy | 2 | Something fishy | SEAFOOD | SHRIMP LOBSTER SALMON CLAM
+easy | 1 | Pick of the crop | FARM STAND | HONEY CORN MELONS BASKET
+easy | 2 | Lay it all out | DINNER TABLE | PLATE FORK KNIFE SPOON
+easy | 2 | One in a melon | WATERMELON | SEEDS RIND SLICE SUMMER
+easy | 2 | Caught red handed | COOKIE JAR | SUGAR CHIP GINGER CRUMBS
+easy | 2 | Having a ball | MEATBALLS | SAUCE GARLIC BEEF CRUMBS
+easy | 2 | Plug and play | APPLIANCES | MIXER FRIDGE OVEN STOVE
+easy | 1 | Eat your vegetables | GREENS | SPINACH KALE CHARD COLLARDS
+easy | 2 | Slice of the action | DELI COUNTER | MUSTARD HAMS BEEF SLAW
+easy | 1 | Shake things up | STIR FRY | PEPPER GINGER GARLIC SAUCE
+easy | 1 | Reap what you sow | HARVEST | TRACTOR WHEAT BARN COMBINE
+easy | 2 | A bit nippy | CHILI POT | BEANS TOMATO ONION PEPPER
+easy | 1 | Would you like some | FRENCH FRIES | POTATO SALT FRYER DIPS
+easy | 2 | Dig in | WAYS TO EAT | MUNCH NIBBLE CHOMP FEAST
+easy | 2 | Turn up the heat | WAYS TO COOK | BAKE ROAST BROIL SIMMER
+easy | 2 | Use your noodle | PASTA SHAPES | PENNE ORZO ROTINI ZITI
+easy | 2 | Shell we dance | MEXICAN NIGHT | SALSA TACOS LIME RICE
+easy | 1 | Core values | ORCHARD PICKS | APPLE PEAR PLUM PEACH
+easy | 2 | The icing on top | FROSTING | PIPING GLAZE SUGAR BUTTER
+easy | 1 | Sweet talker | PASTRY CHEF | WHISK DOUGH ICING TARTS
+easy | 2 | Earning your stripes | ZEBRA CROSSING | MANE HERD GRAZE TAIL
+easy | 1 | Ruling the roost | THE BARNYARD | GOOSE PIGLET DUCK GOAT
+easy | 1 | Man's best friends | DOG BREEDS | BEAGLE POODLE BOXER PUGS
+easy | 0 | Hear me roar | BIG CATS | LION TIGER JAGUAR PUMA LYNX
+easy | 1 | Winging it | MIGRATION | GEESE FLOCK AUTUMN SOUTH
+easy | 0 | Old MacDonald had some | FARM ANIMALS | HORSE SHEEP GOAT GOOSE
+easy | 1 | A fine kettle of fish | THE POND | FROGS TADPOLE DUCKS TURTLE
+easy | 1 | Under the sea | CORAL REEF | SPONGE ANEMONE EELS CRAB
+easy | 0 | Oh, baby | LITTLE ONES | CALF FOAL LAMB FAWN JOEY
+easy | 1 | Speak up | ANIMAL SOUNDS | MOOS OINK QUACK NEIGH
+easy | 1 | Take a walk on the wild side | SAFARI | LION RHINO ZEBRA HIPPO GUIDE
+easy | 1 | Never forgets | ELEPHANT | TUSKS TRUNK HERD EARS GRAY
+easy | 1 | Right in black and white | GIANT PANDA | BAMBOO CHINA BEAR FUZZY
+easy | 1 | Honey, I'm home | BROWN BEAR | SALMON CUBS PAWS BERRIES
+easy | 1 | No picnic without them | ANT COLONY | QUEEN WORKER TUNNEL NEST
+easy | 1 | Hop to it | BUNNIES | CARROT FLUFFY HOPPING EARS
+easy | 1 | Get off your high one | HORSES | GALLOP STABLE MANE PONY TROT
+easy | 1 | In the doghouse | PUPPIES | FETCH TREATS PAWS TAIL BONE
+easy | 1 | Curiosity and the cat | KITTENS | PURR YARN MILK POUNCE CLAWS
+easy | 1 | Life in a bowl | GOLDFISH | AQUARIUM FLAKES FINS TANK
+easy | 1 | A little bird told me | BACKYARD BIRDS | ROBIN DOVE CROW WREN
+easy | 1 | Just repeating myself | PARROTS | MACAW FEATHERS BEAK SQUAWK
+easy | 1 | Circling back | SHARKS | TEETH OCEAN JAWS REEF HUNTER
+easy | 1 | Having a whale of a time | GENTLE GIANTS | SPOUT OCEAN CALF SONG
+easy | 1 | Flipping out | DOLPHINS | OCEAN LEAP FINS PODS WAVES
+easy | 1 | Jump right in | FROG POND | TADPOLE CROAK TOADS GREEN
+easy | 1 | In cold blood | REPTILES | LIZARD SNAKE TURTLE GECKO
+easy | 1 | Stop bugging me | INSECTS | BEETLE CRICKET HORNET MOTH
+easy | 1 | Counting on them | SHEEP FLOCK | LAMB WOOL PASTURE GRAZE
+easy | 1 | Don't count them yet | CHICKEN COOP | EGGS ROOST HENS CHICKS
+easy | 1 | Happy as can be | PIG PEN | SNOUT PIGLET OINK CURLY TAIL
+easy | 1 | Keep it in your pocket | KANGAROO | JOEY POUCH OUTBACK BOXING
+easy | 1 | Monkey business | PRIMATES | BANANA GIBBON SWING LEMUR
+easy | 1 | Over the hump | CAMELS | DESERT HUMPS SAND OASIS SPIT
+easy | 2 | See you later | ALLIGATOR | SWAMP TEETH SCALES SNOUT
+easy | 1 | Chill out | POLAR ANIMALS | SEAL WALRUS BEAR ORCA
+easy | 2 | Oh, deer | ANTLER CLUB | ELKS BUCK FAWN STAG HART
+easy | 1 | Stuck on you | HEDGEHOG | SPINES CURL SNOUT BEETLES
+easy | 2 | Give a dam | BEAVERS | LODGE LOGS GNAW TEETH RIVER
+easy | 1 | Caught red-handed | RACCOON | MASK PAWS TRASH NIGHT RINGS
+easy | 1 | Crazy like one | RED FOX | CUNNING BUSHY TAIL DENS KITS
+easy | 1 | Cry to the moon | WOLF PACK | ALPHA HOWL CUBS HUNT FANGS
+easy | 1 | Spinning your wheels | HAMSTER | CAGE WHEEL SHAVINGS CHEEKS
+easy | 1 | All hands on deck | OCTOPUS | REEF CLEVER ARMS OCEAN BEAK
+easy | 2 | Driving us batty | BAT CAVE | ECHO WINGS NIGHT ROOST DUSK
+easy | 1 | Just humming along | TINY BIRDS | NECTAR FEEDER WREN HOVER
+easy | 1 | Like water off a back | DUCK FAMILY | MALLARD DRAKE BILL POND
+easy | 1 | Proud as can be | PEACOCKS | PLUMAGE STRUT PEAHEN BLUE
+easy | 1 | Spring has sprung | NEW ARRIVALS | LAMBS FOALS KIDS BUNNY
+easy | 1 | Look what dragged in | CAT BREEDS | BENGAL MANX SPHYNX TABBY
+easy | 2 | Fishy business | AQUARIUM | GUPPY TETRA FILTER GRAVEL
+easy | 1 | Look but don't pet | PORCUPINE | QUILLS BARK FOREST CLIMB
+easy | 1 | How much is that one? | PET SHOP | PUPPY KITTEN RABBIT PARROT
+easy | 1 | A change will do you good | METAMORPHOSIS | WINGS EGGS PUPA GROW
+easy | 1 | Early birds | MORNING CHORUS | CHIRP PEEP SING CROW
+easy | 2 | It's a zoo in here | ZOO ANIMALS | TIGER ZEBRA PANDA KOALA
+easy | 1 | Lighten up | FIREFLIES | SUMMER GLOW BLINK BEETLE
+easy | 0 | Say it with these | FLOWER SHOP | TULIP LILY ORCHID DAISY
+easy | 1 | The final frontier | OUTER SPACE | COMET PLANET STAR ORBIT
+easy | 0 | The big drop | AUTUMN | ACORN HARVEST PUMPKIN CRISP
+easy | 0 | Bounce back | SPRINGTIME | BUDS ROBIN BLOSSOM NEST
+easy | 0 | Chills and thrills | WINTER | FROST ICICLE SLEIGH MITTENS
+easy | 1 | School's out | SUMMER | SUNSHINE HEAT CAMPING BEACH
+easy | 1 | Over the hill | MOUNTAIN | SUMMIT RIDGE CLIFF VALLEY
+easy | 2 | Dry sense of humor | DESERT | CACTUS CAMEL OASIS SCORPION
+easy | 2 | Diamonds in the rough | GEMSTONES | TOPAZ PEARL GARNET AMBER
+easy | 1 | Just a phase | THE MOON | CRATER LUNAR TIDES ECLIPSE
+easy | 1 | Lights out | NIGHT SKY | STARS COMET DIPPER PLANET
+easy | 0 | Take cover | BIG STORM | THUNDER WIND FLOOD CLOUDS
+easy | 1 | Ripe for the picking | ORCHARD | APPLE PEACH CHERRY APRICOT
+easy | 2 | Borrowed by the neighbor | YARD TOOLS | RAKE SHOVEL TROWEL SPADE
+easy | 0 | Are we there yet | ROAD MAP | ROUTE HIGHWAY LEGEND SCALE
+easy | 1 | Small world | THE GLOBE | EQUATOR POLE OCEAN ISLAND
+easy | 0 | No man is one | ISLAND | PALM LAGOON BEACH SAND SHORE
+easy | 1 | The low point | VALLEY | STREAM MEADOW PASTURE CREEK
+easy | 0 | Pitch in | CAMPSITE | LANTERN TRAIL STUMP PINES
+easy | 2 | A thorny subject | ROSE BUSH | THORN PETAL BLOOM PRUNING
+easy | 1 | Small beginnings | SEEDLINGS | SOIL WATER SUNLIGHT LEAF
+easy | 2 | Dirty work | GOOD SOIL | COMPOST MULCH WORMS ROOTS
+easy | 1 | Take the leap | LILY POND | FROG TURTLE REEDS CATTAIL
+easy | 2 | Blow your top | VOLCANO | LAVA MAGMA ERUPT SMOKE ROCK
+easy | 1 | Not out yet | THE WOODS | OWLS SQUIRREL TRAIL FOXES
+easy | 2 | Carved out for fame | PUMPKINS | SEEDS PATCH GOURD LANTERN
+easy | 0 | Always looking up | SUNFLOWERS | SEEDS YELLOW STALK TALL
+easy | 1 | Hang loose | HAWAII | HONOLULU MAUI VOLCANO KAUAI
+easy | 1 | Pardon my accent | FRANCE | PARIS EIFFEL SEINE BAGUETTE
+easy | 1 | Just up north | CANADA | OTTAWA TORONTO QUEBEC YUKON
+easy | 1 | South of the border | MEXICO | CANCUN PUEBLA FIESTA CACTUS
+easy | 2 | No worries, mate | AUSTRALIA | KOALA OUTBACK PERTH REEF
+easy | 1 | Where retirees flock | FLORIDA | MIAMI ORLANDO ORANGES KEYS
+easy | 1 | It's wild out there | JUNGLE | PARROT MONKEY CANOPY TOUCAN
+easy | 2 | Home on the range | PRAIRIE | GRASS BISON WIND WHEAT HAWK
+easy | 1 | Hold your hat | WINDY DAY | BREEZE SAILS SWIRL LEAVES
+easy | 0 | She sells them | SEASHELLS | CONCH CLAM COWRIE SPIRAL
+easy | 1 | Sleeping beauties | FLOWER BED | PANSY ZINNIA MULCH BLOOM
+easy | 3 | Gets the worm | EARLY DAWN | SUNRISE HAZE QUIET BIRDS
+easy | 2 | Leave no stone unturned | PEBBLES | SMOOTH ROUND QUARTZ GRAVEL
+easy | 0 | Outstanding in it | FARM FIELD | CORN WHEAT TRACTOR FENCE
+easy | 3 | Never strikes twice | LIGHTNING | FLASH SPARK STRIKE STORM
+easy | 1 | Chill guy | SNOWMAN | CARROT SCARF BUTTONS STICK
+easy | 2 | Mighty oaks from little | OAK TREE | ACORN SHADE SQUIRREL TRUNK
+easy | 1 | Surf's up | BIG WAVES | CREST SWELL BOARD BREAKER
+easy | 2 | Riding off into it | SUNSET | ORANGE PINK HORIZON CRIMSON
+easy | 1 | Deep, dark secrets | CAVERNS | BATS ECHO TUNNEL LIMESTONE
+easy | 1 | Life's a breeze | SEASIDE | SHELL WAVES TOWEL SUNSHINE
+easy | 1 | Plenty of fish | OPEN OCEAN | WHALE CORAL SHARK MARLIN
+easy | 0 | Everything's bigger | TEXAS TRIP | AUSTIN RANCH ALAMO RODEO
+easy | 1 | That's amore | ITALIAN TOUR | ROME MILAN PIZZA PASTA
+easy | 2 | Deep down history | ROCK LAYERS | SHALE CHALK FOSSIL CLAY
+easy | 1 | The Big Apple | NEW YORK | HARLEM ALBANY HUDSON TAXIS
+easy | 1 | Spot of tea | ENGLAND | LONDON THAMES QUEEN TEAPOT
+easy | 1 | Great wall of fame | CHINA TRIP | PANDA BAMBOO SILK DRAGON
+easy | 1 | Not a cloud | SUNNY DAY | SHADES PICNIC BRIGHT WARM
+easy | 2 | Out like a lamb | MARCH WEATHER | WINDY LION KITE MUDDY
+easy | 0 | Don't let bugs bite | BEDROOM | PILLOW CLOSET SHEETS QUILT
+easy | 1 | Pull up a seat | DINING ROOM | TABLE CHINA HUTCH FORKS
+easy | 0 | Sleeping like a baby | NURSERY | CRIB RATTLE BOTTLE BLANKET
+easy | 1 | Park it here | GARAGE | BICYCLE TOOLS SHELVES MOWER
+easy | 1 | Get a grip | TOOLBOX | HAMMER WRENCH PLIERS NAILS
+easy | 1 | Measure twice, cut once | WORKSHOP | BENCH CLAMP LATHE GOGGLES
+easy | 1 | Airing dirty linen | LAUNDRY ROOM | WASHER DRYER FOLD LINT
+easy | 0 | Clean as a whistle | CLEANING | BROOM BUCKET VACUUM SCRUB
+easy | 1 | Hit the hay | BEDTIME | PAJAMAS STORY PILLOW TEDDY
+easy | 1 | Pack it in | MOVING DAY | TRUCK CARTON LABEL BOXES
+easy | 1 | Raising the roof | NEW HOUSE | BRICK WINDOW FRAME CEMENT
+easy | 2 | Brush with greatness | PAINTING | ROLLER TRAY LADDER PRIMER
+easy | 2 | On pins and needles | SEWING | THREAD NEEDLE BUTTON FABRIC
+easy | 2 | Blanket statement | QUILTING | THREAD NEEDLE FABRIC PINS
+easy | 2 | Hooked from the start | CROCHET | CHAIN AFGHAN BEANIE GRANNY
+easy | 1 | If the shoe fits | FOOTWEAR | BOOTS SANDALS CLOGS HEELS
+easy | 1 | Keep it under there | HEADWEAR | BERET FEDORA BEANIE CROWN
+easy | 0 | Arranged marriage | FURNITURE | TABLE CHAIR SOFA DRESSER
+easy | 1 | Such a pane | WINDOWS | CURTAIN BLINDS GLASS LATCH
+easy | 1 | Who's there? | FRONT DOOR | KNOCKER HINGE PORCH LOCK
+easy | 1 | Snug as a bug | COZY THINGS | SOCKS PILLOW QUILT ROBE
+easy | 0 | Skeletons not included | CLOSET | HANGER SHELF SHOES UMBRELLA
+easy | 1 | Nip it in the bud | HOME REPAIR | CAULK GROUT PAINT NAILS
+easy | 2 | Current events | WIRING | SWITCH OUTLET CABLE BREAKER
+easy | 1 | Knock on this | WOODWORK | PLANE CHISEL LUMBER DOWEL
+easy | 1 | It takes two | PAIRED UP | SOCKS SHOES GLOVES SKATES
+easy | 1 | Ready, set, eat | TABLEWARE | PLATE SPOON KNIFE NAPKIN
+easy | 1 | Taking care of business | HOME OFFICE | DESK CHAIR PRINTER LAMP
+easy | 1 | Baby, it's cold outside | WINTER WEAR | PARKA SCARF BEANIE HOOD
+easy | 1 | Save it for later | RAIN GEAR | PONCHO BOOTS SLICKER HOOD
+easy | 2 | All washed up | DIRTY DISHES | SOAP RINSE SCRUB TOWEL
+easy | 2 | Playing with fire | FIREPLACE | LOGS MANTEL FLAME EMBERS
+easy | 2 | Rock bottom | BASEMENT | FURNACE STAIRS PIPES SUMP
+easy | 1 | The writing's on it | WALL DECOR | MIRROR CLOCK SHELF FRAME
+easy | 1 | All wrapped up | GIFT WRAP | PAPER RIBBON TISSUE BOXES
+easy | 1 | In a sticky situation | ADHESIVES | PASTE EPOXY CEMENT PUTTY
+easy | 2 | Flying off them | HANDLES | LEVER CRANK DOORKNOB STRAP
+easy | 2 | Under lock and key | KEEPING SAFE | LATCH CHAIN HASP VAULT
+easy | 1 | Spick and span | VERY CLEAN | SPOTLESS TIDY SHINY NEAT
+easy | 1 | Cozy up | NICE AND WARM | SNUG COMFY HOMEY BALMY
+easy | 1 | Out of the woods | LUMBER | MAPLE WALNUT CHERRY PLYWOOD
+easy | 2 | Show your true colors | PAINT CHIPS | SWATCH TEAL BEIGE IVORY
+easy | 2 | Walk all over me | FLOORING | CARPET VINYL PARQUET CORK
+easy | 2 | Sew it seems | SEWING KIT | BOBBIN SPOOL NEEDLE TAPE
+easy | 1 | Spin me a tale | YARN STASH | SKEIN MERINO ALPACA BALL
+easy | 3 | To dye for | SHADES OF BLUE | NAVY AZURE TEAL DENIM
+easy | 2 | Fill it to the brim | VESSELS | PITCHER TEAPOT VASE GOBLET
+easy | 3 | Cover story | OUTERWEAR | PARKA ANORAK PONCHO CAPE
+easy | 0 | Right off the bat | BASEBALL | PITCHER BUNT HOMER INNING
+easy | 0 | Jumping through hoops | BASKETBALL | DRIBBLE HOOP DUNK COURT
+easy | 0 | Pass it on | FOOTBALL | HELMET TACKLE PUNT FUMBLE
+easy | 0 | Get your kicks | SOCCER | GOALIE CORNER DRIBBLE PITCH
+easy | 1 | What a racket | TENNIS | SERVE DEUCE COURT RALLY LOVE
+easy | 0 | Over the top | VOLLEYBALL | SERVE SPIKE BLOCK COURT
+easy | 1 | Stay the course | GOLFING | BOGEY GREEN WEDGE TEES IRON
+easy | 0 | Make a splash | SWIM MEET | LANE STROKE DIVE HEAT LAPS
+easy | 0 | Put a spin on it | BIKE RIDE | PEDAL CHAIN GEAR BELL TIRE
+easy | 0 | Put your things away | TOY BOX | BLOCKS DOLL YOYO PUZZLE KITE
+easy | 0 | Win some blue ribbons | COUNTY FAIR | FERRIS PIGS GOATS RIDES
+easy | 0 | Stop clowning around | CIRCUS | CLOWN ACROBAT TENT LION RING
+easy | 0 | Just winging it | AIRPLANE | PILOT WING SEAT AISLE TAIL
+easy | 0 | Are you buckled up? | FAMILY CAR | WHEEL SEAT HORN HOOD DOOR
+easy | 1 | Are we there yet? | ROAD TRIP | SNACKS MAPS MOTEL HIGHWAY
+easy | 0 | Ready for takeoff | AIRPORT | GATE TICKET PILOT BAGS LINE
+easy | 0 | Out of office | VACATION | HOTEL BEACH TOUR POOL MAPS
+easy | 1 | Life's a shore thing | AT THE BEACH | SAND WAVES SHELL BUCKET
+easy | 0 | On thin ice | ICE SKATING | BLADE RINK GLIDE FIGURE
+easy | 0 | All downhill from here | SKIING | SLOPE POLES LIFT BOOTS LODGE
+easy | 0 | Play it underhand | SOFTBALL | PITCH GLOVE CATCHER SWING
+easy | 1 | Catch some air | FLY A KITE | WIND TAIL CLOUD SPOOL SOAR
+easy | 0 | Ready or not | HIDE AND SEEK | COUNT CLOSET PEEK SHHH
+easy | 0 | Back to square one | BUILDING TOYS | LOGS GEARS TOWER RODS
+easy | 0 | At a loss? | WORD GAMES | ANAGRAM RIDDLE CLUE PUNS
+easy | 0 | Paddle your own way | CANOE TRIP | RIVER LAKE DOCK VEST CREW
+easy | 1 | Just drop by | MARINA | BOAT DOCK YACHT ANCHOR FERRY
+easy | 0 | Going my way? | GET AROUND | TAXI TRAIN FERRY TROLLEY
+easy | 0 | Down the tubes | SUBWAY | TRAIN TOKEN TUNNEL MAPS CARD
+easy | 1 | Put your feet up here | HOTEL STAY | LOBBY SUITE TOWEL PILLOW
+easy | 0 | Wish you were here | SOUVENIRS | MAGNET SHIRT SHELL PHOTO
+easy | 1 | Built to wash away | SANDCASTLE | BUCKET MOAT TOWER SHELL
+easy | 1 | Walk the planks | BOARDWALK | ARCADE TAFFY FRIES PRIZE
+easy | 0 | Step right up | CARNIVAL | PRIZE BOOTH DARTS BALLOON
+easy | 1 | Three's a charm | TRICYCLE | WHEEL PEDAL SEAT BELL HORN
+easy | 0 | And the winner is | AWARDS | TROPHY RIBBON PLAQUE PODIUM
+easy | 0 | Suit yourself | LOCKER ROOM | BENCH TOWEL SOCKS COACH
+easy | 1 | Write home soon | SUMMER CAMP | CABIN CRAFTS CANOE BUNK
+easy | 0 | It's in the bag | FIELD DAY | RELAY SACK RACE EGGS SPOON
+easy | 0 | Grind it out | SKATEBOARD | RAMP DECK GRIP PARK RAIL
+easy | 1 | Round and round | ROLLER RINK | DISCO MUSIC LIMBO LACES
+easy | 1 | Life in the fast lane | HIGHWAY | TRUCK MERGE TOLL EXIT SIGNS
+easy | 1 | Learn the ropes | JUMP ROPE | RHYMES TWIRL RECESS DUTCH
+easy | 1 | Beats me | PERCUSSION | CYMBAL GONG CHIMES DRUM
+easy | 2 | Oom pah pah | BRASS BAND | TRUMPET TUBA CORNET HORN
+easy | 0 | Play it by ear | AT THE PIANO | PEDAL SCALE CHORD BENCH
+easy | 2 | Preaching to them | THE CHOIR | SOPRANO ALTO TENOR ANTHEM
+easy | 0 | Cut a rug | DANCES | WALTZ TANGO POLKA SALSA JIVE
+easy | 2 | Follow the stick | ORCHESTRA | BATON VIOLIN CELLO STAND
+easy | 0 | Crafty little things | ART SUPPLIES | BRUSH PAINT EASEL GLUE
+easy | 0 | Line of work | DRAWING | PENCIL SKETCH ERASER PAPER
+easy | 2 | Caught blushing | SHADES OF RED | RUBY CHERRY BRICK ROSE
+easy | 3 | Mellow fellows | YELLOWS | LEMON BUTTER BANANA CANARY
+easy | 2 | Off the old block | SCULPTURE | STATUE CLAY MARBLE STONE
+easy | 1 | Say cheese | PHOTOGRAPHY | LENS FLASH ALBUM SMILE
+easy | 0 | Places, everyone! | THEATER | STAGE ACTOR SCRIPT CURTAIN
+easy | 1 | Break a leg | OPENING NIGHT | CAST STAGE BOWS LINES
+easy | 1 | Just right | GOLDILOCKS | BEARS CHAIR FOREST MAMA
+easy | 1 | Huff and puff | THREE PIGS | WOLF STRAW STICKS BRICKS
+easy | 2 | Never grow up | NEVERLAND | PETER WENDY PIRATE FAIRY
+easy | 2 | Late for tea | WONDERLAND | ALICE RABBIT QUEEN DODO
+easy | 2 | Stretching the truth | PINOCCHIO | PUPPET NOSE WHALE DONKEY
+easy | 1 | Curl up together | GOOD BOOKS | FABLE NOVEL ATLAS LEGEND
+easy | 1 | Give me a break | PUNCTUATION | COMMA COLON DASH SLASH
+easy | 1 | Bell to bell | CLASSES | MATH SCIENCE HISTORY MUSIC
+easy | 1 | Raise your hand | CLASSROOM | TEACHER DESK CHALK GLOBE
+easy | 1 | No running, please | AT SCHOOL | RECESS BELL TEST HOMEWORK
+easy | 0 | It all adds up | MATH CLASS | MINUS DIVIDE ANGLE GRAPH
+easy | 1 | Something's brewing | SCIENCE LAB | BEAKER FLASK ATOM TRIAL
+easy | 2 | Around the world | GEOGRAPHY | GLOBE ATLAS RIVER DESERT
+easy | 1 | There and back again | PALINDROMES | LEVEL KAYAK RADAR NOON
+easy | 3 | Say that again? | HOMOPHONES | FLOUR KNIGHT BEAR STEAK
+easy | 3 | Judged by the cover | BOOK ENDS | MARK WORM SHELF CASE STORE
+easy | 3 | Not heavy at all | KINDS OF LIGHT | MOON LAMP FLASH TORCH
+easy | 0 | Door to door cheer | CAROLING | BELLS ANGEL HOLLY SINGERS
+easy | 0 | Cut and paste | CRAFT TIME | GLUE PAPER GLITTER BEADS
+easy | 1 | Please don't touch | ART MUSEUM | STATUE FRAME GUIDE MURAL
+easy | 2 | Who's who | STORY CAST | HERO VILLAIN QUEEN GIANT
+easy | 2 | Lend me one | HAND WORDS | SHAKE WRITING STAND BOOK
+easy | 1 | What big eyes! | RED RIDING HOOD | WOLF CAPE PATH TEETH
+easy | 0 | Parts and parcel | WORD TYPES | NOUN VERB ARTICLE PROPER
+easy | 1 | Color inside the lines | CRAYON BOX | VIOLET MAROON PEACH TEAL
+easy | 1 | Trip trap over the bridge | BILLY GOATS | TROLL GRASS RIVER GRUFF
+easy | 0 | Between the covers | PARTS OF A BOOK | SPINE COVER PAGE TEXT
+easy | 1 | Clap, stomp and do-si-do | SQUARE DANCE | BARN BOOTS SWING SKIRT
+easy | 2 | Who's fairest of all? | SNOW WHITE | APPLE MIRROR DWARF QUEEN
+easy | 0 | Roses are red | POETRY TIME | RHYME VERSE LINES METER
+easy | 3 | Something fishy going on | HIDDEN FISH | CODE RAYON GARB PERCHED
+easy | 2 | Over the rainbow | LAND OF OZ | DOROTHY TOTO WITCH WIZARD
+easy | 2 | Don't sleep on it | SLEEPING BEAUTY | KISS KING WAND SPIN
+easy | 1 | Speak softly now | WHISPERS | HUSH MURMUR MUMBLE MUTTER
+easy | 0 | Pump it up | HUMAN HEART | BLOOD PULSE VALVE VEINS
+easy | 0 | Make it make sense | SENSES | SIGHT HEARING VISION FLAVOR
+easy | 2 | Here's looking at you | EYEBALLS | PUPIL RETINA CORNEA TEARS
+easy | 1 | Lend them to me | YOUR EARS | HEARING CANAL SOUND NOISE
+easy | 0 | Just what's ordered | CHECKUP | DOCTOR NURSE HEIGHT WEIGHT
+easy | 1 | Open wide | THE DENTIST | DRILL FLOSS BRUSH SMILE
+easy | 1 | Kiss it better | FIRST AID | BANDAGE GAUZE SPLINT SWAB
+easy | 0 | Under the weather | THE COMMON COLD | COUGH SOUP REST DRIP
+easy | 0 | Doctor's orders | HOSPITAL | NURSE SURGEON WARD CLINIC
+easy | 0 | Cut corners | SHAPES | CIRCLE SQUARE TRIANGLE OVAL
+easy | 1 | Count on me | NUMBERS | SEVEN TWELVE HUNDRED EIGHT
+easy | 2 | Give an inch | MEASURING | RULER SCALE METER INCHES
+easy | 1 | Face the facts | TELLING TIME | CLOCK WATCH HOUR HANDS
+easy | 2 | A bright idea | LIGHT BULB | GLOW SWITCH SOCKET GLASS
+easy | 1 | True colors | PRISM LIGHT | VIOLET INDIGO BLUE BEAM
+easy | 1 | In your element | ELEMENTS | OXYGEN IRON CARBON HELIUM
+easy | 0 | What will they think of | INVENTIONS | WHEEL CAMERA RADIO PLOW
+easy | 0 | Log on | COMPUTER | MOUSE SCREEN WEBCAM CABLE
+easy | 1 | Give me a ring | SMARTPHONE | CAMERA SCREEN TEXT APPS
+easy | 0 | Top of the class | TEACHER | LESSON CHALK PUPILS GRADES
+easy | 1 | Hit the nail | BUILDER | BRICK CEMENT HAMMER LUMBER
+easy | 0 | Watching the flock | SHEPHERD | SHEEP STAFF LAMBS PASTURE
+easy | 1 | Hook, line and sinker | FISHERMAN | BOAT TACKLE HARBOR TROUT
+easy | 1 | Just a trim | HAIR SALON | COMB SHAMPOO BANGS CURLS
+easy | 0 | Hush, please | LIBRARIAN | BOOKS QUIET STORY RETURN
+easy | 0 | Keep the change | CASHIER | RECEIPT COUPON PRICE COINS
+easy | 0 | All aboard | BUS DRIVER | ROUTE WHEEL MIRROR SEATS
+easy | 1 | Under the hood | MECHANIC | WRENCH ENGINE JACK GARAGE
+easy | 2 | Keep them crossed | FINGERS | THUMB PINKY MIDDLE KNUCKLE
+easy | 1 | Flex time | MUSCLES | BICEPS CALVES TENDON THIGH
+easy | 2 | See right through you | X RAY ROOM | FRACTURE CAST SLING IMAGE
+easy | 0 | Catching some Zs | SLEEPING | PILLOW SNORE DREAMS NIGHT
+easy | 0 | Look closer | MICROSCOPE | SLIDE LENS FOCUS MIRROR
+easy | 0 | The long view | TELESCOPE | STARS LENS PLANET MIRROR
+easy | 0 | A little TLC | SCHOOL NURSE | CHART SHOTS CARE BADGE
+easy | 0 | What's cooking | HEAD CHEF | KITCHEN APRON LADLE WHISK
+easy | 2 | Take a breather | BREATHING | INHALE EXHALE LUNGS SIGH
+easy | 1 | Butterflies inside | YOUR TUMMY | HUNGRY GROWL BELLY LUNCH
+easy | 1 | Best one forward | YOUR FOOT | HEEL ANKLE INSTEP BLISTER
+easy | 0 | Thick or thin | YOUR SKIN | FRECKLE PORES SWEAT TOUCH
+easy | 1 | Fit as a fiddle | HEALTHY LIVING | SLEEP REST PLAY BATH
+easy | 0 | Raining cats and dogs | VETERINARIAN | PUPPY PAWS SHOTS TAIL
+easy | 0 | Please take a seat | DOCTORS OFFICE | CHART EXAM GOWN SWAB
+easy | 0 | On the beat | POLICE OFFICER | BADGE BOOT CAPS STAR
+easy | 1 | All the fixings | THANKSGIVING | YAMS CORN ROLLS FEAST
+easy | 1 | Light up the room | CHRISTMAS TREE | STAR BOWS PINE ANGEL
+easy | 1 | Going out with a bang | FOURTH OF JULY | FLAG BAND PICNIC HERO
+easy | 1 | Straight from the heart | VALENTINES DAY | LOVE CARD KISS CUPID
+easy | 0 | Soak up the sun | SUMMERTIME | SURF BEACH SHORTS MELON
+easy | 0 | School is out | SUMMER VACATION | CAMP POOL SURF HIKE
+easy | 1 | Spare some change | POCKET MONEY | DIME CENT DOLLAR PENNY
+easy | 1 | The check is in | POST OFFICE | MAIL STAMP LETTER BOXES
+easy | 2 | Mind your own | GOOD MANNERS | SHARE SORRY WAIT SMILE
+easy | 1 | Spoiled rotten | GRANDPARENTS | HUGS QUILT NANA TALES
+easy | 1 | March to the beat | HOMETOWN PARADE | BAND FLAG DRUM TUBA
+easy | 2 | All through the house | CHRISTMAS EVE | SNOW BELL CAROL SANTA
+easy | 2 | Squeeze the day | LEMONADE STAND | SIGN CUPS SUGAR ICES
+easy | 1 | Nighty night | SWEET DREAMS | TEDDY SLEEP MOON STARS
+easy | 0 | Till the cows come home | BARNYARD | SHEEP HORSE CHICKEN GOOSE
+easy | 1 | Rise to the top | BAKING DAY | FLOUR SUGAR BUTTER WHISK
+easy | 1 | Under one roof | HOUSEHOLD | FAMILY ROOMS PORCH ATTIC
+easy | 2 | Every cloud has one | RAINY DAY | PUDDLE BOOTS PUZZLE BOOKS
+easy | 1 | Let it all pile up | SNOW DAY | IGLOO COCOA BOOTS SNOWBALL
+easy | 0 | Make like a tree | AUTUMN LEAVES | RAKE PILE MAPLE BROWN
+easy | 1 | Hand in hand | FRIENDSHIP | TRUST SHARE BUDDY LOYAL
+easy | 1 | No guts, no glory | BRAVERY | VALOR NERVE PLUCK FEARLESS
+easy | 2 | Tick off the days | CALENDAR | MONTH HOLIDAY APRIL MARCH
+easy | 0 | What makes you tick | CLOCK PARTS | HANDS FACE CHIME SPRING
+easy | 1 | Just browsing | WINDOW SHOPPING | SALE MALL LOOK GAZE
+easy | 2 | Going, going, gone | YARD SALE | BOOKS CHAIR TABLE CLOTHES
+easy | 1 | Get the picture | FAMILY PHOTOS | ALBUM SMILE POSE SNAP
+easy | 0 | Throw the rice | WEDDING | BRIDE GROOM BOUQUET CHAPEL
+easy | 2 | It's all relative | KINFOLK | UNCLE COUSIN NIECE BROTHER
+easy | 1 | Mother knows best | MOTHERS DAY | CARD ROSES BRUNCH CANDY
+easy | 1 | Father knows best | FATHERS DAY | TIES CARD GOLF HUGS FISH
+easy | 0 | Trick of the night | HALLOWEEN | CANDY GHOST WITCH SPOOKY
+easy | 1 | Drop the ball | NEW YEARS EVE | TOAST PARTY CHEER HORN
+easy | 0 | By the books | BACKPACK | PENCIL ERASER LUNCH RULER
+easy | 0 | Good fences make them | NEIGHBORS | PORCH FENCE BLOCK STREET
+easy | 1 | Make hay while you can | ON THE FARM | BARN TRACTOR CROPS FENCE
+easy | 1 | Shore thing | BEACH BAG | TOWEL SHADES LOTION NOVEL
+easy | 1 | Roughing it lite | PICNIC BASKET | ANTS SODA FRUIT BREAD
+easy | 1 | Where paths cross | TOWN SQUARE | BENCH CLOCK SHOPS MAYOR
+easy | 1 | Take it outside | RECESS | SWING SLIDE KICKBALL SEESAW
+easy | 1 | Down in the dumps | SAD WORDS | UNHAPPY MOPEY SORRY SULKY
+easy | 1 | Even steven | FAIR PLAY | TURNS RULES HONEST WINNER
+easy | 2 | Who's a good boy | DOG OWNER | LEASH BONE TREAT WALK BALL
+easy | 3 | She had the last giggle | SARAHS SON | ISAAC LAUGH PROMISE TENT
+easy | 2 | Closer than any kin | JONATHAN | DAVID ARROWS FRIEND LOYAL
+easy | 4 | A bowl for a blessing | JACOB AND ESAU | TWINS STEW GOATS SOUP
+easy | 2 | A dad's favorite shows | JOSEPHS COAT | COLORS EGYPT WELL ROBE
+easy | 2 | Too many to count | ABRAHAM | STARS ISAAC SARAH COVENANT
+easy | 2 | Written on tablets | MOUNT SINAI | MOSES HONOR STONE CLOUD
+easy | 3 | Who answers from above? | MOUNT CARMEL | ELIJAH ALTAR FIRE BAAL
+easy | 2 | So you won't stumble | GODS WORD | LAMP LIGHT PATH FEET TRUTH
+easy | 2 | She poured out her heart | HANNAH | PRAYER SAMUEL PROMISE TEARS
+easy | 1 | The youngest rides along | BENJAMIN | JOSEPH JACOB SACK BROTHER
+easy | 2 | The jar never ran dry | WIDOWS SON | ELIJAH BREAD MOTHER CAKE
+easy | 0 | The tomb is empty | EASTER SUNDAY | LILY STONE RISEN MARY
+easy | 2 | Keep your oil handy | TEN VIRGINS | LAMP WEDDING DOOR FLASK
+easy | 1 | Four days, then daylight | LAZARUS | MARTHA STONE BETHANY ARISE
+easy | 1 | Sermon on the hillside | BEATITUDES | MEEK PURE MOURN BLESSED
+easy | 1 | Tongues all aflame | PENTECOST | SPIRIT FIRE PETER CHURCH
+easy | 2 | Blinded, then he saw | DAMASCUS | SAUL LIGHT ANANIAS SCALES
+easy | 1 | Heaven's home address | NEW JERUSALEM | GOLD PEARL GATES CITY
+easy | 1 | Counting down the Sundays | ADVENT | PEACE CANDLE WREATH WAITING
+easy | 1 | All things in common | EARLY CHURCH | BREAD PETER SHARE ROOM
+easy | 1 | In remembrance of me | COMMUNION | BREAD TABLE WAFER THANKS
+easy | 1 | News from on high | GABRIEL | ANGEL FAVORED VIRGIN JESUS
+easy | 1 | Where nets and sermons met | GALILEE | BOAT CAPERNAUM SHORE WAVES
+easy | 0 | Kitchen drawer helpers | UTENSILS | SPATULA WHISK LADLE TONGS
+easy | 2 | Pushing for groceries | SUPERMARKET | CART AISLE BASKET DELI
+easy | 1 | Snap, crackle, breakfast | CEREAL | OATS GRANOLA FLAKES RAISINS
+easy | 1 | Your server will see you | RESTAURANT | MENU WAITER TABLE BOOTH
+easy | 2 | Snip it for supper | HERB GARDEN | BASIL THYME CHIVES SAGE
+easy | 1 | Blow out and hope | BIRTHDAY CAKE | SLICE ICING WISH GIFT
+easy | 2 | A cool lick in July | POPSICLES | FREEZER STICK GRAPE MELT
+easy | 2 | Made by busy workers | HONEY JAR | SWEET GOLDEN DRIZZLE BEES
+easy | 2 | What's on your toast? | SPREADS | JELLY HONEY BUTTER NUTELLA
+easy | 1 | Where they hang their hats | ANIMAL HOUSES | NEST BURROW HIVE CAVE
+easy | 1 | Long gone but not forgotten | DINOSAURS | RAPTOR FOSSIL BONES EGGS
+easy | 1 | Black tie on ice | PENGUINS | EMPEROR WADDLE SNOW CHICK
+easy | 1 | The view from up there | GIRAFFE | SPOTS TALL ACACIA LEGS NECK
+easy | 2 | Working the late shift | NIGHT OWLS | HOOT BARN SNOWY PREY WISE
+easy | 1 | Carrying home along | TURTLES | SHELL SLOW BEACH EGGS HATCH
+easy | 1 | Early wake-up call | ROOSTER | CROWING DAWN FARM COMB COOP
+easy | 1 | Saving for a snowy day | SQUIRRELS | ACORN NUTS TREE BURY LEAP
+easy | 1 | No rush at all | SLOWPOKES | SNAIL SLOTH TURTLE KOALA
+easy | 1 | Do not disturb till spring | HIBERNATION | BEARS WINTER CAVE BATS
+easy | 1 | Can't see it for these | FOREST | MAPLE BIRCH CEDAR PINE ASPEN
+easy | 2 | Neighbors around the sun | PLANETS | VENUS SATURN JUPITER EARTH
+easy | 1 | Anatomy of a shade giver | TREE PARTS | ROOTS TRUNK BRANCH CROWN
+easy | 1 | What do you see up there? | CLOUD SHAPES | PUFFY WISPY BUNNY GRAY
+easy | 0 | Winter is piling up | SNOWFALL | DRIFT SHOVEL WHITE FLURRY
+easy | 1 | Taking the big drop | WATERFALL | SPRAY CLIFF PLUNGE ROCKS
+easy | 1 | Lunch with a view | PICNIC SPOT | BLANKET SHADE ANTS PARK
+easy | 2 | Where it's always chilly | THE ARCTIC | SEAL WALRUS IGLOO TUNDRA
+easy | 2 | Tapping into breakfast | MAPLE SAP | SYRUP BUCKET SPRING SWEET
+easy | 1 | Where the party never stops | BRAZIL | AMAZON CARNIVAL SAMBA BEACH
+easy | 1 | Where the remote hides | LIVING ROOM | SOFA COUCH LAMP CUSHION
+easy | 1 | Lather, rinse, repeat | BATHROOM | SOAP TOWEL SHOWER BATHTUB
+easy | 2 | Treasures up the ladder | ATTIC FINDS | TRUNK BOXES COBWEB TOYS
+easy | 2 | Suds up to your chin | BATH TIME | BUBBLES TOWEL SOAP SPLASH
+easy | 1 | Spin me a mug | POTTERY | CLAY WHEEL KILN GLAZE SHAPE
+easy | 1 | By the yard | FABRICS | COTTON LINEN DENIM FLANNEL
+easy | 0 | Sit a spell | PERCHES | ROCKER STOOL BENCH BEANBAG
+easy | 1 | Flip on the glow | LIGHTING | LAMP CANDLE SWITCH SCONCE
+easy | 2 | Fix that drip | PLUMBING | FAUCET DRAIN VALVE WRENCH
+easy | 0 | Toys all over the floor | PLAYROOM | BLOCKS PUZZLE DOLLS GAMES
+easy | 1 | Dress for the heat | SUMMER WEAR | SHORTS SUNHAT TEES CAPS
+easy | 2 | Stitched top to bottom | SHIRT PARTS | COLLAR SLEEVE CUFF YOKE
+easy | 1 | Knock them all down | BOWLING | LANE SPARE ALLEY SHOES PINS
+easy | 0 | Follow the blazes | HIKING TRAIL | BOOTS SUMMIT PINE MAPS
+easy | 1 | Your turn to roll | BOARD GAMES | CHESS TOKEN DICE SQUARE
+easy | 0 | Shuffle and deal | DECK OF CARDS | SPADE HEART CLUB QUEEN
+easy | 0 | Recess favorites | PLAYGROUND | SWINGS SLIDE BENCH RAMP
+easy | 0 | All aboard, please | TRAIN RIDE | ENGINE TRACK TICKET RAIL
+easy | 0 | Where the wild things roam | NATIONAL PARK | BEAR BISON TRAIL ARCH
+easy | 1 | Putt it through the windmill | MINI GOLF | BALL HOLE SCORE RAMP CLOWN
+easy | 0 | Cool under pressure | ICE HOCKEY | PUCK STICK GOALIE SKATES
+easy | 1 | Down for the count | BOXING | GLOVES RING BELL ROUND PUNCH
+easy | 0 | Earning a black belt | KARATE | KICK PUNCH DOJO SENSEI BLOCK
+easy | 0 | Stick the landing | GYMNASTICS | BEAM VAULT RINGS TUMBLE
+easy | 0 | A chalk-drawn hop | HOPSCOTCH | STONE JUMP TOSS TURN SKIP
+easy | 0 | Little house, little people | DOLLHOUSE | CHAIR TABLE ATTIC STAIRS
+easy | 0 | Small-scale railroading | MODEL TRAIN | TRACK DEPOT TREES HOBBY
+easy | 1 | Where does this one go? | JIGSAW PUZZLE | PIECE EDGE TABLE SORT
+easy | 0 | Camping at a friend's | SLEEPING BAG | TENT PILLOW COZY NIGHT
+easy | 0 | Bumper to bumper | TRAFFIC | LIGHT LANE HORN TRUCK YIELD
+easy | 0 | The big yellow ride | SCHOOL BUS | SEAT STOP DOOR ROUTE KIDS
+easy | 0 | What did you forget? | SUITCASE | SOCKS SHIRT PAJAMAS SHOES
+easy | 0 | Hang ten out there | SURFING | BOARD WAVE SWELL LEASH TUBE
+easy | 1 | Cannonball territory | SWIMMING POOL | FLOAT DIVE TOWEL DECK
+easy | 1 | Lines and spaces | ON THE STAFF | NOTE SHARP TREBLE SCALE
+easy | 0 | What's on your playlist? | MUSIC STYLES | JAZZ BLUES ROCK REGGAE
+easy | 1 | Blend two, get one | NEW COLORS | ORANGE PURPLE GREEN PINK
+easy | 2 | Home before midnight | CINDERELLA | PRINCE COACH BALL BROOM
+easy | 1 | Quiet, please | LIBRARY | BOOKS SHELF DESK LIBRARIAN
+easy | 1 | Look what came today | IN THE MAIL | LETTER STAMP PARCEL SEAL
+easy | 3 | Follow the bright side | SUN WORDS | FLOWER SHINE BURN GLASSES
+easy | 2 | Keep your eye on it | BALL GAMES | FOOT BASKET VOLLEY DODGE
+easy | 1 | Happily ever after | FAIRY TALES | DRAGON WITCH KING GIANT
+easy | 2 | Sounds from the seats | THE AUDIENCE | CLAP CHEER LAUGH BRAVO
+easy | 1 | Here comes the band | PARADE MUSIC | DRUM BUGLE MARCH FLAGS
+easy | 1 | Tunes by type | KINDS OF SONG | CAROL PSALM DITTY HYMN
+easy | 2 | A sweet trap | CANDY HOUSE | WITCH OVEN FOREST BREAD
+easy | 2 | That's a good one! | WAYS TO LAUGH | GIGGLE SNORT HOWL ROAR
+easy | 1 | Food for your thinking cap | THE BRAIN | MEMORY NERVES NEURON MIND
+easy | 0 | The inside frame | SKELETON | SKULL SPINE PELVIS JOINTS
+easy | 0 | Scrub-a-dub daily | HYGIENE | WATER SHAMPOO TOWEL LATHER
+easy | 0 | Drawn to each other | MAGNETS | NORTH ATTRACT IRON COMPASS
+easy | 1 | Plug into this | ELECTRICITY | WIRE SWITCH BULB SPARK
+easy | 0 | Can you hear me now? | SOUND WAVES | ECHO PITCH VOLUME MUSIC
+easy | 0 | Up with the chickens | FARMER | TRACTOR HARVEST SEEDS FIELD
+easy | 0 | Sound the alarm | FIREFIGHTER | HOSE SIREN BOOTS SMOKE
+easy | 1 | Coat of many colors, twice | PAINTER | BRUSH EASEL CANVAS PALETTE
+easy | 0 | Digging the job | GARDENER | SHOVEL TROWEL SEEDS MULCH
+easy | 1 | Question everything | SCIENTIST | THEORY STUDY NOTES PROOF
+easy | 1 | What's in your lunch? | NUTRITION | PROTEIN FIBER FATS SUGAR
+easy | 1 | Knead to know | BAKERY SHOP | DOUGH FLOUR APRON BREAD
+easy | 0 | Neither rain nor snow | MAIL CARRIER | STAMPS ROUTE BAGS CARD
+easy | 0 | Show me your grin | PEARLY WHITES | MOLAR GUMS SMILE BITE
+easy | 0 | The sky's the office | AIRLINE PILOT | WINGS CABIN JETS MAPS
+easy | 0 | Another candle this year | BIRTHDAY PARTY | CAKE GAME GIFT CARDS
+easy | 1 | Up early for treats | EASTER MORNING | EGGS LILY HUNT BUNNY
+easy | 2 | Whisper among the stacks | LIBRARY VISIT | CARD BOOK QUIET SHELF
+easy | 1 | Pass the peas | FAMILY DINNER | FORK DISH GRACE PLATE
+easy | 1 | Send a postcard home | SLEEPAWAY CAMP | CABIN BUNK SWIM HIKE
+easy | 1 | A little goes far | KINDNESS | SHARE CARING GENTLE SMILE
+easy | 1 | Say thank you | GRATITUDE | THANKS PRAISE GIFT HEART
+easy | 2 | Loose change collection | COINS AND CASH | NICKEL DIME BUCK BILL
+easy | 1 | Sleepless and smitten | NEW BABY | BOTTLE CRIB RATTLE BOOTIES
+easy | 2 | Rise and get going | WAKE UP | ALARM STRETCH SHOWER COFFEE
+easy | 1 | Shake a leg | SPEEDY | QUICK RAPID SWIFT FAST FLEET
+easy | 1 | Pipe down | QUIET PLEASE | HUSH SILENT STILL CALM
+easy | 1 | That tickles | LAUGHTER | GIGGLE CACKLE GUFFAW HOOT
+easy | 1 | Off on foot | WAYS TO WALK | STROLL MARCH HIKE STRUT
+easy | 2 | Turn, turn, turn | THINGS YOU WIND | CLOCK YARN HOSE KITE
+easy | 1 | Stars in the night | ASTRONOMY | PLANET COMET GALAXY MOON
+easy | 0 | Knight school | CASTLE | TOWER MOAT DUNGEON KEEP GATE
+easy | 0 | Go west | PIONEERS | WAGON TRAIL CABIN PRAIRIE
+easy | 0 | Wrapped up in history | ANCIENT EGYPT | MUMMY NILE TOMB CAMEL
+easy | 0 | Myth understood | OLD GREECE | ZEUS ATHENA TEMPLE OLIVE
+easy | 0 | Any port in a storm | HARBOR | DOCK PIER ANCHOR WHARF CRANE
+easy | 1 | Around the table | WORLD FOODS | SUSHI TACO CURRY PAELLA
+easy | 1 | Nice to meet you | GREETINGS | HELLO ALOHA HOWDY SALUTE
+easy | 0 | Speak for yourself | LANGUAGES | FRENCH GREEK LATIN HINDI
+easy | 0 | Heavy duty | METALS | GOLD IRON SILVER BRASS STEEL
+easy | 1 | Only a matter of when | TIME WORDS | HOUR MINUTE MONTH DECADE
+easy | 0 | Joyful noise | CHOIR PRACTICE | HYMN ALTO TENOR SONG
+easy | 1 | Walls come down | JERICHO | TRUMPET MARCH JOSHUA SHOUT
+easy | 1 | Ride on | BIKE PARTS | WHEEL CHAIN SPOKE SADDLE
+easy | 1 | Stranded in paradise | ISLAND NAMES | CUBA MALTA HAWAII BALI
+easy | 2 | Turn it up | HEAR THIS | BANG CRASH BOOM CLANG THUD
+easy | 0 | Small but mighty faith | GIANT SLAYER | DAVID SLING STONE KING
+easy | 1 | Overboard and under | BIG FISH TALE | JONAH WHALE STORM SHIP
+easy | 0 | Court in session | ROYALTY | QUEEN PRINCE THRONE PALACE
+easy | 1 | Dig it | MUSEUM | FOSSIL STATUE EXHIBIT GUIDE
+easy | 1 | Span of attention | CROSSINGS | BRIDGE FERRY TUNNEL FORD
+easy | 1 | Sing around it | CAMPFIRE | FLAMES SPARKS SMOKE EMBER
+easy | 1 | Who is my neighbor? | GOOD SAMARITAN | ROAD ROBBERS LEVITE
+easy | 2 | A room with a view | TREEHOUSE | LADDER PLANKS ROPE NAILS
+easy | 2 | A late bloomer | BUTTERFLY | WINGS COCOON NECTAR EGGS
+easy | 2 | Clean getaway | CAR WASH | SUDS SPONGE HOSE RINSE TIRE
+easy | 2 | Outstanding in his field | SCARECROW | STRAW CROWS PATCH BUTTON
+easy | 1 | Free lunch | BIRD FEEDER | SEEDS SUET PERCH ROBINS
+easy | 2 | Could you use it in a sentence? | SPELLING BEE | WORD LETTER JUDGE BELL
+easy | 2 | Small change overnight | TOOTH FAIRY | PILLOW COIN LOOSE SMILE
+easy | 1 | Pulling its weight | TRACTOR | TRAILER PLOW DIESEL WHEELS
+easy | 0 | Before the sermon | SUNDAY SCHOOL | BIBLE VERSES TEACHER
+easy | 2 | Come down at once | ZACCHAEUS | SYCAMORE CLIMB TREE RICH
+easy | 1 | Enough and to spare | LOAVES AND FISH | BASKETS CROWD BREAD
+easy | 2 | Keep your eyes up | WALKING ON WATER | BOAT WIND SINK FEAR
+easy | 2 | What is it? | MANNA | FLAKES WAFERS MORNING DESERT
+easy | 1 | No grown-ups allowed | PILLOW FORT | BLANKET CHAIRS CUSHION
+easy | 1 | Going in circles | CAROUSEL | HORSES MUSIC SPIN TICKETS
+easy | 1 | Room to let | BIRDHOUSE | WREN NEST ROOF PERCH HOLE
+easy | 1 | One wheel, two handles | WHEELBARROW | DIRT MULCH HAUL HANDLE
+easy | 2 | A little push | TUGBOAT | HARBOR ROPES BARGE WHISTLE
+easy | 2 | No backbone | JELLYFISH | STING TENTACLE BELL GLOW
+easy | 1 | Inching along | CATERPILLAR | LEAF CRAWL FUZZY MUNCH
+easy | 2 | Doesn't know the words | HUMMINGBIRD | NECTAR HOVER TINY BEAK
+easy | 1 | A light in the dark | FLASHLIGHT | BATTERY BEAM BULB SHINE
+easy | 2 | Going up? | ELEVATOR | BUTTON FLOORS DOORS LOBBY
+easy | 1 | Dim the lights | MOVIE NIGHT | POPCORN CANDY FILM SOFA
+easy | 1 | Nobody sleeps | SLEEPOVER | PAJAMAS PILLOWS GIGGLES
+easy | 1 | Hitch a ride | HAYRIDE | WAGON BALES HORSES PUMPKIN
+easy | 1 | Gently down the stream | ROWBOAT | OARS BENCH PADDLE LAKE ROPE
+easy | 2 | Sticks to the roof of your mouth | PEANUT BUTTER | CRUNCHY SMOOTH JELLY
+easy | 2 | Shaken, not stirred | MILKSHAKE | STRAW CHERRY FROTHY MALT
+easy | 2 | Run, run as fast as you can | GINGERBREAD | ICING CANDY HOUSE OVEN
+easy | 2 | All ears | CORN ON THE COB | HUSKS BUTTER KERNELS
+
+medium | 2 | Laying down the law | BOOKS OF MOSES | GENESIS EXODUS NUMBERS TORAH SINAI
+medium | 3 | Home away from home | THE TABERNACLE | CURTAINS ALTAR BASIN PRIEST LINEN
+medium | 2 | Oh, brother! | TWELVE TRIBES | REUBEN SIMEON JUDAH NAPHTALI ASHER
+medium | 3 | A bad hair day | SAMSON THE STRONG | DELILAH FOXES LION RIDDLE RAZOR
+medium | 3 | Double or nothing | PROPHET ELISHA | MANTLE NAAMAN SHUNEM AXEHEAD OXEN
+medium | 2 | Strike up the band | INSTRUMENTS | TIMBREL CYMBALS TRUMPET LYRE SHOFAR
+medium | 3 | Here today, gone tomorrow | ECCLESIASTES | PREACHER SEASON TOIL WISDOM BREATH
+medium | 3 | Ready when you are | PROPHET ISAIAH | SERAPHIM UZZIAH THRONE HOLY WINGS
+medium | 1 | Call of the wild | BIBLE ANIMALS | SERPENT DONKEY CAMEL RAVEN SPARROW
+medium | 1 | Take wing | BIBLE BIRDS | RAVEN DOVE EAGLE SPARROW SWALLOW HAWK
+medium | 1 | You are here | BIBLE PLACES | CANAAN HEBRON JERICHO GILEAD BETHEL
+medium | 2 | Go with the flow | BIBLE RIVERS | JORDAN NILE EUPHRATES TIGRIS PISHON
+medium | 2 | Peak performance | MOUNTAINS | SINAI CARMEL ARARAT NEBO GILBOA MORIAH
+medium | 1 | Sisters in faith | BRAVE WOMEN | SARAH HANNAH RUTH ESTHER MIRIAM RAHAB
+medium | 2 | Jump for joy | WAYS TO REJOICE | SHOUT DANCE SING CLAP PRAISE EXULT
+medium | 2 | Put your feet up | WAYS TO REST | SLEEP SLUMBER PAUSE CEASE REPOSE DOZE
+medium | 2 | Show me the way | WAYS TO GUIDE | LEAD DIRECT TEACH INSTRUCT SHEPHERD
+medium | 2 | All that glitters | TEMPLE TREASURES | GOLD SILVER BRONZE CEDAR BASINS
+medium | 3 | A cut above | ROYAL ANOINTING | SAMUEL HORN FLASK SAUL DAVID JEHU
+medium | 2 | Court is in session | THE JUDGES | OTHNIEL EHUD SHAMGAR DEBORAH JEPHTHAH
+medium | 2 | Out of this world | HEAVENLY HOST | ANGELS CHERUBIM THRONE WINGS GLORY
+medium | 2 | Make yourself at home | DWELLINGS | TENT PALACE CAVE BOOTHS HOUSE FORTRESS
+medium | 2 | Mark your calendar | FEAST DAYS | PASSOVER TRUMPETS PURIM SABBATH WEEKS
+medium | 3 | Clean slate | DAY OF ATONEMENT | PRIEST INCENSE BLOOD MERCY LINEN
+medium | 2 | Camping out | FEAST OF BOOTHS | BRANCHES PALM WILLOW MYRTLE SEVEN
+medium | 2 | Bring a gift | OFFERINGS | GRAIN BURNT PEACE DRINK TITHE FREEWILL
+medium | 2 | Weights and measures | HOW BIG IS IT | CUBIT EPHAH HOMER SHEKEL HANDBREADTH
+medium | 2 | Threads of the story | CLOTHING | COAT ROBE MANTLE SACKCLOTH GIRDLE TUNIC
+medium | 2 | Armed and ready | WEAPONS OF WAR | SWORD SPEAR SHIELD JAVELIN BUCKLER
+medium | 2 | Down on the farm | HARVEST TIME | BARLEY WHEAT SICKLE SHEAVES GLEANER
+medium | 1 | Branch out | THE VINEYARD | GRAPES BRANCHES CLUSTER HEDGE TOWER
+medium | 3 | Bless your heart | FAMOUS BLESSINGS | JACOB ISAAC AARON PEACE EPHRAIM
+medium | 2 | Once in a blue moon | WONDERS | MANNA PILLAR PARTED SUNDIAL AXEHEAD FIRE
+medium | 2 | Twice as nice | PAIRS OF BROTHERS | CAIN ABEL JACOB ESAU MOSES AARON
+medium | 2 | Better halves | COUPLES | ADAM SARAH ABRAHAM ISAAC REBEKAH JEZEBEL
+medium | 1 | Words to the heart | HOW TO PRAY | KNEEL BOWED PRAISE THANKS CONFESS WAIT
+medium | 2 | Purple robes, green vegetables | DANIEL IN BABYLON | LIONS DREAMS STATUE WINDOW KING
+medium | 2 | A word to the wise | GOOD ADVICE | KNOWLEDGE PRUDENCE COUNSEL HEED SEEK
+medium | 2 | Back where we belong | HOME FROM EXILE | CYRUS EZRA HAGGAI ZECHARIAH ALTAR
+medium | 1 | Call me by name | TITLES OF GOD | SHEPHERD ROCK FORTRESS REFUGE JUDGE
+medium | 2 | Sleep on it | NIGHT VISIONS | JACOB JOSEPH PHARAOH DANIEL SAMUEL
+medium | 3 | Wait and see | WATCHMEN | TOWER WALL NIGHT MORNING HABAKKUK GUARD
+medium | 3 | Raise a toast | BREAD AND WINE | ABRAHAM SALEM PRIEST TITHE VICTORY
+medium | 2 | Heavy metal | BIBLE METALS | GOLD SILVER BRONZE IRON BRASS COPPER
+medium | 2 | Get a move on | WAYS TO TRAVEL | WALK RIDE SAIL JOURNEY WANDER MARCH
+medium | 2 | Tools of the trade | BIBLE JOBS | SHEPHERD POTTER WEAVER SCRIBE MIDWIFE
+medium | 3 | Every dog has its day | UNLIKELY HEROES | RAHAB EHUD GIDEON ESTHER SHAMGAR
+medium | 1 | Count your blessings | THANKFUL HEART | PRAISE SINGING MERCY GATES COURTS
+medium | 2 | Under new management | NAME CHANGES | ABRAHAM ISRAEL HOSHEA JOSHUA DANIEL
+medium | 2 | Nose to the grindstone | HARD WORK | PLOW REAP SPIN WEAVE BUILD KNEAD DIGGING
+medium | 3 | Down to earth | MADE OF CLAY | BRICKS POTTERY JARS VESSEL LAMPS ADAM
+medium | 2 | Money talks | SILVER PRICES | JOSEPH TWENTY HOSEA JEREMIAH FIELD
+medium | 2 | Gone to seed | THE GARDEN | SEEDS HERBS FRUIT VINES CUCUMBER MELON
+medium | 2 | A cut of the action | SPOILS OF WAR | SILVER GOLD CATTLE SHEEP HIDDEN TENT
+medium | 2 | All in the family | HOLY HOUSEHOLD | JOSEPH JESUS JAMES JOSES BROTHERS
+medium | 1 | Name that baby | NAMES OF JESUS | SAVIOR MESSIAH CHRIST RABBI MASTER
+medium | 3 | Says who | I AM SAYINGS | DOOR SHEPHERD VINE LIFE RESURRECTION
+medium | 1 | Ask for the moon | PRAYER LIST | HEALTH FAMILY FRIENDS PEACE MISSIONS
+medium | 2 | One in a dozen | THE TWELVE | PETER ANDREW BARTHOLOMEW THOMAS JAMES
+medium | 3 | Turn over a new leaf | CHANGED LIVES | SAUL ZACCHAEUS MATTHEW PETER LYDIA
+medium | 2 | Seeing is believing now | MIRACLES | HEALING WINE LOAVES FISHES STORM LEPERS
+medium | 1 | No place like home | HOLY LAND | BETHLEHEM NAZARETH GALILEE JORDAN CANA
+medium | 2 | Water under the bridge | BIBLE WATERS | JORDAN GALILEE SILOAM BETHESDA WELL
+medium | 3 | Table for thirteen | UPPER ROOM | BREAD SUPPER TOWEL PASSOVER DISCIPLES
+medium | 2 | What goes around | WHEAT AND TARES | FIELD ENEMY HARVEST SOWER REAPERS
+medium | 1 | Old MacDonald had one | FARM PARABLES | SOWER HARVEST SHEEP VINEYARD TARES
+medium | 3 | Cash in hand | COINS AND DEBTS | DENARIUS MITE TALENT SILVER TAXES
+medium | 2 | Small but mighty | WIDOWS MITE | TEMPLE TREASURY COINS GIVING POVERTY
+medium | 2 | Behind closed doors | PRAYER CLOSET | SECRET FATHER KNEEL QUIET SOLITUDE
+medium | 3 | Cut from the same cloth | SEWING CIRCLE | DORCAS TABITHA JOPPA NEEDLE THREAD
+medium | 2 | Mind your manners | PAULS ADVICE | REJOICE PRAY FORGIVE PATIENCE STAND
+medium | 1 | Red letter days | CHURCH CALENDAR | ADVENT LENT EASTER SUNDAY SEASON
+medium | 1 | Trim the tree | NOEL DECOR | TINSEL GARLAND ORNAMENT WREATH LIGHTS
+medium | 1 | Home for the holidays | YULE SEASON | CAROLS PRESENTS COOKIES FAMILY COCOA
+medium | 2 | No rest for the wicked | KING HEROD | JEALOUS PALACE WISEMEN DECREE BANQUET
+medium | 3 | Washed my hands of it | PONTIUS PILATE | BASIN TRIAL CROWD TRUTH WIFE DREAM
+medium | 3 | Thirty pieces of regret | THE BETRAYAL | JUDAS SILVER SWORD TORCHES SOLDIERS
+medium | 2 | Burning the candle | GETHSEMANE | GARDEN PRAYER SLEEP OLIVES DISCIPLES
+medium | 2 | Carry that weight | THE CRUCIFIXION | CROSS NAILS SPEAR THIEVES SPONGE
+medium | 2 | Rock and roll | ROLLED STONE | TOMB ANGEL GUARDS GARDEN EARTHQUAKE
+medium | 2 | Walk and talk | EMMAUS ROAD | CLEOPAS STRANGER SUPPER HEARTS BREAD
+medium | 2 | The breakfast club | BY THE SEASIDE | CHARCOAL FISH BREAD PETER NETS DAWN
+medium | 1 | Fired up | TONGUES OF FIRE | SPIRIT WIND PETER CROWD LANGUAGES
+medium | 2 | Sharing is caring | FIRST BELIEVERS | BREAD PRAYER GIVING HOMES TEMPLE
+medium | 2 | Seven chosen to serve | THE DEACONS | STEPHEN PHILIP NICANOR TIMON NICOLAS
+medium | 2 | Ride along with me | PHILIPS CHARIOT | ISAIAH DESERT SCROLL WATER QUEEN
+medium | 3 | Food for thought | PETERS VISION | SHEET ANIMALS ROOFTOP JOPPA TRANCE
+medium | 2 | Sail away | SHIPWRECK | STORM MALTA VIPER ANCHOR PLANKS ISLAND
+medium | 1 | Friends in high places | NEW TESTAMENT PALS | SILAS TITUS LUKE PHOEBE AQUILA
+medium | 3 | From the heart | LOVE CHAPTER | PATIENT KIND BOAST ENDURES GREATEST
+medium | 3 | Joint effort | BODY OF CHRIST | HEAD HAND FOOT MEMBERS UNITY JOINTS
+medium | 2 | Tickled pink | PRAISE WORDS | HALLELUJAH HOSANNA AMEN GLORY EXALT
+medium | 2 | Keep the faith | HOLD FAST | PERSEVERE ENDURE REMAIN ABIDE CONTINUE
+medium | 2 | Feeling blue | WHEN WE MOURN | COMFORT PRAYER FRIENDS PSALMS TEARS
+medium | 1 | Lay it on thick | THREE CROSSES | CALVARY THIEVES NAILS SAVIOR SKULL
+medium | 2 | Stone's throw | SAINT STEPHEN | STONES MARTYR DEACON COUNCIL ANGEL
+medium | 3 | Sea change | PAUL THE APOSTLE | SAUL TARSUS PHARISEE ROME PRISON
+medium | 2 | Ways and means | ROAD TO ROME | APPIAN CHAINS CENTURION VOYAGE MALTA
+medium | 2 | Brotherly love | SONS OF THUNDER | JAMES JOHN ZEBEDEE BOANERGES NETS
+medium | 3 | Senior moments | WAITING IN HOPE | SIMEON ANNA PROMISE TEMPLE PRAYER
+medium | 2 | Lost for words | ZECHARIAH | PRIEST INCENSE TEMPLE SILENT PROPHECY
+medium | 2 | Leap of joy | THE VISITATION | ELIZABETH MARY BABY BLESSED HILLS
+medium | 3 | Head, shoulders, knees | ANOINTING | PERFUME SPIKENARD ALABASTER FEET HAIR
+medium | 2 | Raise the roof | JOYFUL NOISE | TRUMPET CYMBALS HARP ORGAN CLAPPING
+medium | 1 | Pitch perfect | HYMN PARTS | SOPRANO ALTO TENOR BASS MELODY HARMONY
+medium | 1 | Holy moly | WORSHIP ITEMS | HYMNAL CANDLES PULPIT BANNER PIANO
+medium | 2 | Church mice know it | BUILDING PARTS | NARTHEX VESTRY NAVE CHANCEL ALTAR
+medium | 2 | Many hands | CHURCH HELPERS | USHER GREETER DEACON ELDER SEXTON
+medium | 1 | Show and tell | FLANNELGRAPH | FIGURES BOARD STORY TEACHER LESSON
+medium | 2 | Ready, set, memorize | SWORD DRILL | BIBLES VERSE SEARCH RACE PAGES LEADER
+medium | 3 | Nailed to the door | MARTIN LUTHER | THESES WITTENBERG MONK HYMNS BIBLE
+medium | 3 | Meet me in Geneva | JOHN CALVIN | PASTOR REFORMER FRANCE ACADEMY GRACE
+medium | 2 | Saddlebag preacher | JOHN WESLEY | HYMNS CHARLES OXFORD REVIVAL GEORGIA
+medium | 2 | Dream a little dream | JOHN BUNYAN | PILGRIM PRISON TINKER JOURNEY CASTLE
+medium | 2 | Ink well spent | PRINTING THE BIBLE | TYNDALE PRESS PAPER TYPE MAINZ
+medium | 2 | Far and wide | MISSION FIELDS | AFRICA CHINA INDIA JUNGLE PACIFIC
+medium | 2 | Fire it up | COOKOUT | BURGERS HOTDOGS SPATULA SKEWERS PICKLES
+medium | 2 | High steaks | STEAKHOUSE | RIBEYE MARINADE SEARED MEDIUM POTATO
+medium | 3 | Things are looking up | RISING AGENTS | YEAST STARTER BICARB POWDER LEAVEN
+medium | 2 | Curry some favor | INDIAN KITCHEN | MASALA NAAN SAMOSA PANEER BIRYANI
+medium | 2 | Hot and sour | THAI CUISINE | COCONUT BASIL PEANUT GALANGAL SATAY
+medium | 1 | Pardon my French | PARIS BISTRO | QUICHE CREPE SOUFFLE BAGUETTE ONION
+medium | 2 | Big in Japan | BENTO BOX | TEMPURA SASHIMI TERIYAKI EDAMAME MOCHI
+medium | 3 | Nothing could be grater | SHREDDING | CHEESE NUTMEG CARROT KNUCKLES CABBAGE
+medium | 2 | Look sharp | KNIFE BLOCK | CLEAVER PARING SANTOKU BONING HONING
+medium | 2 | Pot luck | COOKWARE | SKILLET SAUCEPAN STOCKPOT GRIDDLE WOKS
+medium | 2 | Measure twice | BAKING TOOLS | ROLLER SIFTER WHISK PARCHMENT TIMER
+medium | 2 | Steeped in tradition | TEA TIME | KETTLE TEAPOT SAUCER HONEY LEMON INFUSER
+medium | 2 | Life is the pits | STONE FRUIT | PEACHES APRICOT CHERRIES PLUMS MANGO
+medium | 2 | Have a good cry | ONION FAMILY | SHALLOT SCALLION GARLIC LEEKS RAMPS
+medium | 2 | Full of beans | LEGUMES | LENTILS CHICKPEA SOYBEAN PEANUT EDAMAME
+medium | 2 | Finders keepers | FORAGING | MUSHROOMS NETTLES BERRIES ACORNS RAMPS
+medium | 2 | Milking it | DAIRY FARM | HOLSTEIN PASTURE PARLOR HEIFER SILAGE
+medium | 2 | Waves of grain | WHEAT HARVEST | COMBINE THRESHER STALK SHEAF CHAFF
+medium | 2 | Hope springs eternal | SEED CATALOG | HEIRLOOM HYBRID SOWING SPRING ORDER
+medium | 2 | Mind your beeswax | BEEKEEPING | APIARY SMOKER HONEYCOMB FRAMES SWARM
+medium | 2 | Seal the deal | CANNING | MASON LIDS PICKLES PECTIN SEALING FUNNEL
+medium | 3 | Culture club | FERMENTS | SAUERKRAUT KIMCHI YOGURT KEFIR PICKLES
+medium | 2 | In the fast lane | DRIVE THRU | SPEAKER COMBO FRIES NUGGETS MILKSHAKE
+medium | 2 | Meals on wheels | FOOD TRUCK | WINDOW TACOS GYROS CURBSIDE GENERATOR
+medium | 3 | Tap into it | MAPLE SUGARING | SYRUP BUCKET SPILE BOILING FOREST
+medium | 2 | Bittersweet story | CHOCOLATE MAKING | CACAO ROASTING NIBS COCOA MOLDS
+medium | 2 | Humble beginnings | PIE FILLINGS | PUMPKIN PECAN RHUBARB CUSTARD LEMON
+medium | 2 | Flaky friends | PASTRIES | ECLAIR DANISH STRUDEL TURNOVER CANNOLI
+medium | 2 | Best thing since sliced | BREAD BASKET | FOCACCIA BRIOCHE CHALLAH ROLLS NAAN
+medium | 2 | Who cut it | CHEESE BOARD | FIGS HAVARTI GRUYERE GRAPES WALNUTS
+medium | 2 | Break the ice | FREEZER AISLE | POPSICLE SHERBET PEAS PIZZA GELATO
+medium | 2 | Stock up | PANTRY STAPLES | FLOUR SUGAR RICE BEANS BROTH PASTA
+medium | 2 | Paper or plastic | GROCERY BAG | RECEIPT PRODUCE LEEKS COUPON BOTTLES
+medium | 2 | Shop around | FARMERS MARKET | HEIRLOOM VENDORS HONEY TOTE BASIL
+medium | 2 | Come out of your shell | SHELLFISH | LOBSTER MUSSELS SCALLOPS PRAWNS CLAMS
+medium | 2 | Catch of the day | FISH FRY | BATTER TARTAR HADDOCK CATFISH HUSHPUPPY
+medium | 3 | Birds of a feather | POULTRY | TURKEY GOOSE QUAIL PHEASANT CAPON PIGEON
+medium | 2 | Board meeting | CHARCUTERIE | SALAMI PATE CORNICHON TERRINE CURED
+medium | 2 | Well dressed | SALAD TOPPERS | CROUTONS RANCH BACON WALNUTS SEEDS
+medium | 2 | Good things take time | SLOW COOKER | STEW ROAST CHILI SIMMER TENDER POSOLE
+medium | 2 | Mix it up | BLENDING | WHISK STIR FOLD BEAT CHURN KNEAD COMBINE
+medium | 2 | Sugar rush | CONFECTIONS | NOUGAT PRALINE MARZIPAN FUDGE TAFFY
+medium | 1 | When in Rome | ITALIAN FARE | RISOTTO GNOCCHI LASAGNA PESTO PIZZA
+medium | 2 | Good fortune inside | CHINESE TAKEOUT | DUMPLING WONTON COOKIE RICE TOFU
+medium | 3 | Small talk, small plates | SPANISH TAPAS | OLIVES CHORIZO PAELLA SHRIMP BREAD
+medium | 2 | People in glass houses | GREENHOUSE | SEEDLING TRELLIS WATERING POTS VENTS
+medium | 2 | Home for supper | COMFORT FOOD | MEATLOAF GRAVY CASSEROLE SOUP ROAST
+medium | 2 | Ring it up | CHECKOUT LANE | SCANNER BARCODE BAGGER COUPON BELT
+medium | 1 | Order up | DINER FARE | MILKSHAKE OMELET PATTY COFFEE WAFFLES
+medium | 2 | Wet your whistle | THIRST QUENCHERS | LEMONADE CIDER WATER SODA PUNCH
+medium | 2 | Down the hatch | WAYS TO SIP | SLURP GULP GUZZLE CHUG SWIG QUAFF NURSE
+medium | 2 | Scrub a dub | WASHING DISHES | SPONGE RINSE SCOUR DRAINER GLOVES
+medium | 2 | Red letter day | RED PRODUCE | TOMATO CHERRY RADISH RASPBERRY APPLE
+medium | 2 | Crunch time | CRISPY THINGS | CRACKER PRETZEL CELERY BACON CHIPS
+medium | 2 | Cool as ice | GELATO SHOP | PISTACHIO HAZELNUT SPOON LEMON MANGO
+medium | 2 | Everything but this | KITCHEN SINK | FAUCET SPONGE STRAINER SPRAYER SOAP
+medium | 2 | Hero worship | SANDWICH SHOP | HOAGIE REUBEN PANINI BAGUETTE MELT
+medium | 2 | Tiers of joy | WEDDING CAKE | FONDANT TOPPER FLOWERS LAYERS BRIDE
+medium | 2 | Feel the burn | SPICY HEAT | WASABI MUSTARD GINGER PEPPER SRIRACHA
+medium | 2 | Strength in numbers | ANIMAL GROUPS | PRIDE GAGGLE SWARM FLOCK PACK TROOP
+medium | 2 | Who's your daddy? | BABY NAMES | CYGNET OWLET EAGLET PUGGLE ELVER SQUAB
+medium | 2 | Sleeping in tonight | NOCTURNAL | BADGER OPOSSUM COYOTE SKUNK MOTH LEMUR
+medium | 2 | Now you see me | CAMOUFLAGE | CHAMELEON GECKO FLOUNDER MANTIS MOTH
+medium | 2 | What a mouthful | SHARP TEETH | PIRANHA BARRACUDA SHARK JAGUAR MORAY
+medium | 1 | Down by the water | SHORE BIRDS | PLOVER HERON CURLEW TERN AVOCET EGRET
+medium | 2 | Talons of the trade | BIRDS OF PREY | EAGLE FALCON OSPREY BUZZARD HARRIER
+medium | 1 | Knock on wood | WOODPECKERS | TRUNK DRUM FLICKER BEAK INSECTS BARK
+medium | 1 | Grounded for life | FLIGHTLESS | OSTRICH PENGUIN KIWI RHEA KAKAPO DODO
+medium | 2 | What a hoot | OWL SPECIES | BARN SNOWY SCREECH HORNED ELFIN TAWNY
+medium | 1 | Pillow talk | ROOSTING | BRANCH PERCH BELFRY HEDGES HUDDLE FLOCK
+medium | 2 | Ready, set, grow | LIFE CYCLE | LARVA PUPA TADPOLE HATCHING ADULT EGGS
+medium | 1 | The bee's knees | HONEYBEES | WAGGLE DANCE NECTAR POLLEN SCOUT SWARM
+medium | 1 | Spinning a yarn | SPIDER KINDS | TARANTULA WOLF JUMPING RECLUSE CRAB
+medium | 2 | Legs eleven, almost | ARACHNIDS | SCORPION HARVESTMAN MITE TICK CHIGGER
+medium | 1 | Little red riders | LADYBUGS | SPOTS APHID GARDEN ELYTRA LEAVES SUMMER
+medium | 1 | Chirp chirp hooray | CRICKETS | FIDDLE EVENING SUMMER LEGS FIELD HEARTH
+medium | 1 | Zip, zip, hooray | DRAGONFLY | WINGS HOVER NYMPH DARTING MARSH DAMSEL
+medium | 1 | Freshwater fellows | LAKE FISH | WALLEYE BLUEGILL CRAPPIE CARP PIKE BASS
+medium | 1 | Sea stars of the show | TIDE POOLS | STARFISH LIMPET MUSSEL CRAB SNAIL KELP
+medium | 2 | Holding it together | CORALS | STAGHORN BRAIN ELKHORN PILLAR TABLE POLYP
+medium | 1 | Making a splash | AQUATIC MAMMALS | DOLPHIN WALRUS OTTER BEAVER SEAL
+medium | 2 | A sea of troubles | SHARK KINDS | NURSE WHALE MAKO TIGER LEMON THRESHER
+medium | 1 | Living large | WHALE KINDS | HUMPBACK BELUGA SPERM MINKE BLUE GRAY
+medium | 2 | Grin and growl | BEAR KINDS | GRIZZLY POLAR PANDA KODIAK BLACK BROWN
+medium | 2 | No kidding around | GOAT FARM | NANNY BILLY CHEESE HORNS BEARD CLIMBING
+medium | 1 | Hay there | HORSE BARN | SADDLE BRIDLE STALL OATS FARRIER SHOES
+medium | 2 | Horsing around | PONY SHOW | JUMPS RIBBON ARENA TROPHY CANTER SADDLE
+medium | 2 | Different strokes | HORSE COLORS | PINTO ROAN DAPPLE SORREL BLACK CREAM
+medium | 2 | Counting sheep | WOOL BREEDS | MERINO SUFFOLK DORSET ROMNEY LINCOLN
+medium | 1 | Ruffled feathers | HEN BREEDS | LEGHORN SILKIE SUSSEX BANTAM PLYMOUTH
+medium | 1 | Fetch this | HUNTING DOGS | POINTER SETTER BEAGLE VIZSLA BASSET
+medium | 2 | Sit, stay, good | DOG TRICKS | SHAKE ROLLOVER FETCH SPEAK CRAWL DANCE
+medium | 1 | Not a scratching matter | CAT THINGS | LITTER YARN CATNIP PERCH CARRIER MOUSE
+medium | 2 | All bark, some bite | SOUND OFF | WHINNY GOBBLE CACKLE BELLOW SQUEAL BRAY
+medium | 2 | Way to go | ON THE MOVE | SWIM GLIDE BURROW CRAWL SLITHER TRUDGE
+medium | 2 | Forty winks | TAKE A NAP | SNOOZE SLUMBER DOZE SIESTA REPOSE SLEEP
+medium | 2 | Wolfing it down | FEEDING TIME | GOBBLE MUNCH NIBBLE PECKING SWALLOW
+medium | 2 | Quick as a wink | SPEEDSTERS | CHEETAH PRONGHORN FALCON MARLIN HARE
+medium | 2 | Heavyweight division | BIG ANIMALS | ELEPHANT HIPPO GIRAFFE BISON BUFFALO
+medium | 1 | Life in the canopy | RAINFOREST | TOUCAN SLOTH JAGUAR MACAW TAPIR LIANA
+medium | 2 | Hot under the collar | DESERT LIFE | CAMEL SCORPION MEERKAT FENNEC CACTUS
+medium | 1 | Frosty reception | ARCTIC LIFE | WALRUS NARWHAL CARIBOU MUSKOX BELUGA
+medium | 2 | Down under cover | AUSSIE ANIMALS | KOALA WOMBAT DINGO WALLABY NUMBAT
+medium | 1 | Grass is greener | ON THE PRAIRIE | BISON COYOTE FERRET GOPHER RATTLER
+medium | 2 | Up a creek | RIVERSIDE | OTTER BEAVER HERON MUSKRAT DIPPER MINK
+medium | 2 | Dam good neighbors | SWAMPLAND | ALLIGATOR EGRET BULLFROG CYPRESS IBIS
+medium | 2 | Born this way | MARSUPIALS | KANGAROO OPOSSUM KOALA WOMBAT NUMBAT
+medium | 2 | Gnaw on that | RODENTS | BEAVER HAMSTER GERBIL SQUIRREL CAPYBARA
+medium | 2 | Cold shoulder, warm heart | AMPHIBIANS | SALAMANDER NEWT TOAD BULLFROG PEEPER
+medium | 2 | Scaling back | LIZARDS | IGUANA GECKO SKINK KOMODO ANOLE BASILISK
+medium | 2 | Just my hiss | SNAKES | PYTHON COBRA VIPER MAMBA ANACONDA RATTLER
+medium | 1 | Bone to pick | FOSSIL DIG | AMBER CHISEL BRUSH MUSEUM SHALE QUARRY
+medium | 2 | Long in the tooth | ICE AGE | MAMMOTH GLACIER TUNDRA WOOLLY TUSKS SLOTH
+medium | 1 | Long haul flyers | BIG TRIPS | MONARCH CARIBOU SALMON GEESE TERN CRANE
+medium | 2 | Skin deep | FURRY COATS | SABLE ERMINE OTTER MINK BEAVER ALPACA
+medium | 1 | Spot the difference | SPOTTED | LEOPARD CHEETAH HYENA JAGUAR FAWN OCELOT
+medium | 1 | Fine lines | STRIPED | TIGER ZEBRA SKUNK BUMBLEBEE OKAPI BADGER
+medium | 2 | Drawn to the light | NIGHT FLIERS | LUNA MOTHS FIREFLY NIGHTHAWK BEETLE
+medium | 1 | Six feet under | BUGS IN THE SOIL | EARTHWORM GRUBS SLUG BEETLE MITES
+medium | 2 | Short kings | SMALL DOGS | CHIHUAHUA MALTESE PUGS PAPILLON CORGI
+medium | 1 | Connect the dots | CONSTELLATIONS | ORION DRACO CYGNUS PEGASUS ARIES
+medium | 2 | Take only pictures | NATIONAL PARKS | ZION ACADIA DENALI ARCHES OLYMPIC
+medium | 1 | Cry me one | FAMOUS RIVERS | AMAZON DANUBE THAMES HUDSON MEKONG
+medium | 1 | Just add water | WORLD DESERTS | SAHARA GOBI MOJAVE ATACAMA SONORAN
+medium | 1 | Five of a kind | GREAT LAKES | SUPERIOR HURON ERIE ONTARIO MICHIGAN
+medium | 2 | United we stand | AMERICAN STATES | MAINE NEVADA OREGON KANSAS IDAHO
+medium | 2 | Shine bright | PRECIOUS STONES | DIAMOND RUBY TANZANITE OPAL ONYX
+medium | 3 | Solid choices | ROCK TYPES | GRANITE MARBLE SLATE BASALT LIMESTONE
+medium | 2 | Every silver lining | SKY FORMATIONS | CIRRUS CUMULUS NIMBUS ANVIL VAPOR
+medium | 1 | Rain or shine | WEATHER REPORT | HUMIDITY SUNNY CLOUDY FRONT RADAR
+medium | 2 | Steal my thunder | THUNDERSTORM | DOWNPOUR RUMBLE GUSTS FLASH CLOUDS
+medium | 2 | Spin control | TORNADO SEASON | FUNNEL TWISTER SIREN CELLAR WINDS
+medium | 3 | Eye of the beholder | HURRICANE | CYCLONE SURGE WINDS SHUTTERS EVACUATE
+medium | 2 | Slow and steady | GLACIERS | CREVASSE ICEBERG MORAINE MELTING FJORD
+medium | 2 | Never out of season | EVERGREENS | SPRUCE CEDAR JUNIPER CYPRESS HEMLOCK
+medium | 1 | Turning over new leaves | FALL COLORS | CRIMSON SCARLET GOLDEN AMBER FOLIAGE
+medium | 1 | Bright ideas | FLOWER BULBS | DAFFODIL CROCUS TULIP ALLIUM AUTUMN
+medium | 2 | Cool as these | SUMMER HARVEST | ZUCCHINI MELONS PEPPERS OKRA CORN
+medium | 2 | Waste not | COMPOST PILE | SCRAPS PEELS LEAVES EGGSHELLS WORMS
+medium | 3 | Mixed company | ESTUARY | HERON MARSH BRACKISH MUDFLAT EGRET REEDS
+medium | 2 | Bogged down | WETLANDS | MARSH SWAMP HERON CATTAILS BEAVER SEDGE
+medium | 2 | One small step | SPACE ANIMALS | MONKEY LAIKA CHIMP SPIDER TORTOISE
+medium | 1 | Needs some space | ASTRONAUT | SHUTTLE ROCKET HELMET SPACEWALK ORBIT
+medium | 2 | Far far away | DEEP SPACE | NEBULA QUASAR PULSAR GALAXY SUPERNOVA
+medium | 2 | Put a ring on it | SATURN RINGS | TITAN BANDS MOONS CASSINI ENCELADUS
+medium | 2 | Cool customers | NORDIC LANDS | NORWAY SWEDEN DENMARK FINLAND FJORD
+medium | 1 | Island hopping mad | GREEK ISLES | CRETE CORFU RHODES SANTORINI MYKONOS
+medium | 2 | Yodel back to me | THE ALPS | GLACIER MATTERHORN CHALET SKIING SUMMIT
+medium | 2 | The main attraction | CAPITAL CITIES | LONDON MADRID LISBON VIENNA PARIS
+medium | 2 | Wild at heart | MEADOW BLOOMS | LAVENDER ASTER DAISY CLOVER YARROW
+medium | 2 | Follow your nose | FRAGRANT BLOOMS | JASMINE LILAC FREESIA ROSE PEONY
+medium | 1 | A growing to-do list | YARD WORK | WEEDING MULCHING PRUNING RAKING SOWING
+medium | 2 | Make a wish | METEOR SHOWER | LEONIDS STREAK WISHES TRAILS COMET
+medium | 3 | Going around together | MOONS OF PLANETS | EUROPA PHOBOS DEIMOS TRITON RHEA
+medium | 2 | Break the breeze | WINDY WORDS | GUSTY ZEPHYR SQUALL GALE DRAFT FLURRY
+medium | 2 | Snow big deal | WINTRY MIX | BLIZZARD SLEET FLURRIES ICICLES SLUSH
+medium | 2 | Dry as a bone | DRY SPELL | CRACKED PARCHED WILTING DUSTY SHORTAGE
+medium | 2 | In over your head | HIGH WATER | SANDBAGS LEVEE OVERFLOW SWOLLEN PUMPS
+medium | 3 | Whose fault is it | EARTHQUAKE | TREMOR SHAKING RICHTER PLATES QUIVER
+medium | 2 | Get to the core | EARTH SCIENCE | CRUST MANTLE PLATES FOSSILS STRATA
+medium | 2 | Lay of the land | LANDFORMS | PLATEAU PENINSULA CANYON VALLEY BUTTE
+medium | 2 | Water you waiting for | WATERWAYS | CREEK BROOK STREAM CHANNEL CANAL RIVER
+medium | 1 | Take a hike | TRAIL GEAR | BACKPACK CANTEEN COMPASS BOOTS SNACKS
+medium | 2 | Feeling in tents | UNDER CANVAS | SLEEPING CAMPFIRE TENT COOLER STOVE
+medium | 1 | Low hanging choices | FRUIT TREES | ORANGE LEMON MANGO APRICOT NECTARINE
+medium | 2 | Tough to crack | NUT TREES | WALNUT PECAN ALMOND CHESTNUT PISTACHIO
+medium | 2 | Uninvited dinner guests | GARDEN CRITTERS | RABBIT GOPHER APHID BEETLE SNAIL
+medium | 1 | Fair weather friends | CLEAR SKIES | SUNSHINE BALMY BRIGHT PLEASANT CRISP
+medium | 2 | Make it big | HUGE WORDS | VAST IMMENSE MASSIVE COLOSSAL MAMMOTH
+medium | 2 | All is calm | PEACE AND QUIET | SERENE STILL PLACID HUSHED SILENT
+medium | 2 | Take your time | SLOW GOING | AMBLE STROLL MEANDER TRUDGE MOSEY PLOD
+medium | 1 | Running on empty | LOSING STEAM | DROOP FADE WITHER FLAGGING LANGUISH
+medium | 2 | Start something | PUT DOWN ROOTS | SETTLE ANCHOR NEST DWELL LODGE FARM
+medium | 1 | The big seven | CONTINENTS | AFRICA EUROPE ASIA AMERICA AUSTRALIA
+medium | 3 | Perfect fit | WOOD JOINTS | DOVETAIL MORTISE TENON MITER BISCUIT
+medium | 2 | Hold everything | FASTENERS | SCREW RIVET STAPLE WASHER ANCHOR BRADS
+medium | 2 | Feeling the pinch | THINGS THAT GRIP | PLIERS TWEEZERS TONGS VISE CLAMP
+medium | 2 | Size things up | MEASURING TOOLS | RULER CALIPER SQUARE LEVEL PLUMB
+medium | 2 | Full of buzz | POWER TOOLS | ROUTER SANDER GRINDER PLANER BATTERY
+medium | 3 | Table the discussion | WORKBENCH | PEGBOARD DRAWER PENCIL CLAMP SHAVINGS
+medium | 3 | Watch it dry | HOUSE PAINT | PRIMER LATEX EGGSHELL ENAMEL STIRRER
+medium | 3 | Off the wall | WALLPAPER | STRIPE PATTERN SMOOTHER BORDER FLORAL
+medium | 3 | Fill in the gaps | TILE WORK | TROWEL MORTAR SPACER CERAMIC PORCELAIN
+medium | 1 | It's on the house | ROOFING | SHINGLE GUTTER FLASHING TARPAPER RAFTER
+medium | 2 | Start on solid ground | FOUNDATION | CONCRETE REBAR FOOTING TRENCH CEMENT
+medium | 2 | Bare bones | HOUSE FRAME | STUDS JOIST BEAM RAFTER TRUSS PLYWOOD
+medium | 3 | Cold comfort | INSULATION | FIBERGLASS ATTIC BARRIER DRAFT BATTS
+medium | 3 | Like a ton of these | BRICKWORK | MORTAR TROWEL MASON LEVEL CHIMNEY WALL
+medium | 2 | Back to the drawing board | HOUSE PLANS | ARCHITECT SCALE DESIGN SKETCH LAYOUT
+medium | 2 | Hats off to them | TRADESPEOPLE | MASON PLUMBER ROOFER WELDER FRAMER
+medium | 2 | Honey, can you? | ODD JOBS | LEAKY SQUEAKY HINGE DRAFT FAUCET PLUNGER
+medium | 2 | Good as new | MENDING | PATCH NEEDLE THREAD BUTTON HEMLINE ELBOW
+medium | 3 | Pick up the pieces | PATCHWORK | QUILT SASHING BINDING BATTING BACKING
+medium | 2 | Needlessly fancy | EMBROIDERY | FLOSS SAMPLER MONOGRAM CREWEL NEEDLE
+medium | 2 | All tied up | MACRAME | HANGER PLANTER FRINGE DOWEL TASSEL TWINE
+medium | 3 | Throwing a fit | POTTERY WHEEL | CENTER PULL CLAY SPONGE PEDAL WEDGE
+medium | 2 | Work up a lather | SOAPMAKING | LOAF MOLD FRAGRANCE OATMEAL GLYCERIN
+medium | 2 | Taken to the cleaners | WASH DAY | WHITES DARKS DELICATES RINSE CLOTHESPIN
+medium | 2 | Out, darn spot | STAIN FIGHTERS | BLEACH VINEGAR SODA SALT PEROXIDE
+medium | 3 | Pressing matters | IRONING | BOARD STEAM STARCH CREASE COLLAR WRINKLE
+medium | 2 | Under the sink | CLEANERS | BLEACH AMMONIA SPRAY CLEANSER SQUEEGEE
+medium | 1 | Out with the old | SPRING CLEANING | SCRUB DONATE WINDOWS ATTIC SWEEP
+medium | 2 | Get it together | TIDY UP | SORT LABEL DONATE CLUTTER SHELVE ORGANIZE
+medium | 2 | Ties that bind | MENSWEAR | BLAZER OXFORD SLACKS CUFFLINK TROUSERS
+medium | 1 | Say yes to these | DRESS STYLES | SUNDRESS GOWN SHIFT JUMPER PINAFORE
+medium | 2 | Hold onto your hats | HAT STYLES | FEDORA CLOCHE BOWLER BERET FASCINATOR
+medium | 2 | Not my first rodeo | COWBOY GEAR | STETSON BOOTS BANDANA BUCKLE HOLSTER
+medium | 3 | Heart and sole | SHOE PARTS | TONGUE LACE HEEL INSOLE UPPER WELT VAMP
+medium | 2 | Spit and polish | SHOE SHINE | BRUSH BUFF CLOTH CREAM RUBDOWN LEATHER
+medium | 2 | How does that feel? | TEXTURES | FUZZY SILKY SCRATCHY PLUSH SMOOTH NUBBY
+medium | 2 | Moral fiber | FIBERS | COTTON LINEN ANGORA CASHMERE RAYON MOHAIR
+medium | 2 | Check this out | FABRIC PRINTS | PLAID PAISLEY ARGYLE TARTAN FLORAL
+medium | 3 | Pain in the neck | NECKLACES | CHOKER LOCKET STRAND CHAIN CLASP BEADS
+medium | 3 | Time on your hands | TIMEPIECES | CLOCK WRISTWATCH SUNDIAL TIMER ALARM
+medium | 2 | Sing me to sleep | LULLABY | CRADLE ROCKING HUSH DREAMS SOOTHE MOTHER
+medium | 2 | Bundle of joy | BABY GEAR | STROLLER CARRIER PLAYPEN MONITOR SWING
+medium | 2 | Time for a change | DIAPER DUTY | WIPES POWDER OINTMENT CHANGING TABLE
+medium | 1 | Call it a day | NIGHT ROUTINE | FLOSS BRUSH PRAYER STORY ALARM YAWN
+medium | 2 | In hot water | BUBBLE BATH | SUDS FOAM CANDLE ROBE SALTS SOAK SCENT
+medium | 3 | Put your face on | VANITY TABLE | COMB HAIRBRUSH PERFUME POWDER STOOL
+medium | 2 | That's a wrap | PACKING UP | BUBBLEWRAP CARTONS MARKER CRATE TWINE
+medium | 2 | Turn the key | NEW ADDRESS | UNPACK MAILBOX LEASE WELCOME FORWARD
+medium | 2 | Pick me up | MOVING CREW | TRUCK DOLLY RAMP STRAPS PIANO INVOICE
+medium | 2 | Kick the tires | CAR CARE | OILCAN FUNNEL WAXING CHAMOIS GAUGE WIPER
+medium | 2 | Musical choice | TYPES OF SEAT | LOVESEAT OTTOMAN SETTEE FUTON DIVAN
+medium | 3 | Turn the tables | KINDS OF TABLE | COFFEE DINING CONSOLE NIGHT PICNIC
+medium | 2 | Passed down the line | HEIRLOOMS | QUILT LOCKET ARMOIRE CHINA SILVERWARE
+medium | 2 | Just blowing through | FRESH AIR | BREEZE SCREEN WINDOW FANS PORCH CURTAIN
+medium | 3 | It's curtains | WINDOW DRESSING | DRAPES SHEERS RINGS PLEATS PANEL
+medium | 2 | Born with a silver one | SILVERWARE | TEASPOON SALAD SERVER TARNISH POLISH
+medium | 3 | Make something of it | WAYS TO BUILD | ERECT CONSTRUCT CRAFT FORGE FASHION
+medium | 3 | Say ahh | HAS A TONGUE | SHOE WAGON BUCKLE PLANK FLAME SNEAKER
+medium | 1 | Take me out | AT THE BALLPARK | HOTDOG PEANUTS DUGOUT MASCOT MITT
+medium | 2 | Kick up a fuss | WORLD CUP | KEEPER FINAL TROPHY ANTHEM FLAGS JERSEY
+medium | 2 | Love to see it | GRAND SLAM | TENNIS RACKET BASELINE FOREHAND DEUCE
+medium | 1 | On your marks | TRACK AND FIELD | SPRINT HURDLES DISCUS RELAY VAULT
+medium | 3 | Go the distance | MARATHON | RUNNER FINISH WATER MEDAL ROUTE STAMINA
+medium | 3 | Don't drop the ball | RELAY RACE | BATON SPRINT ANCHOR LANES FINISH SPEED
+medium | 2 | Test the waters | WATER SPORTS | SURFING ROWING KAYAKING DIVING POLO
+medium | 1 | Something smells fishy | FRESH CATCH | SALMON TROUT WALLEYE MUSKIE CARP PIKE
+medium | 2 | Leave only footprints | DAY HIKE | SWITCHBACK SUMMIT GRANOLA BOOTS CANTEEN
+medium | 1 | Wheeling and dealing | BICYCLE PARTS | SADDLE PEDALS CHAIN SPROCKET SPOKE
+medium | 2 | King me | CHECKERS | BOARD SQUARES JUMP DOUBLE CAPTURE CROWN
+medium | 1 | Count us in | GAME NIGHT | CHARADES TRIVIA DICE TIMER TEAMS CARDS
+medium | 3 | Don't get cross | CROSSWORD | CLUES GRID ANSWER PENCIL ERASER SUNDAY
+medium | 1 | Catch me if you can | TAG GAMES | FREEZE TUNNEL SHADOW ZOMBIE CHASE DODGE
+medium | 1 | Along for the ride | THEME PARK | COASTER MASCOTS PARADE FLUME SOUVENIR
+medium | 3 | Know the ropes | SAILING | TILLER RIGGING HALYARD REGATTA PORT TACK
+medium | 1 | Learn what's what, sailor | SHIP PARTS | GALLEY BRIDGE CABIN STERN GANGWAY MAST
+medium | 2 | Ship happens | SEA CRUISE | BUFFET CABIN CAPTAIN PORTS HARBOR LIDO
+medium | 2 | Sit back and relax | IN FLIGHT | PRETZELS CAPTAIN SEATBELT WINDOW AISLE
+medium | 1 | Nothing to declare? | SECURITY LINE | SCANNER BINS PASSPORT LIQUIDS BELT
+medium | 3 | High and mighty | JET SET | RUNWAY HANGAR TARMAC COCKPIT TOWER THRUST
+medium | 2 | Get revved up | CAR ENGINE | PISTON BATTERY RADIATOR CYLINDER PUMP
+medium | 2 | Right in front of you | DASHBOARD | ODOMETER RADIO HORN VENTS GAUGE WIPERS
+medium | 2 | Do not disturb | GRAND HOTEL | CONCIERGE BELLHOP LOBBY SUITE ATRIUM
+medium | 3 | Comes and goes | OCEAN TIDES | MOON CURRENT EBBING FLOOD SURGE SWELL
+medium | 2 | Reach for the sky | REDWOODS | SEQUOIA CANOPY FERNS BARK GROVE ANCIENT
+medium | 1 | Hang in there | ROCK CLIMBING | HARNESS BELAY CHALK LEDGE CRAG ROPE
+medium | 2 | Warm welcome | SKI LODGE | COCOA MOGULS SLOPES BOOTS PARKA GOGGLES
+medium | 2 | Straight to the point | ARCHERY | BULLSEYE QUIVER TARGET ARROW GUARD RANGE
+medium | 3 | Get the point? | FENCING | SABER FOIL EPEE PARRY LUNGE RIPOSTE PISTE
+medium | 3 | On top of things | MOUNTAINEERING | HARNESS SUMMIT ROPES SHERPA PEAK
+medium | 2 | Right on cue | BILLIARDS | CUEBALL CHALK TRIANGLE FELT RACK BREAK
+medium | 1 | Better safe than sorry | BIKE SAFETY | HELMET LIGHTS BELL BRIGHT VEST BRAKES
+medium | 2 | Big deal | CARD GAMES | RUMMY HEARTS BRIDGE CANASTA SNAP WHIST
+medium | 2 | Are we bored yet? | CAR GAMES | ALPHABET BINGO RIDDLES COUNTING TRIVIA
+medium | 2 | A rough crowd | RUGBY MATCH | SCRUM TACKLE LINEOUT HOOKER RUCK MAUL
+medium | 1 | Happy camper | CHEERFUL | JOLLY MERRY SUNNY UPBEAT CHIPPER JOYFUL
+medium | 2 | Out of gas | WORN OUT | TIRED WEARY POOPED BUSHED SPENT FRAZZLED
+medium | 2 | Gone overboard | ABOARD SHIP | PURSER STEWARD ANCHOR GANGPLANK BUNK
+medium | 2 | Keep it rolling | HAS WHEELS | WAGON SCOOTER BICYCLE TROLLEY CARAVAN
+medium | 3 | Hit me again | THINGS THAT STRIKE | BOWLER BATTER CLOCK MATCH GONG
+medium | 2 | Sign of the times | ROAD SIGNS | YIELD DETOUR MERGE CURVE SCHOOL SIGNAL
+medium | 2 | Get the picture? | SNAPSHOTS | CAMERA ALBUM SELFIE TRIPOD FRAME FLASH
+medium | 1 | Born to be wild | WILDLIFE WATCH | MOOSE EAGLE BEAVER OTTER ANTELOPE
+medium | 2 | Look, no strings | A CAPPELLA | HARMONY SINGER CHORUS QUARTET BEATBOX
+medium | 3 | On the same wavelength | IN TUNE | PITCH HARMONY CHORD OCTAVE UNISON STRINGS
+medium | 2 | Pick up the pace | TEMPO MARKS | ALLEGRO ADAGIO PRESTO LARGO MODERATO
+medium | 2 | Turn it up, or down | DYNAMICS | PIANO FORTE CRESCENDO FORTISSIMO MEZZO
+medium | 2 | Old masters of note | COMPOSERS | MOZART BEETHOVEN HANDEL CHOPIN BRAHMS
+medium | 2 | Drama queens welcome | THE OPERA | TENOR SOPRANO LIBRETTO OVERTURE FINALE
+medium | 2 | All that and more | JAZZ NIGHT | SWING SAXOPHONE TRUMPET BEBOP QUINTET
+medium | 1 | Sweep me off my feet | BALLROOM DANCE | FOXTROT WALTZ TANGO RUMBA PARTNER
+medium | 2 | Passport to the floor | WORLD DANCES | FLAMENCO POLKA SAMBA BOLERO MAZURKA
+medium | 2 | Happy feet | TAP DANCING | SHUFFLE SHOES STAMP HEEL BRUSH RHYTHM
+medium | 2 | Slow to dry | OIL PAINTING | EASEL PALETTE PIGMENT VARNISH BRUSH
+medium | 3 | Fruit that never ripens | STILL LIFE | APPLES PEARS FLOWERS TABLECLOTH LEMON
+medium | 2 | Hang it up | WALL ART | MURAL FRESCO POSTER TAPESTRY PRINT FRAME
+medium | 2 | It all comes together | MOSAIC | TILES GROUT PATTERN STONES PIECES CERAMIC
+medium | 1 | Know when to fold | ORIGAMI | PAPER CRANE CREASE SQUARE FOLDING FLOWER
+medium | 3 | Cold as stone | MARBLE STATUE | CHISEL MALLET FIGURE QUARRY POLISH
+medium | 3 | See what develops | DARKROOM | NEGATIVE ENLARGER PRINT FIXER CONTRAST
+medium | 1 | Watch the birdie | PORTRAIT STUDIO | BACKDROP CAMERA POSE FLASH SMILE
+medium | 2 | Waiting in the wings | BACKSTAGE | COSTUME MAKEUP PULLEY HEADSET DRESSER
+medium | 3 | All the world's one | THE STAGE | CURTAIN FOOTLIGHTS WINGS APRON SCENERY
+medium | 2 | Practice makes perfect | REHEARSAL | LINES SCRIPT DIRECTOR BLOCKING PROMPT
+medium | 1 | Long, long ago | FOLK TALES | BAKER RIVER CLEVER PEASANT WOODCUTTER
+medium | 3 | Seven at one blow | LITTLE TAILOR | GIANT NEEDLE THREAD BOAST PRINCESS
+medium | 3 | Nothing to wear | NEW CLOTHES | EMPEROR TAILOR WEAVER CHILD SWINDLER
+medium | 2 | Time to pay up | PIED PIPER | HAMELIN CHILDREN FLUTE MAYOR MOUNTAIN
+medium | 3 | Love by the numbers | A SONNET | QUATRAIN RHYME METER VOLTA STANZA ENDING
+medium | 1 | Say something funny | LIMERICK | RHYME SILLY PUNCHLINE NONSENSE ANAPEST
+medium | 3 | Tied up in binds | BOOKBINDING | SPINE THREAD LEATHER CLOTH ENDPAPER
+medium | 3 | Very possessive | APOSTROPHES | CONTRACT POSSESS LETTER COMMA OWNER
+medium | 3 | Not a full stop | SEMICOLON | COMMA CLAUSE SENTENCE JOINING BALANCE
+medium | 3 | Serving a sentence | GRAMMAR | SUBJECT PREDICATE OBJECT CLAUSE CAPITAL
+medium | 2 | Start with a capital | PROPER NOUNS | PEOPLE PLACES NAMES COUNTRY HOLIDAY
+medium | 3 | Flower power | BLOOM MATES | BEDS POTS GARDEN ARRANGER PETAL CHILD
+medium | 4 | Barking up the right one | HIDDEN TREES | PALMER OAKLAND SPINE ASHORE PLUMBER
+medium | 1 | Boxed in | CROSSWORDS | CLUES ACROSS DOWN PENCIL GRID LETTERS
+medium | 2 | Caught off guard | POP QUIZ | ANSWERS QUESTION TEACHER GRADE SURPRISE
+medium | 1 | Back to it | NEW TERM | BACKPACK LOCKER TEACHER UNIFORM FRIENDS
+medium | 2 | Hats off to you | GRADUATION | DIPLOMA TASSEL SPEECH HONORS SCHOLAR
+medium | 2 | The dog ate it | HOMEWORK | ESSAY WORKSHEET DEADLINE READING STUDY
+medium | 2 | Under the microscope | BIOLOGY LAB | SLIDE CELLS SPECIMEN TADPOLE DISSECT
+medium | 2 | Know your angles | GEOMETRY | TRIANGLE SQUARE CIRCLE COMPASS POLYGON
+medium | 2 | For your eyes only | JOURNALING | SECRETS PRIVATE DAILY THOUGHTS ENTRY
+medium | 3 | Signed and sealed | WAX AND QUILL | FEATHER SCROLL SIGNET RIBBON CANDLE
+medium | 2 | Cat got your tongue? | QUIET DOWN | HUSH SILENCE MUFFLE STIFLE MUTE SOFTEN
+medium | 2 | Short and sweet | HAIKU POEM | SYLLABLE NATURE SEASON BLOSSOM MOMENT
+medium | 3 | Come on in | HOUSE WORDS | GREEN LIGHT WARE TREE BOAT COURT POWER
+medium | 2 | Check it out | LENDING DESK | OVERDUE RENEWAL STAMP FINES BARCODE
+medium | 3 | Actions speak louder | PANTOMIME | GESTURE SILENT MIRROR GLOVES ILLUSION
+medium | 2 | Bury your head | SAND WORDS | CASTLE PAPER STORM PIPER BLASTER STONE
+medium | 3 | Make yourself heard | SPEAK UP | BELLOW HOLLER EXCLAIM PROCLAIM ANNOUNCE
+medium | 2 | Look what I made | MASTERPIECE | PAINTING STATUE SONNET NOVEL FRESCO
+medium | 3 | You can count on them | THINGS IN THREES | WISHES BEARS STOOGES GOATS KINGS
+medium | 3 | Bound to have pages | READ ALL ABOUT IT | NOVEL ALMANAC ALBUM ATLAS LEDGER
+medium | 2 | Runs in the family | GENETICS | CHROMOSOME HELIX TRAIT HEREDITY GENOME
+medium | 1 | Inside job | THE ORGANS | LIVER KIDNEY SPLEEN BLADDER INTESTINE
+medium | 3 | On the defense | IMMUNE SYSTEM | ANTIBODY VACCINE GERMS VIRUS FEVER
+medium | 1 | Getting on my nerves | NERVOUS SYSTEM | NEURON REFLEX SPINAL SIGNAL BRAIN
+medium | 2 | Gut feeling | DIGESTION | SALIVA ESOPHAGUS STOMACH COLON ABSORB
+medium | 3 | Frame of mind | EYEGLASSES | LENSES FRAMES HINGE READING OPTICIAN
+medium | 2 | A spoonful of sugar | PHARMACY | PRESCRIPTION TABLET SYRUP DOSAGE LABEL
+medium | 1 | Brace yourself | ORTHODONTIST | BRACES WIRES BRACKET ELASTIC ALIGN
+medium | 2 | Patient, patient | OPERATION | SURGEON SCALPEL STITCHES SCRUBS CLAMP
+medium | 1 | No pain, no gain | GYMNASIUM | TREADMILL BARBELL TRAINER BENCH ROWER
+medium | 2 | Split decision | THE ATOM | NUCLEUS PROTON NEUTRON ELECTRON ISOTOPE
+medium | 2 | What goes up | GRAVITY | NEWTON WEIGHT ORBIT ATTRACTION PENDULUM
+medium | 1 | Get your bearings | COMPASS | NEEDLE MAGNET BEARING DIRECTION HEADING
+medium | 2 | Second wind | CLEAN ENERGY | SOLAR PANEL WINDMILL HYDRO SUNLIGHT
+medium | 3 | Bits and pieces | FRACTIONS | NUMERATOR THIRDS QUARTER EIGHTH RATIO
+medium | 3 | Caught in the web | THE INTERNET | BROWSER WEBSITE ROUTER MODEM SEARCH
+medium | 2 | Following orders | CODING | PROGRAM DEBUG FUNCTION VARIABLE COMPILER
+medium | 2 | Time on his hands | CLOCKMAKER | PENDULUM SPRING COGWHEEL GEARS CHIME
+medium | 3 | Carried away | HOT AIR BALLOON | BASKET BURNER ROPE SANDBAG ASCENT
+medium | 2 | Live wire | ELECTRICIAN | WIRING OUTLET BREAKER PLIERS TESTER
+medium | 1 | It's a jungle out there | ZOOKEEPER | HABITAT FEEDING GIRAFFE MONKEY BUCKET
+medium | 3 | Keep on rolling | TRUCK DRIVER | TRAILER HIGHWAY LOGBOOK DIESEL HAUL
+medium | 2 | Buzz about work | BEEKEEPER | SMOKER HONEY FRAMES GLOVES SWARM QUEEN
+medium | 2 | Order, order | COURTROOM | LAWYER JUDGE WITNESS VERDICT EVIDENCE
+medium | 1 | Get the scoop | JOURNALIST | REPORTER NOTEPAD EDITOR SOURCE STORY
+medium | 2 | Flip, sizzle and serve | SHORT ORDER COOK | GRIDDLE DINER BACON FRYER BURGER
+medium | 2 | By degrees | PROFESSOR | LECTURE SEMINAR RESEARCH CAMPUS CHALK
+medium | 1 | Sew far, sew good | SEWING ROOM | NEEDLE THREAD BUTTON FABRIC SCISSORS
+medium | 2 | Cloudy with a chance | WEATHER STATION | RADAR BALLOON VANE HUMIDITY WIND
+medium | 2 | Does not compute | ROBOTICS | SENSOR PROGRAM ANDROID GRIPPER CIRCUIT
+medium | 2 | Stay tuned | RADIO STATION | ANTENNA SIGNAL STUDIO TUNER JINGLE
+medium | 3 | Everything adds up | ACCOUNTANT | LEDGER BALANCE BUDGET RECEIPT PROFIT
+medium | 2 | At your service | HOTEL CONCIERGE | LOBBY BELLHOP SUITE GUEST PORTER
+medium | 3 | Lost and found in words | TRANSLATOR | LANGUAGE MEANING PHRASE IDIOM FLUENT
+medium | 2 | Hale and hearty | FEELING FIT | HEALTHY ROBUST VIGOROUS STURDY HARDY
+medium | 3 | Out of sorts | FEELING SICK | QUEASY DIZZY FEVERISH ACHING PEAKED
+medium | 3 | Brain wave | BRIGHT IDEAS | NOTION INSIGHT HUNCH CONCEPT SCHEME
+medium | 2 | Elbow grease | SPRUCE UP | SCRUB SCOUR BUFFING SWEEP DUSTING RINSE
+medium | 1 | Baby steps | FIRSTS IN LIFE | CRAWL TOOTH SMILE HAIRCUT BIRTHDAY
+medium | 2 | Bun in the oven | EXPECTING | NURSERY SHOWER CRADLE DOCTOR CRAVINGS
+medium | 2 | Tying the knot | RECEPTION | BOUQUET GARTER TOAST DANCING SPEECHES
+medium | 1 | Till death do us | MARRIAGE VOWS | HONOR CHERISH RICHER POORER HEALTH
+medium | 2 | Love is in the air | SWEET NOTHINGS | DARLING HONEY SWEETIE SUGAR ANGEL
+medium | 1 | Be mine | VALENTINE GIFTS | CHOCOLATE ROSES POEM LOCKET CARD
+medium | 1 | 'Tis the season | HOLLY JOLLY | WREATH TINSEL CAROLING EGGNOG SLEIGH
+medium | 2 | Jingle all the way | SLEIGH RIDE | HORSES BELLS BLANKET MEADOW TROTTING
+medium | 1 | Wave it proudly | PATRIOTIC | ANTHEM STRIPES FREEDOM LIBERTY SALUTE
+medium | 2 | Ring in the new | FRESH START | GOALS EXERCISE BUDGET JOURNAL HABITS
+medium | 2 | April showers bring | MAY FLOWERS | LILAC TULIP DAISY PEONY VIOLET AZALEA
+medium | 1 | Gone fishing | LAKE WEEKEND | DOCK CANOE TACKLE WORMS KAYAK SUNSET
+medium | 1 | Better late than never | TIMELY WORDS | TARDY EARLY PROMPT PUNCTUAL OVERDUE
+medium | 1 | Tuck it away | NEST EGG | SAVINGS INTEREST PENSION BUDGET ACCOUNT
+medium | 2 | What a steal | BIG SALE | DISCOUNT CLEARANCE COUPON BARGAIN DEALS
+medium | 1 | Heart of downtown | MAIN STREET | BARBER BAKERY DINER PHARMACY FLORIST
+medium | 1 | Kindly take a number | ERRANDS | PHARMACY GROCERY BANKING HAIRCUT REFUEL
+medium | 1 | Little ones in the hay | BABY ANIMALS | PIGLET DUCKLING GOSLING CHICK PUPPY
+medium | 1 | Around and around | FAIR RIDES | CAROUSEL COASTER TEACUPS SWINGS SLIDE
+medium | 2 | Sweet and fried | FAIR FOOD | CORNDOG PRETZEL LEMONADE CARAMEL FUDGE
+medium | 1 | Class is in session | SUBJECTS | SPELLING HISTORY SCIENCE MUSIC READING
+medium | 2 | Teacher's pet | CLASS JOBS | MONITOR LEADER HELPER MESSENGER CADDY
+medium | 1 | Howdy, stranger | GOOD NEIGHBOR | BORROW CASSEROLE FENCE VISIT SUGAR
+medium | 2 | Keeping up with the Joneses | BLOCK PARTY | BARRICADE MUSIC GOSSIP KIDS GRILLING
+medium | 1 | Magic words | POLITE PHRASES | PLEASE PARDON THANKS SORRY EXCUSE
+medium | 2 | Thick as thieves | BUDDY WORDS | CRONY SIDEKICK AMIGO COMRADE PARTNER
+medium | 1 | Stand tall | BRAVE WORDS | DARING HEROIC VALIANT GALLANT PLUCKY
+medium | 2 | Shaking in your boots | SCAREDY CAT | AFRAID NERVOUS TIMID JITTERY ANXIOUS
+medium | 1 | Gentle does it | WAYS TO COMFORT | HUGGING SOOTHE CONSOLE CHEER SOUP
+medium | 1 | Candles on top | PARTY GAMES | BINGO LIMBO TWISTER CHARADES MARBLES
+medium | 2 | Many happy returns | GIFT IDEAS | BICYCLE PUZZLE SWEATER PERFUME GADGET
+medium | 2 | Early to rise | MORNING RUSH | ALARM SHOWER BREAKFAST COFFEE SOCKS
+medium | 1 | Kitchen table ledger | HOUSE BUDGET | RENT MORTGAGE GROCERIES TAXES TITHE
+medium | 2 | Loosen your belt | BIG FEAST | TURKEY ROLLS PUMPKIN PECAN SQUASH GRAVY
+medium | 1 | Count me in | DAYS OFF | MEMORIAL LABOR VETERANS EASTER COLUMBUS
+medium | 1 | Turning over a leaf | FALL FUN | RAKING HAYRIDE CARVING PICKING FOOTBALL
+medium | 1 | Some like it cold | FROZEN TREATS | SUNDAE SLUSHIE SORBET GELATO FLOAT
+medium | 2 | Cooped up | INDOOR FUN | CHECKERS JIGSAW CHARADES BAKING CARDS
+medium | 1 | In the bag | GROCERY LIST | BUTTER YOGURT LETTUCE ONIONS COFFEE
+medium | 2 | Rise with the rooster | FARMWORK | MILKING FEEDING PLOWING HARVEST BALING
+medium | 1 | Saved by the bell | SCHOOL ROOMS | LIBRARY CAFETERIA OFFICE HALL MUSIC
+medium | 2 | Pay it forward | GOOD DEEDS | VOLUNTEER DONATE SHOVEL TUTOR RECYCLE
+medium | 2 | Feeling crafty | CRAFT TABLE | GLITTER SCISSORS CRAYONS PASTE BEADS
+medium | 2 | It takes all kinds | TOWN WORKERS | MAYOR BAKER NURSE FIREFIGHTER CLERK
+medium | 1 | Rain check | WET WEATHER | DRIZZLE SHOWER DOWNPOUR DELUGE STORM
+medium | 3 | Shaped by the Master's hand | JEREMIAH | POTTER CLAY CISTERN BARUCH YOKE WEEPING
+medium | 3 | Them that shall rise | EZEKIELS VISION | BONES WHEELS CHEBAR SCROLL RIVER
+medium | 2 | Planted by living water | BIBLE TREES | CEDAR OLIVE PALM ACACIA WILLOW MYRTLE
+medium | 2 | Where to run and hide | SAFE PLACE | REFUGE FORTRESS STRONGHOLD TOWER ROCK
+medium | 2 | Built from the forest | THINGS OF WOOD | GOPHER ACACIA CEDAR CYPRESS MANGER
+medium | 2 | Fishers by trade | GONE FISHING | NETS BOAT SHORE GALILEE CATCH ANDREW
+medium | 3 | Keep your eyes forward | FINISH THE RACE | PRIZE CROWN RUNNER TRACK PATIENCE
+medium | 1 | Take up and walk along | BE A DISCIPLE | FOLLOW LEARN SERVE OBEY PRAY FORGIVE
+medium | 2 | Y'all come eat | SOUTHERN COOKING | GRITS GRAVY OKRA COLLARDS PECAN
+medium | 3 | One big leafy family | BRASSICAS | CABBAGE BROCCOLI KOHLRABI TURNIP KALE
+medium | 2 | Heard behind the swinging door | LINE COOKS | APRONS SAUTE PREP TICKETS SIZZLE TONGS
+medium | 2 | Which fork first? | FINE DINING | WAITER LINEN COURSES TASTING GARNISH
+medium | 2 | Help yourself again | BUFFET LINE | PLATES TRAYS CARVING SERVERS SECONDS
+medium | 2 | Too late for breakfast | BRUNCH | MIMOSA FRITTATA BENEDICT PASTRIES CREPES
+medium | 2 | Season of sweet ovens | HOLIDAY BAKING | COOKIES ICING NUTMEG CLOVES FUDGE
+medium | 2 | This one bites back | HOT SAUCE | JALAPENO HABANERO CAYENNE BOTTLE CHILI
+medium | 2 | A group by any other name | FLOCK NAMES | MURDER GAGGLE CHARM SKEIN BEVY KETTLE
+medium | 2 | Built-in suits of armor | HARD SHELLS | LOBSTER TORTOISE OYSTER MUSSEL SNAIL
+medium | 1 | Home tweet home | NEST BUILDING | TWIGS STRAW FEATHERS LICHEN STRING
+medium | 2 | Chew on this | CHEWING | COWS BEAVER TERMITE CAMEL GIRAFFE RABBIT
+medium | 1 | Four legs on the clock | WORKING DOGS | SHEPHERD MASTIFF COLLIE HUSKY BOXER
+medium | 1 | Shopping for a new friend | PUPPY SUPPLIES | COLLAR CRATE BOWL BRUSH LEASH TAGS
+medium | 1 | More than one way to run | ANIMAL GAITS | GALLOP SCAMPER WADDLE POUNCE CANTER
+medium | 1 | Aim high and higher | GREAT MOUNTAINS | DENALI FUJI ARARAT SHASTA ELBRUS
+medium | 1 | Untouched for ages | OLD GROWTH FOREST | CANOPY LICHEN FERNS GIANT RINGS
+medium | 2 | Dug up for supper | ROOT VEGETABLES | POTATO TURNIP BEET CARROT RADISH
+medium | 1 | Toss these around | LEAFY GREENS | SPINACH ARUGULA ROMAINE CHARD CRESS
+medium | 2 | Spreading the word, petal to petal | POLLINATORS | BUTTERFLY MOTH BEETLE NECTAR POLLEN
+medium | 3 | Fourth rock from home | PLANET MARS | ROVER CRATERS OLYMPUS PHOBOS MARTIAN
+medium | 1 | A mile deep view | GRAND CANYON | ARIZONA COLORADO MULES HIKING GORGE
+medium | 2 | The key to the whole thing | MAP FEATURES | LEGEND SCALE COMPASS CONTOUR BORDER
+medium | 2 | Over and under again | WEAVING | LOOM SHUTTLE WARP TAPESTRY BASKET HEDDLE
+medium | 2 | Baked but not edible | CERAMICS | KILN GLAZE BISQUE STONEWARE TERRACOTTA
+medium | 2 | Black tie affair | FORMAL WEAR | TUXEDO GOWN BOWTIE CUMMERBUND BLAZER
+medium | 2 | Catching some shut-eye | SLEEPY WORDS | DREAM SNORE DROWSY NIGHTCAP YAWNING
+medium | 3 | Where the rake waits | GARDEN SHED | TROWEL SHOVEL MOWER PRUNER SPRINKLER
+medium | 2 | Who touched the dial? | HEATING | FURNACE RADIATOR THERMOSTAT BOILER DUCT
+medium | 3 | Big dreams, tiny cleats | LITTLE LEAGUE | COACH PARENTS SNACKS UNIFORM GLOVE
+medium | 2 | Going for the gold | OLYMPIC GAMES | TORCH MEDALS ATHLETES ANTHEM RINGS
+medium | 2 | What's in the box, angler? | FISHING GEAR | TACKLE BOBBER REELS HOOKS LURES LINE
+medium | 2 | Stumped for fun | BRAIN TEASERS | RIDDLE MAZE SUDOKU ANAGRAM TANGRAM
+medium | 2 | Sleeping under canvas | PITCHING A TENT | STAKES POLES MALLET GROUND ZIPPER
+medium | 1 | Cooking under the stars | CAMP KITCHEN | SKILLET COOLER KETTLE CHARCOAL FOIL
+medium | 2 | Anything that floats | ON THE WATER | CANOE KAYAK DINGHY PONTOON FERRY RAFT
+medium | 1 | Waiting on the 5:15 | TRAIN STATION | PLATFORM TICKETS BENCH KIOSK CLOCK
+medium | 2 | Watch it go round | BAGGAGE CLAIM | CAROUSEL DUFFEL CART TAGS BELT LOST
+medium | 1 | Trot this way | HORSE RIDING | SADDLE BRIDLE STIRRUP GALLOP CANTER
+medium | 2 | Lap after lap | SWIM STROKES | CRAWL MEDLEY GLIDE KICK ARMS BREATHE
+medium | 2 | Back and forth at home | TABLE TENNIS | PADDLE SERVE RALLY TOURNAMENT SLICE
+medium | 3 | Tea break at the match | CRICKET | BOWLER WICKET STUMPS UMPIRE PITCH MAIDEN
+medium | 2 | Catch and carry | LACROSSE | STICK CRADLE GOALIE HELMET DEFENSE MESH
+medium | 3 | Sliding on ice | CURLING | STONE BROOM HOUSE BUTTON HAMMER BONSPIEL
+medium | 2 | All steamed up | OLD LOCOMOTIVE | BOILER COAL WHISTLE CABOOSE SMOKE
+medium | 2 | Hopping with happiness | JUMP FOR JOY | LEAP BOUND SPRING VAULT HURDLE BOUNCE
+medium | 2 | Raring to go | LIVELY | PEPPY BOUNCY FRISKY ZIPPY PERKY ENERGETIC
+medium | 2 | Be a good sport | PLAYING NICE | SHARE TURNS RULES HANDSHAKE RESPECT
+medium | 2 | Reed all about it | WOODWINDS | CLARINET BASSOON SAXOPHONE FLUTE OBOE
+medium | 2 | Pickin' and grinnin' | BLUEGRASS | BANJO MANDOLIN FIDDLE GUITAR JAMBOREE
+medium | 2 | Paint runs wild | WATERCOLORS | WASH BRUSH PAPER BLEED SPLASH SPONGE
+medium | 2 | A late bloomer's tale | UGLY DUCKLING | SWAN POND FEATHER HATCH REFLECTION
+medium | 2 | Behind the ivy wall | SECRET GARDEN | ROBIN ROSES COLIN MANOR SPADE BLOOM
+medium | 2 | A yarn from the farm | BARNYARD TALE | ROOSTER PIGLET GOOSE FARMER TROUGH
+medium | 2 | It's about time | VERB TENSES | PRESENT FUTURE PERFECT SIMPLE ACTION
+medium | 2 | Put your feet up, dear | REST UP | RELAX LOUNGE RECLINE SNOOZE UNWIND SPRAWL
+medium | 2 | Winter's in the air | SNOW WORDS | FLAKE BALL DRIFT SHOE STORM PLOW BLOWER
+medium | 3 | Sheets ahead | PAPER TRAIL | CLIP BACK WORK TOWEL MONEY MILL WEIGHT
+medium | 2 | Round trip inside you | BLOODSTREAM | PLASMA ARTERY CAPILLARY VEIN OXYGEN
+medium | 2 | What keeps things going | MOTION | VELOCITY INERTIA FRICTION MOMENTUM SPEED
+medium | 2 | Hot off the machine | PRINTING PRESS | INKWELL PAPER PLATE PROOF BINDING
+medium | 1 | Spinning a masterpiece | POTTER | CLAY WHEEL VESSEL SPONGE THROWING PITCHER
+medium | 2 | Clog in the works | PLUMBER | WRENCH PIPES FAUCET DRAIN PLUNGER SOLDER
+medium | 1 | Yelling as it falls | LUMBERJACK | CHAINSAW TIMBER FOREST SAWMILL STUMP
+medium | 2 | Plans come together | ARCHITECT | BLUEPRINT FACADE DESIGN SKETCH COLUMN
+medium | 1 | Sparkle for a living | JEWELER | DIAMOND SAPPHIRE EMERALD CLASP BRACELET
+medium | 1 | Rocks for a living | GEOLOGIST | MINERAL GRANITE FOSSIL CRYSTAL BASALT
+medium | 2 | Digging up the past | DINOSAUR DIG | FOSSIL BRUSH SHOVEL SKELETON MUSEUM
+medium | 3 | Up all night looking | OBSERVATORY | TELESCOPE DOME NEBULA ECLIPSE COMET
+medium | 1 | Catching little ones | MIDWIFE | NEWBORN MOTHER DELIVERY BLANKET SWADDLE
+medium | 1 | Stop and smell these | FLORIST | BOUQUET ARRANGE VASES RIBBON ROSES STEMS
+medium | 2 | Time out, everyone | TAKING A BREAK | RECESS PAUSE VACATION SIESTA LUNCH
+medium | 1 | The whole clan | EXTENDED FAMILY | NEPHEW NIECE COUSIN UNCLE AUNTIE
+medium | 2 | Last one in's soggy | POOL PARTY | FLOATIES GOGGLES NOODLE TOWELS DIVING
+medium | 1 | Button-nosed fellow | SNOWMAN PARTS | CARROT BUTTONS SCARF PEBBLES BROOM
+medium | 2 | Time and again | HOW OFTEN | DAILY WEEKLY YEARLY SELDOM RARELY NEVER
+medium | 1 | Cha-ching by another name | SLANG FOR CASH | MOOLAH DOUGH BUCKS BREAD SIMOLEONS
+medium | 2 | Win a stuffed bear | MIDWAY GAMES | RINGTOSS DARTS PRIZES PLUSHIE HOOPS
+medium | 2 | Good to the core | VIRTUES | PATIENCE HONESTY COURAGE MERCY HUMILITY
+medium | 2 | Hopping mad | ANGRY WORDS | FURIOUS IRATE LIVID CROSS HUFFY RILED
+medium | 2 | Stay home and rest | SICK DAY | TISSUES BLANKET THERMOMETER SYRUP BROTH
+medium | 2 | Passing on the know-how | TEACHING WORDS | COACH TUTOR TRAIN INSTRUCT MENTOR
+medium | 2 | Beside yourself with joy | OVERJOYED WORDS | GIDDY ELATED GLEEFUL HAPPY SUNNY
+medium | 2 | Size matters | ENORMOUS | GIGANTIC IMMENSE MAMMOTH TITANIC HEFTY
+medium | 2 | Blink and miss it | IN A HURRY | RUSH DASH SCRAMBLE SCURRY HUSTLE SPRINT
+medium | 2 | On the move | GETTING AROUND | AMBLE SAUNTER TRUDGE SHUFFLE PLOD
+medium | 2 | Glow getters | GLITTERING | SPARKLE SHIMMER GLEAM TWINKLE DAZZLE
+medium | 3 | Key players | LOCKSMITH | PADLOCK LATCH TUMBLER BLANK VAULT RING
+medium | 2 | Lines of work | PINSTRIPES | ZEBRA TIGER UMPIRE SKUNK AWNING TABBY
+medium | 1 | Charting new seas | EXPLORERS | COLUMBUS COOK POLO DRAKE HUDSON CORTES
+medium | 3 | Round table manners | CHIVALRY | HONOR COURAGE COURTESY VALOR OATH MERCY
+medium | 2 | Eureka out west | GOLD RUSH | PICKAXE NUGGET CLAIM SLUICE MINER CREEK
+medium | 2 | Pointed remarks | PYRAMIDS | LIMESTONE DESERT PHARAOH GIZA CAPSTONE
+medium | 2 | Tomb it may concern | MUMMIFICATION | LINEN SCARAB AMULET EMBALM NATRON
+medium | 2 | Friends, lend an ear | GLADIATORS | ARENA TRIDENT CHAMPION SHIELD HELMET
+medium | 2 | Beaming with pride | LIGHT KEEPER | LENS LANTERN SPIRAL FOGHORN LOGBOOK
+medium | 2 | Two tired | BIKE SHOP | HANDLEBAR KICKSTAND FENDER SPOKES AXLE
+medium | 3 | Get over it | BRIDGES | SUSPENSION ARCH TRUSS CABLE VIADUCT SPAN
+medium | 3 | Water under them | RIVER CITIES | LONDON PARIS CAIRO BUDAPEST BAGHDAD
+medium | 3 | Surrounded, and fine | ARCHIPELAGOS | HAWAII JAPAN INDONESIA AZORES FIJI
+medium | 3 | Once upon a when | LONG AGO | ANCIENT YESTERYEAR FORMERLY PAST BYGONE
+medium | 2 | A rough idea | HOW IT FEELS | VELVETY COARSE SLIPPERY PRICKLY WAXY
+medium | 2 | Pair up and float | GREAT FLOOD | GOPHER ARARAT RAINBOW FORTY DAYS DOVE
+medium | 2 | Coat of many colors | JOSEPH | DREAMER EGYPT PHARAOH FAMINE GRAIN PRISON
+medium | 2 | Let my people go | EXODUS | MOSES PLAGUES LOCUSTS MANNA PHARAOH FROGS
+medium | 3 | Gone fishing for people | DISCIPLES | PETER ANDREW JAMES JOHN MATTHEW THOMAS
+medium | 2 | What a gas | BALLOONS | HELIUM BASKET BURNER PARTY RIBBON FLOAT
+medium | 2 | Winding up to go | SPRING LOADED | CUCKOO CRANK CATAPULT STAPLER POGO
+medium | 1 | Set sail and see | NEW HORIZONS | COMPASS CARAVEL SEXTANT CREW SCURVY
+medium | 2 | Holding out | UNDER SIEGE | CATAPULT RAMPART MOAT ARCHERS LADDER
+medium | 2 | Gods upstairs | GREEK PANTHEON | APOLLO ARTEMIS POSEIDON HERA ARES
+medium | 3 | Time well spent | WATCHMAKER | PENDULUM BALANCE GEARS PINION WHEELS
+medium | 2 | Pillar of the community | TOWN HALL | COLUMN FACADE DOME SPIRE CUPOLA CORNICE
+medium | 3 | The sum of its parts | MIXED METALS | BRONZE BRASS PEWTER SOLDER ELECTRUM
+medium | 2 | Liquid assets of noise | WATERWORKS | SPLASH DRIP GURGLE SPLOSH BUBBLE GUSH
+medium | 3 | Talk to the animals | BARNYARD CHATTER | BLEAT CHIRP GROWL SQUEAL WHINNY
+medium | 2 | Here is the church | UNDER THE STEEPLE | BALCONY PEWS ALTAR VESTRY FOYER
+medium | 1 | Wise choices | FIRST CHRISTMAS | MANGER SHEPHERD ANGEL MAGI MYRRH
+medium | 2 | Grown, not made | FRUITS OF FAITH | LOVE PEACE PATIENCE KINDNESS HOPE
+medium | 2 | Going up | ELEVATION | HILL RIDGE PEAK PLATEAU BLUFF MOUNTAIN
+medium | 2 | Harbor no doubts | SAFE HAVEN | SHELTER REFUGE COVE LAGOON ASYLUM PORT
+medium | 2 | Where there's smoke | FIRE STATION | ENGINE HOSE LADDER HELMET SIREN POLE
+medium | 3 | Par for the course | GOLF COURSE | FAIRWAY BUNKER PUTT CADDIE GREEN FLAG
+medium | 2 | Aisle be back | HARDWARE STORE | BOLTS PAINT LUMBER SCREWS LADDERS
+medium | 3 | A green thumb indoors | HOUSEPLANTS | FERNS CACTUS ORCHID POTHOS ALOE JADE
+medium | 2 | Keeping watch | LIFEGUARD | WHISTLE TOWER RESCUE BUOY SWIMMER POOL
+medium | 2 | I shall not want | GREEN PASTURES | SHEPHERD STILL WATERS STAFF TABLE
+medium | 3 | Tilting at them | WINDMILL | BLADES GRAIN MILLER SAILS STONE BREEZES
+medium | 3 | Run silent, run deep | SUBMARINE | PERISCOPE SONAR TORPEDO HATCH CAPTAIN
+medium | 2 | Words from a hillside | SERMON ON THE MOUNT | SALT LIGHT LILIES NARROW BIRDS
+medium | 2 | Fill her up | GAS STATION | PUMP NOZZLE DIESEL WINDSHIELD SNACKS
+medium | 3 | A close shave | BARBERSHOP | CLIPPERS RAZOR LATHER MIRROR STRIPES
+medium | 2 | Stand up and be counted | ELECTION DAY | BALLOT BOOTH CANDIDATE POLLS VOTERS
+medium | 2 | A roof over the river | COVERED BRIDGE | TIMBER CREEK PLANKS TRUSS RAFTERS
+medium | 2 | A little of everything | GENERAL STORE | COUNTER BARRELS CANDY FLOUR SCALES
+medium | 3 | Now you see it | MAGIC SHOW | RABBIT WAND CARDS SCARVES VANISH TRICK
+medium | 3 | Do not open until later | TIME CAPSULE | LETTERS PHOTOS BURIED FUTURE SEALED
+medium | 2 | X marks the spot | TREASURE HUNT | CLUES RIDDLE CHEST SHOVEL DOUBLOON
+medium | 2 | Shiver me timbers | PIRATE SHIP | PLANK CANNONS PARROT ANCHORS CUTLASS
+medium | 3 | Nobody home | GHOST TOWN | SALOON SHERIFF TUMBLEWEED DUSTY MINES
+medium | 2 | Honest beginnings | LOG CABIN | HEARTH CHIMNEY NOTCHES PORCH LOFT QUILT
+medium | 2 | Plant it and they will come | BUTTERFLY GARDEN | MILKWEED MONARCH NECTAR ASTERS
+medium | 3 | Dropping in | PARACHUTE | CANOPY RIPCORD HARNESS ALTITUDE JUMPS
+medium | 2 | Ups and downs at speed | ROLLER COASTER | LOOPS TRACKS SCREAMS HARNESS DROP
+medium | 2 | Lift the lid | MUSIC BOX | MELODY CRANK CYLINDER BALLERINA CHIMES
+medium | 2 | Four weeks of waiting | ADVENT WREATH | CANDLES PURPLE HOPE PEACE LOVE PINK
+medium | 1 | Written in stone | TEN COMMANDMENTS | SINAI TABLETS HONOR COVET MOSES
+medium | 3 | A minority report | TWELVE SPIES | CANAAN CLUSTER GIANTS CALEB REPORTS
+medium | 3 | Putting out the wool | GIDEONS FLEECE | MIDIAN TORCHES TRUMPETS PITCHERS
+medium | 2 | Leaving by night | FLIGHT TO EGYPT | JOSEPH DREAM HEROD WARNING DONKEY
+medium | 2 | Not by bread alone | TEMPTATION | DESERT STONES FASTING PINNACLE FORTY
+medium | 2 | Use it or lose it | PARABLE OF TALENTS | MASTER SERVANTS BURIED REWARD
+medium | 2 | One man's trash | FLEA MARKET | BARGAIN ANTIQUE HAGGLE BOOTH VENDORS
+medium | 2 | On the same page | BOOK CLUB | NOVELS CHAPTERS MEETING SNACKS DISCUSS
+
+hard | 3 | Twelve of a kind | THE MINOR PROPHETS | HOSEA JOEL AMOS JONAH MICAH ZEPHANIAH
+hard | 3 | The big four | MAJOR PROPHETS | ISAIAH JEREMIAH EZEKIEL MESSAGE WARNING
+hard | 2 | A house divided | NORTH AND SOUTH | ISRAEL JUDAH REHOBOAM SAMARIA JERUSALEM
+hard | 3 | Unfriendly neighbors | ENEMIES OF ISRAEL | MOABITES AMMONITES EDOMITES ARAMEANS
+hard | 3 | Exotic imports | THE QUEEN OF SHEBA | SPICES CAMELS GOLD JEWELS WISDOM ALMUG
+hard | 4 | Grape expectations | NABOTHS VINEYARD | JEZEBEL ELIJAH INHERITANCE WITNESSES
+hard | 2 | Down, then around | WALLS FELL FLAT | JERICHO JOSHUA TRUMPETS PRIESTS SEVENTH
+hard | 3 | Crossed hands, crossed wires | JACOB BLESSES | EPHRAIM MANASSEH JOSEPH ISRAEL GRANDSONS
+hard | 3 | Wrestle till daybreak | JACOB AT PENIEL | ANGEL ISRAEL BLESSING DAWN LIMP STRUGGLE
+hard | 3 | Seven years, then seven more | LABANS HOUSEHOLD | RACHEL LEAH ZILPAH BILHAH FLOCKS IDOLS
+hard | 3 | Inner circle | THE HOLY OF HOLIES | VEIL CHERUBIM INCENSE BLOOD MERCY SEAT
+hard | 3 | Sewn with care | PRIESTLY GARMENTS | EPHOD BREASTPLATE TUNIC TURBAN BELLS
+hard | 2 | Sparkle and shine | BIBLE GEMSTONES | SARDIUS TOPAZ CARBUNCLE SAPPHIRE AGATE
+hard | 2 | Sweet-smelling stuff | BIBLE SPICES | FRANKINCENSE MYRRH CINNAMON CALAMUS CUMIN
+hard | 2 | Pass the salt | BIBLE KITCHEN | LENTILS BARLEY MELONS LEEKS ONIONS GARLIC
+hard | 3 | All creatures great and tiny | SMALL BUT WISE | CONEYS LOCUSTS SPIDER LIZARD ANTS BADGERS
+hard | 3 | Just don't | BIBLE FOOLISHNESS | SLUGGARD PRIDE BOASTING GOSSIP ANGER
+hard | 2 | Fit for a gentleman | GODLY CHARACTER | HUMILITY PATIENCE HONESTY MERCY WISDOM
+hard | 2 | Over the moon | HAPPY IN HEART | REJOICING GLADNESS MERRY BLESSED DELIGHT
+hard | 2 | Down in the mouth | SIGNS OF SORROW | SACKCLOTH ASHES WEEPING FASTING WAILING
+hard | 2 | Stop and think | WAYS TO PONDER | MEDITATE CONSIDER REMEMBER REFLECT STUDY
+hard | 2 | Spread the news | WAYS TO PROCLAIM | DECLARE PUBLISH ANNOUNCE HERALD PREACH
+hard | 2 | Stand by me | WAYS TO TRUST | RELY LEAN HOPE BELIEVE CLEAVE COMMIT REFUGE
+hard | 3 | Fifteen more years | GOOD HEZEKIAH | SUNDIAL SHADOW TUNNEL SILOAM SENNACHERIB
+hard | 3 | A feast gone wrong | BELSHAZZAR | BANQUET VESSELS WRITING FINGERS QUEEN MEDES
+hard | 3 | Gone to grass | NEBUCHADNEZZAR | DREAM STATUE IMAGE BABYLON PRIDE EAGLES
+hard | 3 | Lost and found | DONKEYS OF KISH | SAUL SERVANT SEER SAMUEL ANOINTING FLASK
+hard | 2 | Dance like everyone's watching | THE ARK COMES HOME | DAVID DANCED LINEN TRUMPETS JERUSALEM
+hard | 2 | Look up | PSALM NINETEEN | HEAVENS GLORY FIRMAMENT SPEECH STATUTES
+hard | 2 | Safe and sound | PSALM NINETY ONE | SECRET SHADOW ALMIGHTY FEATHERS TERROR
+hard | 3 | Letter by letter | PSALM ONE NINETEEN | ALEPH STATUTES PRECEPTS TESTIMONIES
+hard | 3 | Heading uphill | SONGS OF ASCENTS | ZION PILGRIMS MOUNTAINS PEACE WATCHMEN
+hard | 2 | Good housekeeping | PROVERBS WOMAN | RUBIES WOOL FLAX SPINDLE DISTAFF SCARLET
+hard | 3 | Words of the preacher | A TIME FOR ALL | BIRTH PLANT HARVEST WEEP LAUGH EMBRACE MEND
+hard | 2 | Garden of delights | SONG OF SOLOMON | LILY SHARON VINEYARD GAZELLE TURTLEDOVE
+hard | 3 | Peace in the valley | SWORDS TO PLOUGHS | ISAIAH MICAH NATIONS SPEARS HOOKS VINE
+hard | 2 | Where it all flows | RIVERS OF EDEN | PISHON GIHON HIDDEKEL EUPHRATES BDELLIUM
+hard | 3 | All in the same boat | SONS OF NOAH | SHEM JAPHETH ARARAT OLIVE ALTAR RAVEN CUBITS
+hard | 3 | Looking for ten | SODOM AND GOMORRAH | ABRAHAM ANGELS BRIMSTONE PLAIN SMOKE
+hard | 3 | God will provide | MOUNT MORIAH | ISAAC ABRAHAM ALTAR KNIFE OBEDIENCE DONKEY
+hard | 2 | City slickers | CITIES OF REFUGE | KEDESH HEBRON BEZER RAMOTH GOLAN ASYLUM
+hard | 2 | Fair and square | DIVIDING THE LAND | LOTS CALEB HEBRON ELEAZAR INHERITANCE
+hard | 3 | Trick of the trade | THE GIBEONITES | MOLDY BREAD SANDALS DECEIT TREATY JOSHUA
+hard | 2 | Out of the frying pan | SONS OF AARON | NADAB ABIHU ELEAZAR ITHAMAR CENSER INCENSE
+hard | 3 | Ground control | KORAHS REBELLION | DATHAN ABIRAM CENSERS EARTH SWALLOWED
+hard | 3 | Snake charmer | THE BRONZE SERPENT | WILDERNESS FIERY BITTEN LOOKED MOSES
+hard | 3 | Say it right | SHIBBOLETH | JEPHTHAH GILEAD EPHRAIM JORDAN FORDS SPEECH
+hard | 3 | Losing your head | DAGONS HOUSE | ASHDOD PHILISTINES THRESHOLD IDOL MORNING
+hard | 3 | Pride before the fall | HAMANS DOWNFALL | GALLOWS MORDECAI XERXES ESTHER BANQUET
+hard | 3 | Sweet talk | ABIGAILS PICNIC | NABAL CARMEL LOAVES FIGS SHEEPSHEARING
+hard | 2 | Spooky supper | THE MEDIUM OF ENDOR | SAUL SAMUEL MANTLE GILBOA UNLEAVENED
+hard | 3 | Thirst quencher | WATER FROM A ROCK | HOREB MERIBAH MASSAH MOSES STRUCK STAFF
+hard | 3 | Home improvement | HULDAH THE PROPHET | JOSIAH SCROLL TEMPLE HILKIAH SHAPHAN
+hard | 2 | Rent free | THE RECHABITES | JONADAB TENTS VINEYARD OBEDIENCE SOWING
+hard | 3 | The one that got away | ENOCH AND ELIJAH | WALKED TRANSLATED CHARIOT HEAVEN TAKEN
+hard | 2 | Age before beauty | LONG LIVED ONES | METHUSELAH JARED NOAH ADAM CAINAN LAMECH
+hard | 3 | Help from the wild | STRANGE HELPERS | RAVENS DONKEY WHALE LIONS SERPENT QUAIL
+hard | 2 | Cut and dried | CIRCLE OF SEASONS | SEEDTIME HARVEST SUMMER WINTER SPRING
+hard | 3 | Light sleeper | LAMPS AND LIGHTS | CANDLE TORCH LANTERN BEACON PILLAR WICK
+hard | 2 | Keep it down | BE STILL | SILENCE QUIET WAIT PEACE CALM HUSH PATIENT TARRY
+hard | 4 | Horse of a different color | FOUR HORSEMEN | WHITE BLACK PALE FAMINE DEATH SWORD SCALES
+hard | 3 | Gates of splendor | TWELVE GEMS | JASPER SAPPHIRE CHALCEDONY EMERALD SARDIUS
+hard | 3 | Creature comforts | LIVING CREATURES | LION EAGLE WINGS THRONE CRYSTAL ELDERS
+hard | 3 | Beginning to end | ALPHA AND OMEGA | LAST LAMB AMEN FAITHFUL ALMIGHTY MORNING
+hard | 3 | Island getaway | EXILE ON PATMOS | VISION SPIRIT LAMPSTAND CHURCHES SCROLL
+hard | 4 | Sealed with a blast | SEVEN TRUMPETS | HAIL MOUNTAIN WORMWOOD DARKNESS LOCUSTS
+hard | 3 | Heavenly chorus line | SONGS OF HEAVEN | WORTHY HOLY HALLELUJAH AMEN THRONE HARPS
+hard | 4 | The final countdown | ARMAGEDDON | DRAGON BEAST PROPHET PLAGUES BABYLON BATTLE
+hard | 3 | Think on these things | WHATSOEVER | TRUE HONEST JUST LOVELY REPORT VIRTUE PRAISE
+hard | 3 | Dear stranger | LETTER TO PHILEMON | ONESIMUS SLAVE RUNAWAY APPEAL APPHIA
+hard | 3 | Strong foundations | PILLARS AND ROCKS | PETER TEMPLE FOUNDATION BUILDER STONE
+hard | 4 | Grafted in | THE TRUE VINE | BRANCHES FRUIT ABIDE PRUNE GARDENER WITHER
+hard | 3 | No strays allowed | THE GOOD SHEPHERD | SHEEPFOLD GATE VOICE HIRELING PASTURE
+hard | 4 | Don't be a stranger | ASK SEEK KNOCK | DOOR BREAD FISH STONE SERPENT FATHER GIFTS
+hard | 4 | Knot in your plans | THE BIG EXCUSES | FIELD OXEN BANQUET FEAST SERVANT INVITED
+hard | 3 | Dressed to the nines | WEDDING FEAST | KING INVITATION GARMENT BANQUET HIGHWAYS
+hard | 4 | Night visitor | NICODEMUS | PHARISEE TEACHER RULER SPIRIT SERPENT BURIAL
+hard | 3 | Deep subject | WOMAN AT THE WELL | SAMARIA SYCHAR JACOB BUCKET NOON THIRST
+hard | 3 | Stirring the waters | POOL OF BETHESDA | PORCHES ANGEL SHEEP MATTRESS JERUSALEM
+hard | 4 | Legion of troubles | GADARENE SWINE | DEMONS TOMBS HERDSMEN CLOTHED DECAPOLIS
+hard | 3 | Hanging by a thread | HEM OF HIS GARMENT | TOUCH TWELVE BLEEDING VIRTUE DAUGHTER
+hard | 3 | Little girl, get up | JAIRUS DAUGHTER | SYNAGOGUE RULER MOURNERS SLEEPING CUMI
+hard | 3 | Bright idea | TRANSFIGURATION | MOUNTAIN MOSES ELIJAH PETER JAMES JOHN
+hard | 3 | Clean sweep | CLEANSING THE TEMPLE | TABLES DOVES MONEY CHANGERS PRAYER
+hard | 3 | Two sisters, one kitchen | MARTHA AND MARY | BETHANY LAZARUS LISTENING SERVING GUEST
+hard | 4 | Loose lips | PETERS DENIAL | ROOSTER COURTYARD CHARCOAL FIRE GALILEAN
+hard | 3 | Early risers | FIRST WITNESSES | MAGDALENE SALOME JOANNA CLEOPAS THOMAS
+hard | 2 | Well traveled | MISSIONARY CITIES | ANTIOCH ICONIUM LYSTRA DERBE CORINTH
+hard | 3 | Map quest | ASIA MINOR | GALATIA PHRYGIA PAMPHYLIA PONTUS CAPPADOCIA
+hard | 4 | Talk of the town | MARS HILL SERMON | ALTAR UNKNOWN IDOLS POETS PHILOSOPHERS
+hard | 3 | Silver linings | RIOT AT EPHESUS | DEMETRIUS SHRINES DIANA THEATER ARTEMIS
+hard | 3 | Window of opportunity | EUTYCHUS FALLS | SERMON MIDNIGHT TROAS LAMPS SLEEPY THIRD
+hard | 3 | Divine interruption | CORNELIUS | CENTURION CAESAREA VISION PETER ANGEL DEVOUT
+hard | 3 | Price tags | ANANIAS AND SAPPHIRA | PROPERTY MONEY SECRET PETER SPIRIT
+hard | 3 | Changing of the guard | PETER IN PRISON | CHAINS SOLDIERS SANDALS GIRDLE KNOCKING
+hard | 3 | Sharpest tool in the box | THE WORD OF GOD | SWORD LAMP BREAD MIRROR HAMMER HONEY TRUTH
+hard | 3 | Family resemblance | CHILDREN OF GOD | ADOPTION HEIRS FATHER BELOVED DAUGHTERS
+hard | 4 | Signs of the times | CHURCH SYMBOLS | CROSS FISH ANCHOR CROWN CHALICE TRIANGLE
+hard | 4 | Hard to swallow | DIET OF WORMS | LUTHER EMPEROR CHARLES CONSCIENCE GERMANY
+hard | 3 | Read all about it | ENGLISH BIBLES | TYNDALE WYCLIFFE GENEVA JAMES COVERDALE
+hard | 4 | Protest movement | FIVE SOLAS | SCRIPTURE FAITH GRACE CHRIST GLORY AUTHORITY
+hard | 3 | Mother tongue lessons | CHURCH FATHERS | POLYCARP IGNATIUS JEROME ORIGEN AMBROSE
+hard | 4 | Statement of belief | APOSTLES CREED | ALMIGHTY MAKER HEAVEN SUFFERED ASCENDED
+hard | 3 | Pen and hymnal | HYMN WRITERS | WATTS WESLEY CROSBY NEWTON COWPER HAVERGAL
+hard | 3 | Old favorites | BELOVED HYMNS | CRUCIFIED BLESSED ASSURANCE SOLID GARDEN
+hard | 3 | First things first | ORDER OF SERVICE | PRELUDE DOXOLOGY SERMON ANTHEM READING
+hard | 3 | Sunday clothes | VESTMENTS | STOLE SURPLICE CASSOCK COLLAR CINCTURE MITRE
+hard | 3 | Heart and soul | SPIRITUAL HABITS | PRAYER FASTING STUDY SOLITUDE SERVICE
+hard | 3 | Brave hearts | MARTYRS | STEPHEN JAMES POLYCARP PERPETUA TYNDALE RIDLEY
+hard | 3 | Wake up call | GREAT AWAKENING | EDWARDS WESLEY REVIVAL SERMONS SINNERS
+hard | 3 | Fishers of kids | CHILDRENS MINISTRY | PUPPETS NURSERY CRAYONS GAMES SONGS
+hard | 2 | A season of giving thanks | HARVEST SUNDAY | PUMPKINS SHEAVES GRATITUDE APPLES BREAD
+hard | 3 | Seasonal staff | NATIVITY PLAY | INNKEEPER SHEPHERD ANGEL NARRATOR DONKEY
+hard | 3 | Climbing the ladder | GROWING IN GRACE | VIRTUE KNOWLEDGE PATIENCE PRAYER STUDY
+hard | 3 | Marching orders | GREAT COMMISSION | NATIONS BAPTIZE TEACH MOUNTAIN ALWAYS
+hard | 4 | Voice lessons | SONGS IN LUKE | MAGNIFICAT DIMITTIS GLORIA ZECHARIAH MARY
+hard | 3 | Pack your bags | INTO ALL THE WORLD | DOCTOR PREACHER PASSPORT CLINIC NURSE
+hard | 3 | Blazing a trail | FRONTIER WORKERS | CAREY JUDSON TAYLOR CARMICHAEL MOFFAT
+hard | 3 | In the same boat | STORM ON THE SEA | DISCIPLES PILLOW CUSHION TEMPEST PERISH
+hard | 4 | Spring cleaning | PUT OFF THE OLD | ANGER WRATH MALICE LYING BITTERNESS GREED
+hard | 3 | Put it on | CLOTHE YOURSELVES | KINDNESS HUMILITY MEEKNESS PATIENCE
+hard | 4 | Heavy lifting | CARRY THE CROSS | FOLLOW SURRENDER SACRIFICE DAILY BURDEN
+hard | 3 | Full of hot air | SPIRIT AT WORK | COMFORTS GUIDES TEACHES SEALS INTERCEDES
+hard | 3 | Make no bones | BONE BROTH | SIMMERED KNUCKLE COLLAGEN VINEGAR AROMATICS
+hard | 4 | Stuck in a jam | PRESERVING FRUIT | PECTIN COMPOTE QUINCE DAMSONS SETTING
+hard | 3 | Cream of the crop | CREAMY DESSERTS | SYLLABUB FLAN MOUSSE ZABAGLIONE POSSET
+hard | 3 | Flour power | MILLING | GRINDSTONE ENDOSPERM BOLTING SEMOLINA SIFTING
+hard | 2 | Curds and whey | CHEESEMAKING | RENNET CULTURES AGING BRINING CHEDDARING
+hard | 2 | Aged to perfection | FRENCH CHEESES | ROQUEFORT CAMEMBERT REBLOCHON BEAUFORT
+hard | 2 | Stuffed to the gills | DUMPLING WORLD | PIEROGI GYOZA MOMO WONTON MANTI KREPLACH
+hard | 3 | Wrap session | STUFFED WRAPPERS | TAMALE DOLMA EMPANADA BURRITO CALZONE
+hard | 3 | Get the point | ON A STICK | YAKITORI SOUVLAKI CORNDOG ANTICUCHO POPSICLE
+hard | 2 | Low and slow | PIT BARBECUE | BRISKET MESQUITE HICKORY SMOKER APPLEWOOD
+hard | 3 | Heart of the matter | ARTICHOKE DIP | SPINACH PARMESAN MAYONNAISE GARLIC LEMON
+hard | 2 | Cellar dwellers | WINTER STORAGE | SQUASH TURNIPS PARSNIPS CABBAGES APPLES
+hard | 3 | Family secrets | NIGHTSHADES | TOMATO EGGPLANT PIMENTO TOMATILLO PAPRIKA
+hard | 3 | Gourd almighty | WINTER SQUASH | BUTTERNUT KABOCHA DELICATA HUBBARD ACORN
+hard | 3 | Exotic tastes | RARE FRUITS | DURIAN RAMBUTAN JACKFRUIT CHERIMOYA FEIJOA
+hard | 3 | Sour puss | TART FRUITS | TAMARIND RHUBARB CRANBERRY CURRANT KUMQUAT
+hard | 2 | Date night | DRIED FRUIT | APRICOTS SULTANAS PRUNES RAISINS FIGS MANGO
+hard | 3 | Peel appeal | CITRUS GROVE | BERGAMOT POMELO CLEMENTINE TANGELO CITRON
+hard | 2 | Heirloom charm | APPLE VARIETIES | HONEYCRISP JONATHAN MCINTOSH BRAEBURN
+hard | 3 | Shape of things | PEAR VARIETIES | BARTLETT COMICE SECKEL FORELLE CONCORDE
+hard | 3 | Chopping block | KNIFE CUTS | JULIENNE CHIFFONADE BRUNOISE BATONNET MINCE
+hard | 3 | Gadget happy | KITCHEN GADGETS | ZESTER SPIRALIZER RICER PITTER SKIMMER
+hard | 3 | Letting off steam | PRESSURE COOKING | GASKET WHISTLE RELEASE TRIVET SEALING
+hard | 2 | Free for all | WILD EDIBLES | CHANTERELLE MORELS RAMPS NETTLES PURSLANE
+hard | 2 | Net profits | FISHMONGER | HALIBUT SWORDFISH MACKEREL SARDINE ANCHOVY
+hard | 3 | The daily grind | MORTAR AND PESTLE | PESTO GUACAMOLE SPICES GRANITE GARLIC
+hard | 3 | Home sweet home | SUGAR WORK | CARAMEL ISOMALT PASTILLAGE SPUN PULLED BLOWN
+hard | 3 | Candy is dandy | OLD TIME SWEETS | HOREHOUND LICORICE BUTTERSCOTCH NOUGAT
+hard | 2 | Freshly churned | BUTTER CHURN | PADDLE CREAM DASHER PLUNGER BARREL SALTING
+hard | 2 | Field day | CROP ROTATION | LEGUMES CLOVER SOYBEANS ALFALFA NITROGEN
+hard | 3 | Growing concerns | ORGANIC FARMING | MULCHING LADYBUGS ROTATION EARTHWORMS
+hard | 2 | Press on | OLIVE HARVEST | ORCHARD NETTING PRESSING KALAMATA VIRGIN
+hard | 2 | Wet your beak | SODA FOUNTAIN | MALTED PHOSPHATE SUNDAE FLOAT JERK STOOLS
+hard | 2 | Take your pick | FOOD COURT | PRETZEL NOODLES BURRITO SMOOTHIE TRAYS KIOSK
+hard | 3 | Behind the pass | KITCHEN BRIGADE | SAUCIER PATISSIER EXPEDITER ROTISSEUR
+hard | 3 | Star struck | GOURMET DINING | MICHELIN AMUSE TASTING PAIRING TRUFFLES
+hard | 3 | Root for the home team | GAME DAY SNACKS | NACHOS WINGS PRETZELS SLIDERS GUACAMOLE
+hard | 3 | Worked up an appetite | RAVENOUS | PECKISH FAMISHED STARVING HUNGRY EMPTY HOLLOW
+hard | 3 | To die for | DELICIOUS | SCRUMPTIOUS DELECTABLE TASTY YUMMY LUSCIOUS
+hard | 3 | Penny wise | GROCERY BUDGET | COUPONS BULK GENERIC CLEARANCE SPECIALS
+hard | 2 | Aisle of plenty | BULK BINS | SCOOP ALMONDS GRANOLA LENTILS OATMEAL RAISINS
+hard | 3 | Sweet nothings | SUGAR SUBSTITUTES | HONEY AGAVE MOLASSES SORGHUM XYLITOL
+hard | 2 | Fat chance | COOKING FATS | BUTTER LARD SHORTENING TALLOW CANOLA OLIVE
+hard | 3 | Bring to a head | ROLLING BOIL | BUBBLES STEAMING STOCKPOT FOAMING LOBSTER
+hard | 3 | Hanging in the balance | BAKING SCIENCE | GLUTEN LEAVENING EMULSION PROTEIN CRUMB
+hard | 3 | Twelve months of plenty | SEASONAL EATING | ASPARAGUS TOMATOES PUMPKINS PERSIMMON
+hard | 3 | Twist and shout | PRETZEL SHOP | MUSTARD BAVARIAN SALTED KNOTS BITES TWISTS
+hard | 3 | Secret ingredients | DRY RUBS | PAPRIKA CAYENNE CUMIN MUSTARD CHILI PEPPERCORN
+hard | 2 | Extra helpings | LEFTOVERS | TUPPERWARE REHEAT FREEZE CASSEROLE MIDNIGHT
+hard | 3 | Pearls of wisdom | OYSTER BAR | MIGNONETTE LEMON HORSERADISH CRACKERS BRINY
+hard | 3 | Lord of the rings | DOUGHNUTS | CRULLER BEIGNET FRITTER GLAZED CHURRO FILLED
+hard | 3 | Get to the root | TUBERS AND ROOTS | CASSAVA JICAMA SUNCHOKE SALSIFY DAIKON
+hard | 2 | Wax and wane | MOONCAKE FESTIVAL | LOTUS LANTERNS AUTUMN FAMILY HARVEST
+hard | 3 | Holier than thou | SWISS CHEESES | GRUYERE EMMENTAL APPENZELLER FONDUE ALPS
+hard | 2 | Freshly pressed | JUICE BAR | WHEATGRASS BEETROOT GINGER SPINACH PINEAPPLE
+hard | 3 | Sweet on you | CHOCOLATE SHOP | TRUFFLES PRALINES GANACHE CARAMELS BARK
+hard | 2 | Curb appetite | STREET FOOD | FALAFEL SHAWARMA ARANCINI TAKOYAKI PRETZEL
+hard | 3 | Holding court | PARLIAMENT OF OWLS | BARRED SNOWY TAWNY HORNED PYGMY ELFIN
+hard | 3 | Crash course | HERDS AND HUDDLES | WALRUS BISON ELEPHANT CATTLE MUSKOXEN
+hard | 4 | Kid stuff | OFFSPRING | LEVERET CYGNET ELVER PUGGLE SQUAB PORCUPETTE
+hard | 4 | Real gentlemen | MALE ANIMALS | GANDER DRAKE STALLION BOAR ROOSTER GELDING
+hard | 2 | Trick of the light | BIOLUMINESCENCE | FIREFLY GLOWWORM SQUID KRILL PLANKTON
+hard | 3 | Fangs for asking | VENOMOUS | RATTLESNAKE SCORPION TAIPAN MAMBA COBRA KRAIT
+hard | 4 | Look me in the eye | EIGHT EYES | TARANTULA JUMPING LYNX HUNTSMAN FISHING WOLF
+hard | 3 | Shell we dance? | CRUSTACEANS | LOBSTER PRAWN KRILL BARNACLE CRAYFISH CRAB
+hard | 3 | Muscling in | MOLLUSKS | ABALONE SCALLOP NAUTILUS OCTOPUS WHELK COCKLE
+hard | 4 | No backbone at all | INVERTEBRATES | SPONGE SNAIL ANEMONE URCHIN SQUID OYSTER
+hard | 4 | Glow up | TRANSFORMATION | CHRYSALIS TADPOLE FROGLET MAGGOT IMAGO
+hard | 3 | Flights of fancy | BIRD COURTSHIP | BOWER DISPLAY PLUMAGE CREST GIFTS BOWING
+hard | 3 | Tip of the beak | BILL SHAPES | SPOONBILL AVOCET SKIMMER TOUCAN CURLEW IBIS
+hard | 3 | Sing for your supper | SONG AND DANCE | NIGHTINGALE WARBLER LARK LYREBIRD CANARY
+hard | 3 | Fit for a falconer | FALCONRY | JESSES HOOD GLOVE PEREGRINE GYRFALCON GOSHAWK
+hard | 2 | Something fishy here | ODDBALL FISH | LUNGFISH SEAHORSE BLOBFISH SUNFISH PUFFER
+hard | 3 | Still waters run deep | THE ABYSS | VIPERFISH GULPER DUMBO ISOPOD HAGFISH LANTERN
+hard | 4 | School's in | FISH ANATOMY | GILLS DORSAL SCALES PECTORAL CAUDAL BARBEL
+hard | 3 | Neighborhood watch | REEF DWELLERS | MORAY WRASSE DAMSEL GOBY GROUPER LIONFISH
+hard | 4 | Cleaning up nicely | FRIENDS IN NEED | REMORA OXPECKER WRASSE PLOVER APHID GOBY
+hard | 3 | Win some, lose some | PREDATOR AND PREY | LYNX HARE MOOSE GAZELLE CHEETAH IMPALA
+hard | 4 | Leftovers again | SCAVENGERS | VULTURE HYENA JACKAL MAGGOT OPOSSUM BUZZARD
+hard | 3 | Early bird special | WHO EATS WORMS | ROBIN SHREW BADGER THRUSH SNAKE BLACKBIRD
+hard | 4 | Hold your horses | HORSE TACK | MARTINGALE SNAFFLE GIRTH CRUPPER REINS CINCH
+hard | 3 | On the hoof | EQUINE FAMILY | DONKEY ZEBRA ONAGER TARPAN MUSTANG QUAGGA
+hard | 3 | Chewing it over | RUMINANTS | GIRAFFE BUFFALO ANTELOPE BISON SHEEP GAZELLE
+hard | 4 | Not what it says | MISNOMERS | STARFISH JELLYFISH SEAHORSE GLOWWORM MAYFLY
+hard | 5 | Holy cow! | SACRED CREATURES | SCARAB IBIS ELEPHANT COBRA CRANE RAVEN
+hard | 4 | Chinese calendar club | ZODIAC BEASTS | RABBIT DRAGON SNAKE HORSE GOAT MONKEY BOAR
+hard | 5 | Fable-ous company | AESOPS CAST | TORTOISE HARE GRASSHOPPER FOXES MOUSE STORK
+hard | 4 | Mascot material | TEAM SPIRIT | BULLDOG EAGLE WILDCAT BRONCO TERRAPIN GATOR
+hard | 5 | Ram tough | CAR CREATURES | MUSTANG JAGUAR BEETLE IMPALA BRONCO VIPER
+hard | 5 | Verbally wild | ANIMAL VERBS | BADGER HOUND FERRET SQUIRREL PARROT MONKEY
+hard | 4 | Feeling sheepish | MOODY SIMILES | CRABBY CATTY MOUSY BULLISH BEARISH DOGGED
+hard | 4 | Idle paws | LAZING ABOUT | LOUNGE SPRAWL DAWDLE SLUMBER NESTLE LINGER
+hard | 3 | Sneak preview | ON THE PROWL | STALK CREEP SKULK SLINK AMBUSH POUNCE TIPTOE
+hard | 3 | Gone with the herd | FOLLOWING | ROUNDUP WRANGLE DROVE STAMPEDE CORRAL MUSTER
+hard | 4 | That's the spot | GROOMING | PREEN SCRATCH NUZZLE LICKING DUSTBATH RUBBING
+hard | 3 | Winter is coming | STOCKING UP | SQUIRREL PIKA HONEYBEE CHIPMUNK BEAVER JAYS
+hard | 4 | Don't tread on me | SELF DEFENSE | SPINES VENOM STINK ARMOR QUILLS CAMOUFLAGE
+hard | 3 | Make some noise | INSECT SONGS | CICADA CRICKET KATYDID CHIRP DRONE RASPING
+hard | 4 | Smells funny | STINKERS | SKUNK POLECAT HOATZIN STINKBUG ZORILLA HOOPOE
+hard | 4 | Nose job | SNOUTS | ELEPHANT TAPIR ANTEATER PROBOSCIS SAIGA SAWFISH
+hard | 3 | Lost and not found | GONE FOREVER | DODO QUAGGA THYLACINE TRILOBITE MEGALODON
+hard | 3 | Back from the brink | RARE SPECIES | CONDOR PANDA VAQUITA KAKAPO GORILLA OCELOT
+hard | 4 | Jurassic jury | PALEONTOLOGY | FOSSIL STRATA SEDIMENT AMMONITE EXCAVATE
+hard | 3 | Before the birds | PTEROSAURS | WINGSPAN MEMBRANE CREST BEAK GLIDER SOARING
+hard | 3 | High society | MOUNTAINEERS | IBEX CHAMOIS VICUNA MARMOT CONDOR BIGHORN
+hard | 3 | Going underground | BURROWERS | MOLE GOPHER WOMBAT BADGER ARMADILLO AARDVARK
+hard | 3 | Southern comfort | GALAPAGOS | TORTOISE FINCH IGUANA CORMORANT FRIGATEBIRD
+hard | 3 | Pouch potatoes | BAG CARRIERS | KANGAROO WALLABY PELICAN SEAHORSE HAMSTER
+hard | 3 | Cute but loaded | TINY TITANS | SHREW PYGMY BEETLE MANTIS PISTOL TARDIGRADE
+hard | 4 | Gentle persuasion | HERDING DOGS | COLLIE CORGI SHEEPDOG KELPIE BRIARD HEELER
+hard | 4 | Nose for trouble | SCENT HOUNDS | BEAGLE BASSET BLOODHOUND HARRIER FOXHOUND
+hard | 3 | Built for speed | SIGHTHOUNDS | GREYHOUND WHIPPET SALUKI BORZOI DEERHOUND
+hard | 3 | Ribbons on the line | BEST IN SHOW | HANDLER PEDIGREE RIBBON KENNEL JUDGE TROPHY
+hard | 4 | Royal household | HIVE CASTES | QUEEN DRONE WORKER NURSE FORAGER UNDERTAKER
+hard | 3 | Bright idea, dull coat | BLENDING IN | MIMICRY KATYDID FLOUNDER BITTERN CHAMELEON
+hard | 4 | A fluffy affair | LONGHAIRED | PERSIAN HIMALAYAN BIRMAN SIBERIAN BALINESE
+hard | 3 | Climbing the walls | CREEPING VINES | WISTERIA CLEMATIS JASMINE TENDRIL KUDZU
+hard | 3 | Between the lines | MAP COORDINATES | EQUATOR TROPICS MERIDIAN DEGREE CANCER
+hard | 4 | Carnivores with leaves | HUNGRY PLANTS | FLYTRAP SUNDEW PITCHER BUTTERWORT STICKY
+hard | 4 | Spore loser | FUNGI FRIENDS | MOREL CHANTERELLE PORCINI SHIITAKE ENOKI
+hard | 3 | Frond memories | FERN FEATURES | FRONDS SPORES RHIZOME SHADY MOIST LEAFLET
+hard | 3 | Small but mighty carpet | MOSS GARDEN | SPHAGNUM LICHEN VELVET SHADE STONES CUSHION
+hard | 3 | Tall tales | GIANT SEQUOIAS | SHERMAN ANCIENT CALIFORNIA GROVE SIERRA
+hard | 4 | Bent but not broken | BONSAI ART | PRUNING WIRING MINIATURE PATIENCE CONTAINER
+hard | 3 | Grafting and crafting | GARDENER TERMS | PERENNIAL DEADHEAD GERMINATE HARDINESS
+hard | 2 | Room to grow | POTTING BENCH | TROWEL TWINE GLOVES DIBBER LABELS PERLITE
+hard | 3 | Garden party poopers | PLANT TROUBLES | APHIDS MILDEW BLIGHT CANKER WEEVIL SCALE
+hard | 2 | A pinch of this | SPICE PLANTS | CINNAMON NUTMEG SAFFRON TURMERIC CARDAMOM
+hard | 2 | Home grown pride | STATE FLOWERS | MAGNOLIA BLUEBONNET SAGUARO VIOLET PEONY
+hard | 3 | Call me maybe | BOTANICAL NAMES | VIOLET DAISY HOLLY HAZEL POPPY ROSEMARY
+hard | 3 | Buds in Holland | TULIP FEVER | BULBS DUTCH WINDMILL PETALS AUCTION FRINGED
+hard | 2 | Petal pushers | FLORIST SUPPLIES | RIBBON VASES CELLOPHANE BASKETS CARDS
+hard | 3 | Blooming marvels | EXOTIC FLOWERS | ANTHURIUM HELICONIA PLUMERIA RAFFLESIA
+hard | 2 | Still waters | FRESHWATER LAKES | BAIKAL TAHOE VICTORIA GENEVA TITICACA
+hard | 2 | Capital ideas | STATE CAPITALS | DENVER BOISE HELENA TOPEKA PIERRE JUNEAU
+hard | 2 | Land of fire and ice | ICELANDIC TOUR | GEYSER PUFFIN GLACIER REYKJAVIK VOLCANO
+hard | 3 | Roof of the world | HIMALAYAS | SHERPA EVEREST NEPAL TIBET ALTITUDE BASECAMP
+hard | 3 | Old world charm | LANDMARKS | COLOSSEUM PARTHENON STONEHENGE PETRA ANGKOR
+hard | 3 | Stands for something | MONUMENTS | OBELISK MEMORIAL STATUE PILLAR PLINTH COLUMN
+hard | 3 | Cape escapes | GEOGRAPHY TERMS | ARCHIPELAGO ATOLL PENINSULA TRIBUTARY
+hard | 2 | Island getaway list | PACIFIC ISLANDS | SAMOA TONGA TAHITI PALAU VANUATU EASTER
+hard | 3 | Crossing borders | LANDLOCKED | NEPAL AUSTRIA BOLIVIA HUNGARY ZAMBIA BHUTAN
+hard | 2 | Out of Africa | AFRICAN NATIONS | KENYA MOROCCO ETHIOPIA NIGERIA SENEGAL
+hard | 3 | Bridge the gap | STRAITS | BERING GIBRALTAR MAGELLAN HORMUZ DOVER MALACCA
+hard | 3 | Sunken treasure | DEEP SEA | ANGLERFISH VENTS ABYSS SQUID PRESSURE DARKNESS
+hard | 3 | Reading the waves | SURF LINGO | BARREL SWELL WIPEOUT OFFSHORE GNARLY GROMMET
+hard | 2 | Knot your average day | SAILING WEATHER | HEADWIND CALM SQUALL DOLDRUMS FORECAST
+hard | 3 | Sky light show | AURORA DISPLAY | SOLAR GLOWING CURTAINS MAGNETIC RIBBONS
+hard | 3 | Refraction action | OPTICAL SKIES | MIRAGE HALO SUNDOG CORONA RAINBOW MOONBOW
+hard | 3 | Turn of the year | SOLSTICE | MIDSUMMER LONGEST SHORTEST DAYLIGHT CALENDAR
+hard | 2 | Crystal clear | MINERALS | FELDSPAR MICA CALCITE GYPSUM PYRITE MAGNETITE
+hard | 3 | Birthday rocks | BIRTHSTONES | GARNET AMETHYST PERIDOT TURQUOISE EMERALD
+hard | 4 | Heart of gold | ORE DIGGING | NUGGET PROSPECTOR SLUICE CLAIM SHAFT QUARRY
+hard | 3 | Built to last | BUILDING STONE | GRANITE SLATE LIMESTONE SANDSTONE BRICK
+hard | 3 | Cave dwellers | SPELUNKING | STALACTITE HEADLAMP HELMET CAVERN SINKHOLE
+hard | 3 | Lava and let live | ERUPTIONS | POMPEII KRAKATOA VESUVIUS PYROCLASTIC MAGMA
+hard | 2 | Star studded | BRIGHT STARS | SIRIUS RIGEL POLARIS CANOPUS ANTARES DENEB
+hard | 3 | Written in the stars | ZODIAC SIGNS | AQUARIUS PISCES TAURUS GEMINI LIBRA CANCER
+hard | 3 | Mission accomplished | SPACE PROBES | VOYAGER JUNO CASSINI GALILEO HUBBLE VIKING
+hard | 4 | Cosmic debris | SPACE ROCKS | ASTEROID METEORITE COMET CERES VESTA PALLAS
+hard | 4 | Light years ahead | ASTRONOMY TERMS | PARALLAX APOGEE PERIGEE ZENITH TRANSIT
+hard | 3 | Pour it on | HEAVY RAIN | DELUGE TORRENT CLOUDBURST PELTING DRENCHING
+hard | 3 | Some like it hot | SCORCHING WORDS | BLAZING TORRID BROILING ROASTING MUGGY
+hard | 4 | Things with trunks | TRUNK SHOW | ELEPHANT SWIMMER TRAVELER ATTIC TORSO PIRATE
+hard | 4 | Banking on it | HAS BANKS | RIVER PIGGY BLOOD MEMORY STREAM FOOD SNOWDRIFT
+hard | 5 | Peak behavior | HAS A CREST | WAVE ROOSTER FAMILY SHIELD CARDINAL MOUNTAIN
+hard | 4 | Growing pains | FAMILY TREE WORDS | BRANCH ROOTS SAPLING OFFSHOOT LINEAGE
+hard | 4 | Weed it and weep | PESKY WEEDS | DANDELION BINDWEED NETTLE PLANTAIN RAGWEED
+hard | 3 | Doing very nicely | WAYS TO THRIVE | FLOURISH PROSPER BLOSSOM SPROUT MUSHROOM
+hard | 3 | One good turn | LATHE WORK | SPINDLE BOWL SKEW TAILSTOCK SHAVINGS MANDREL
+hard | 3 | Coming up short | HEMMING | PRESS TAILOR LENGTH TROUSERS THREAD CHALK SKIRT
+hard | 3 | Not worth holding one | CANDLEMAKING | BEESWAX WICK SOYBEAN SCENT DIPPING VOTIVE
+hard | 3 | Head over heels | THINGS WITH HEADS | HAMMER NAIL LETTUCE COIN SCREW CABBAGE
+hard | 3 | Keep an eye out | THINGS WITH EYES | NEEDLE POTATO HURRICANE PEACOCK TARGET
+hard | 3 | Cabinet meeting | CABINETMAKER | VENEER DRAWER HINGE MORTISE INLAY MOLDING
+hard | 4 | Don't go against it | WOOD GRAIN | KNOT FIGURE HEARTWOOD SAPWOOD RINGS SPLINTER
+hard | 4 | Nothing fancy, just plane | SHAVING WOOD | SMOOTHER JOINTER CHISEL DRAWKNIFE SCRAPER
+hard | 4 | Stay on the cutting edge | SHARPENING | WHETSTONE HONING STROP BEVEL OILSTONE ANGLE
+hard | 3 | Chip off the block | WOODCARVING | WHITTLE GOUGE MALLET BASSWOOD RELIEF KNIFE
+hard | 3 | Glowing reviews | WOOD FINISHES | LACQUER STAIN WAXING SEALER POLYURETHANE
+hard | 3 | Strike while it's hot | BLACKSMITH | ANVIL FORGE TONGS IRONWORK QUENCH HORSESHOE
+hard | 3 | Seeing the light | STAINED GLASS | SOLDER CAME FOIL CUTTER PANE MOSAIC WINDOW
+hard | 4 | Stuffed to the seams | UPHOLSTERY | WEBBING PADDING SPRINGS TACKS PIPING MUSLIN
+hard | 3 | Well suited | TAILORING | DART BASTE LINING INSEAM LAPEL FITTING MUSLIN
+hard | 4 | Notions of grandeur | HABERDASHERY | RIBBON ELASTIC BUTTONS ZIPPERS LACE SNAPS
+hard | 4 | It only seams that way | KINDS OF STITCH | BASTING RUNNING BLANKET OVERLOCK ZIGZAG
+hard | 2 | Count on it | CROSS STITCH | AIDA FLOSS SAMPLER CHART NEEDLE SKEIN FRAME
+hard | 4 | Spin doctors | WOOL TO YARN | SHEARING CARDING SPINNING SCOURING SPINDLE
+hard | 3 | Around and around we go | SPINNING WHEEL | TREADLE BOBBIN DISTAFF FLYER ROVING FLAX
+hard | 3 | Fancy that | FINE FABRICS | CHIFFON TAFFETA BROCADE ORGANZA CHARMEUSE
+hard | 4 | Crack under pressure | GLAZE EFFECTS | CRACKLE CRAZING LUSTER SPECKLE DRIP SHEEN
+hard | 3 | Hands-on experience | SHAPING CLAY | WEDGING COILING PINCHING SCORING THROWING
+hard | 3 | Bull in this shop | FINE CHINA | PORCELAIN TUREEN SAUCER PLATTER GILDED HUTCH
+hard | 2 | Older and wiser | ANTIQUES | VINTAGE RELIC APPRAISAL ARMOIRE AUCTION CURIO
+hard | 4 | Have a seat in history | CHAIR STYLES | WINDSOR WINGBACK LADDERBACK BERGERE TULIP
+hard | 4 | Open and shut cases | CASE PIECES | HIGHBOY LOWBOY SIDEBOARD SECRETARY ARMOIRE
+hard | 3 | Over your head | ROOF FEATURES | GABLE DORMER CUPOLA TURRET CORNICE FINIAL
+hard | 2 | All the trimmings | HOUSE MOLDING | WAINSCOT BASEBOARD CASING ROSETTE DENTIL
+hard | 4 | Up against the wall | DRYWALL | GYPSUM SPACKLE TAPING MUDDING SHEETROCK SCREWS
+hard | 3 | Solid as a rock | STONE MASONRY | ASHLAR KEYSTONE LINTEL PARAPET LIMESTONE
+hard | 4 | Go with the runoff | DRAINAGE | GUTTER DOWNSPOUT SUMP GRAVEL FRENCH TRAP SLOPE
+hard | 3 | Shocking, really | ELECTRICAL BOX | BREAKER CONDUIT GROUND NEUTRAL JUNCTION
+hard | 3 | Tear it all down | RENOVATION | DEMOLITION PERMIT BUDGET DUMPSTER ESTIMATE
+hard | 4 | Has good bones | FIXER UPPER | SAGGING DRAFTY PEELING LEAKY CREAKY BARGAIN
+hard | 3 | Take my side | HOUSE SIDING | CLAPBOARD SHAKES STUCCO VINYL SOFFIT CEDAR
+hard | 4 | Clearly a view | KINDS OF WINDOW | TRANSOM DORMER CASEMENT SKYLIGHT LOUVER
+hard | 3 | Lost a sock? | LAUNDROMAT | QUARTERS DRYER TUMBLE FOLDING HAMPER CHANGE
+hard | 4 | Upstairs, downstairs | HOUSE STAFF | MAID VALET FOOTMAN NANNY GARDENER CHAUFFEUR
+hard | 3 | Save your own hide | LEATHERCRAFT | TANNING SUEDE STRAP RIVET TOOLING BURNISH
+hard | 3 | Old hat | HATS OF YORE | TRICORNE BICORNE WIMPLE CLOCHE DEERSTALKER
+hard | 4 | Blast from the past | VINTAGE STYLE | BUSTLE PETTICOAT BLOOMERS SPATS PINAFORE
+hard | 3 | Around the world in attire | GLOBAL GARB | KIMONO SARI PONCHO KILT KAFTAN SARONG DIRNDL
+hard | 3 | Every cloud's lining | SHINY METALS | SILVER PEWTER PLATINUM BRASS BRONZE COPPER
+hard | 3 | Loop me in | KINDS OF KNOT | BOWLINE HITCH CLOVE SQUARE SLIPKNOT GRANNY
+hard | 3 | Once upon a time | STORYTIME | FABLE NURSERY RHYME CHAPTER BOOKMARK PICTURE
+hard | 4 | Counting on it | SLEEPLESS NIGHT | TOSSING RESTLESS PACING SHEEP INSOMNIA
+hard | 3 | Things that go bump | BEDTIME FEARS | MONSTER SHADOW CREAK NIGHTLIGHT DARKNESS
+hard | 3 | Waste not, want not | PACK RAT | CLUTTER PILES TRINKETS MAGAZINE SOUVENIR STASH
+hard | 3 | Memory lane | OLD TRUNK | DIARY LETTERS UNIFORM MEDAL PHOTOS PHONOGRAPH
+hard | 4 | Dig deep | POTTING SHED | TRELLIS SECATEURS MULCH DIBBER TERRACOTTA
+hard | 4 | Den of antiquity | OLD ROOMS | PARLOR LARDER SCULLERY SOLARIUM PANTRY GARRET
+hard | 3 | Hung out to dry | CLOTHESLINE | BREEZE PULLEY SHEETS DRIPPING TOWELS SOCKS
+hard | 3 | Playing dress-up | COSTUME CHEST | CAPE MASK TIARA EYEPATCH CROWN WAND HELMET
+hard | 4 | Off the hook | PEGBOARD | HOOKS OUTLINE HANGER MALLET RASP WRENCH PLIERS
+hard | 4 | Start off right | CHESS OPENINGS | FRENCH LONDON DUTCH SCOTCH VIENNA GAMBIT
+hard | 2 | Older than the hills | ANCIENT GAMES | BACKGAMMON DOMINOES CHECKERS CHESS SENET
+hard | 4 | Break the wall | MAHJONG | DRAGONS BAMBOO CIRCLES CHARACTERS FLOWERS PUNG
+hard | 3 | Square peg, round hole | CRIBBAGE | PEGBOARD SKUNK DEALER CUTTING STARTER SHUFFLE
+hard | 4 | One thing leads to another | DOMINOES | BONEYARD SPINNER DOUBLES TILES TOPPLE BLOCKED
+hard | 3 | No strings attached? | YOYO TRICKS | SLEEPER CRADLE LOOPING TRAPEZE FORWARD PASS
+hard | 3 | Ups and downs | FAIRGROUND RIDES | CAROUSEL SCRAMBLER ZIPPER SWINGS TILT
+hard | 4 | Find your bearings | ORIENTEERING | COMPASS CONTOUR BEARING LEGEND SCALE MAPS
+hard | 2 | A bit flighty | BIRD WATCHING | WARBLER HERON SPARROW PLOVER FINCH OSPREY
+hard | 3 | Keeping your cool | ICE FISHING | SHANTY JIGGING BUCKET SKIMMER HEATER MINNOW
+hard | 3 | Feeling a bit green | SEA LEGS | SEASICK BALANCE SWAYING GALLEY DECKHAND SAILOR
+hard | 4 | Fit to be tied | SAILOR KNOTS | BOWLINE HITCH SPLICE SHEEPSHANK CLEAT REEF
+hard | 3 | Seen the light? | LIGHTHOUSE | BEACON KEEPER FRESNEL FOGHORN SPIRAL STAIRS
+hard | 3 | Three sheets to the wind | YACHT RACE | SPINNAKER SKIPPER WINCH BUOY LEEWARD TACKING
+hard | 4 | Deep thinking | SCUBA DIVING | REGULATOR FINS SNORKEL BUOYANCY REEF DEPTH
+hard | 2 | What's the big hurry? | HASTEN | SCURRY HUSTLE SCAMPER GALLOP CAREEN BARREL SCOOT
+hard | 3 | All fun and games | FROLIC | CAVORT GAMBOL SKYLARK ROLLICK SCAMPER HORSEPLAY
+hard | 2 | Change of scenery | JOURNEY | VOYAGE TREK EXPEDITION SAFARI PILGRIMAGE JAUNT
+hard | 4 | Stumped yet? | BAFFLEMENT | ENIGMA RIDDLE MYSTERY PERPLEX DILEMMA POSER
+hard | 2 | Come up short | DEFEAT | TROUNCE CLOBBER WALLOP THRASH ROUT SHELLAC CRUSH
+hard | 3 | Catch some Z's | DOZING | SIESTA SLUMBER CATNAP SNOOZING DROWSING NODDING
+hard | 3 | Caught in the middle | THINGS WITH NETS | TENNIS SOCCER HOCKEY BUTTERFLY TRAPEZE
+hard | 4 | Round the bend | HAS A TRACK | RAILROAD SPRINTER ALBUM COASTER TRACTOR TANK
+hard | 4 | Pack it away | HAS A TRUNK | ELEPHANT SEDAN REDWOOD SWIMMER ATTIC STEAMER
+hard | 4 | Ready to fly? | HAS WINGS | AIRPLANE HOSPITAL HOCKEY THEATER GLIDER ANGEL
+hard | 2 | Way out west | UTAH PARKS | ARCHES ZION CANYONLANDS CAPITOL REEF HOODOOS
+hard | 2 | Island hopping | TROPICAL ESCAPE | LAGOON CORAL PALM HAMMOCK COCONUT ATOLL
+hard | 3 | Fit for a tour | CITY SIGHTS | MUSEUM FOUNTAIN SKYLINE GALLERY PLAZA OPERA
+hard | 3 | Hurry up and wait | LAYOVER | LOUNGE DELAY STOPOVER MAGAZINE CHARGER PRETZEL
+hard | 3 | Tickets, please | RAIL JOURNEY | SLEEPER DINING COUCHETTE CONDUCTOR SIDING
+hard | 4 | Off to the races | MOTOR RACING | PITSTOP CHICANE PADDOCK THROTTLE LAPS APEX
+hard | 3 | The lowdown on snow | SLEDDING | TOBOGGAN SAUCER RUNNERS HILL MITTENS FLEXIBLE
+hard | 3 | Keep your balance | BALANCING ACT | TIGHTROPE STILTS SEESAW BEAM SCOOTER POGO
+hard | 3 | Just hanging out | THINGS THAT HANG | HAMMOCK PINATA SWING MOBILE CHANDELIER
+hard | 4 | Pin your hopes | THINGS WITH PINS | BOWLING WRESTLING HAIRDO SEWING DIAPER
+hard | 4 | Stacked in your favor | THINGS WITH DECKS | SHIP PATIO CARDS SKATEBOARD TAPE FERRY
+hard | 3 | Make yourself scarce | DEPART | EMBARK VAMOOSE SKEDADDLE DECAMP WITHDRAW VANISH
+hard | 3 | Hats off | APPLAUD | CHEER PRAISE HAIL SALUTE ACCLAIM OVATION HURRAH
+hard | 3 | Make tracks | FOOTWORK | TRUDGE PLOD MARCH STRIDE STROLL TIPTOE SHUFFLE
+hard | 3 | Keep it on the move | KEPT ROLLING | BOWLING MARBLE TIRE BARREL CAMERA SNOWBALL
+hard | 2 | Get up and go | VIM AND VIGOR | ENERGY SPIRIT PIZZAZZ GUSTO MOXIE VITALITY
+hard | 3 | Easy does it | SLOWPOKE | TORTOISE SNAIL SLOTH DAWDLER LAGGARD LOITERER
+hard | 3 | Second fiddle and friends | STRING FAMILY | VIOLIN VIOLA CONTRABASS MANDOLIN UKULELE
+hard | 3 | Squeeze play | FOLK INSTRUMENTS | ACCORDION BAGPIPE DULCIMER HARMONICA
+hard | 3 | Pulling out all the stops | PIPE ORGAN | PEDALS BELLOWS CONSOLE KEYBOARD REEDS MANUAL
+hard | 2 | In good hands | MAESTRO | BATON DOWNBEAT PODIUM TEMPO REHEARSAL ENSEMBLE
+hard | 3 | A movement afoot | SYMPHONY | OVERTURE ALLEGRO ADAGIO SCHERZO FINALE MINUET
+hard | 3 | Holy harmonies | SACRED MUSIC | ANTHEM PSALM CHANT CANTATA SPIRITUAL MOTET
+hard | 2 | Rock-a-bye and beyond | SLEEPY SONGS | LULLABY NOCTURNE BERCEUSE SERENADE CRADLE
+hard | 3 | Kick up your heels | FOLK DANCING | POLKA CLOGGING TARANTELLA HIGHLAND MORRIS
+hard | 3 | In the pink | ROSY SHADES | BLUSH CORAL SALMON FUCHSIA MAGENTA FLAMINGO
+hard | 4 | Every cloud has a lining | SILVERY SHADES | PEWTER PLATINUM SLATE CHARCOAL GRAPHITE
+hard | 3 | Purple prose, sort of | VIOLET HUES | LAVENDER LILAC AMETHYST HELIOTROPE THISTLE
+hard | 3 | Pieces of the past | ART MOVEMENTS | CUBISM BAROQUE ROCOCO FAUVISM SURREALISM
+hard | 3 | Carved out a niche | STONEWORK | CHISEL GRANITE MARBLE ALABASTER MALLET MASON
+hard | 3 | Picture this | CAMERA PARTS | SHUTTER APERTURE LENSES VIEWFINDER TRIPOD
+hard | 3 | Know your marks | STAGE TERMS | PROSCENIUM APRON DOWNSTAGE UPSTAGE CATWALK
+hard | 3 | Playing a part | LEADING ROLES | VILLAIN UNDERSTUDY NARRATOR CHORUS CAMEO
+hard | 3 | Exit, chased by a bear | SHAKESPEARE | HAMLET OTHELLO MACBETH JULIET ROMEO PORTIA
+hard | 3 | And the curtain falls | FINAL BOW | APPLAUSE ENCORE OVATION BOUQUET FLOWERS BRAVO
+hard | 3 | Moral of the story | AESOP FABLES | TORTOISE GRASSHOPPER GRAPES MOUSE PITCHER
+hard | 3 | Swimming against it | THE LITTLE MERMAID | SEAWEED PRINCE OCEAN SHIPWRECK CORAL
+hard | 3 | Curiouser and curiouser | LOOKING GLASS | CHESSBOARD WALRUS TWEEDLEDUM JABBERWOCK
+hard | 3 | Nevermore, he said | GOTHIC TALES | RAVEN CASTLE VAMPIRE PHANTOM CRYPT MONSTER
+hard | 3 | Elementary, dear reader | DETECTIVE STORY | CLUES SUSPECT MOTIVE WITNESS INSPECTOR
+hard | 3 | The long way home | THE ODYSSEY | ULYSSES PENELOPE CYCLOPS SIRENS CIRCE ARGOS
+hard | 3 | Well versed | POETRY FORMS | SONNET HAIKU BALLAD LIMERICK ELEGY COUPLET
+hard | 3 | So to speak | FIGURES OF SPEECH | SIMILE METAPHOR HYPERBOLE IDIOM IRONY
+hard | 3 | Telling tales | LITERARY TERMS | THEME SETTING CLIMAX CONFLICT FLASHBACK
+hard | 3 | Turning over a new leaf | RARE BOOKS | VELLUM FOLIO ANTIQUE LEATHERBOUND PARCHMENT
+hard | 3 | Volumes to say | REFERENCE SHELF | ALMANAC THESAURUS DICTIONARY YEARBOOK
+hard | 3 | Silence is golden | READING ROOM | ARMCHAIR WHISPER BOOKCASE QUIETUDE WINDOW
+hard | 3 | No ifs or buts | CONJUNCTIONS | BECAUSE ALTHOUGH WHEREAS UNLESS WHENEVER
+hard | 3 | Where it's at | PREPOSITIONS | UNDER BETWEEN THROUGH AMONG BEYOND TOWARD
+hard | 3 | How would you describe it? | ADJECTIVES | BRAVE CLEVER GENTLE CURIOUS HONEST CHEERFUL
+hard | 3 | Well, I never! | INTERJECTIONS | HOORAY YIKES BRAVO WHOOPS GADZOOKS GOLLY
+hard | 3 | The more the merrier | ODD PLURALS | CACTI FUNGI GEESE CRITERIA PHENOMENA ALUMNI
+hard | 4 | Bear with me | SOUNDALIKES | KNIGHT FLOUR FLOWER STAIR STARE BREAD WHOLE
+hard | 4 | Let the cat out | HIDDEN ANIMALS | BEARD CATALOG DOGMA PIGMENT ANTHEM RATIO
+hard | 4 | Count on them | SECRET NUMBERS | STONE OFTEN FREIGHT WEIGHT CANINE ATTEND
+hard | 4 | Light as anything | FEATHERWEIGHT | BALLOON BUBBLE DANDELION CLOUD GOSSAMER
+hard | 4 | In the dark | AFTER BLACK | SMITH BERRY BOARD FOREST BEAUTY THORN MARKET
+hard | 3 | No time to nod off | FINAL EXAMS | CRAMMING FLASHCARD PROCTOR BLUEBOOK REVIEW
+hard | 3 | Extra, extra credit | AFTER SCHOOL | DEBATE CHESS DRAMA ROBOTICS YEARBOOK CHOIR
+hard | 3 | Carry the one | ARITHMETIC | ADDITION DIVISION FRACTION PRODUCT DECIMAL
+hard | 3 | Unknown territory | ALGEBRA | VARIABLE EQUATION EXPONENT FORMULA POLYNOMIAL
+hard | 3 | Elements of surprise | CHEMISTRY | MOLECULE ELEMENT REACTION COMPOUND CATALYST
+hard | 3 | Signed, sincerely | PEN PALS | ENVELOPE STATIONERY AIRMAIL MAILBOX SIGNATURE
+hard | 3 | Lick and stick | STAMP COLLECTOR | ALBUM TONGS POSTMARK PERFORATION ISSUE
+hard | 2 | Sharp dressed letters | CALLIGRAPHY | INKWELL FLOURISH SERIF QUILL STROKE GOTHIC
+hard | 2 | You're just my type | TYPEFACES | SERIF ITALIC BOLDFACE GOTHIC CURSIVE KERNING
+hard | 2 | Stop the presses! | NEWSPAPER | HEADLINE BYLINE EDITORIAL OBITUARY MASTHEAD
+hard | 3 | Green with envy | JEALOUS | ENVIOUS COVETOUS POSSESSIVE RESENTFUL GUARDED
+hard | 3 | Brain food | PONDER | REFLECT MEDITATE CONSIDER CONTEMPLATE RUMINATE
+hard | 3 | Ring, ring | THINGS WITH KEYS | ACCORDION TYPEWRITER FLORIDA COMPUTER
+hard | 3 | Bound to happen | THINGS WITH SPINES | HEDGEHOG BOOK CACTUS SKELETON URCHIN
+hard | 3 | Ask at the desk | CARD CATALOG | DRAWERS SUBJECT AUTHOR ALPHABET LIBRARIAN
+hard | 3 | Go on and on | TALKATIVE | CHATTY WORDY GABBY VERBOSE GARRULOUS VOLUBLE
+hard | 4 | Not saying a word | SILENT LETTERS | KNIFE GNOME HONEST ISLAND CASTLE RECEIPT
+hard | 3 | Skip a beat | HEARTBEAT | VENTRICLE ATRIUM RHYTHM SYSTOLE VALVE MURMUR
+hard | 4 | Bone to be wild | OSTEOLOGY | SCAPULA HUMERUS PATELLA TIBIA FIBULA STERNUM
+hard | 3 | Use your head | BRAIN REGIONS | CEREBRUM BRAINSTEM THALAMUS HIPPOCAMPUS
+hard | 4 | Hear me out | INNER EAR | COCHLEA EARDRUM STIRRUP MALLEUS STAPES CANALS
+hard | 4 | Apple of my eye | ANATOMY OF SIGHT | RETINA CORNEA SCLERA PUPIL OPTIC MACULA
+hard | 3 | Cell blocks | ORGANELLES | NUCLEUS RIBOSOME VACUOLE MEMBRANE LYSOSOME
+hard | 3 | Take a deep breath | RESPIRATION | TRACHEA BRONCHI ALVEOLI DIAPHRAGM PHARYNX
+hard | 2 | Bag of tricks | MEDICAL TOOLS | STETHOSCOPE SYRINGE THERMOMETER SCALPEL
+hard | 3 | Get a second opinion | SPECIALISTS | CARDIOLOGIST SURGEON NEUROLOGIST OCULIST
+hard | 4 | Give it a shot | VACCINATION | ANTIBODIES IMMUNITY BOOSTER SYRINGE POLIO
+hard | 2 | Look ma, no cavities | DENTAL EXAM | HYGIENIST PLAQUE FLUORIDE POLISHER SEALANT
+hard | 3 | Out like a light | SLEEP STUDY | SNORING INSOMNIA SLUMBER MELATONIN NAPPING
+hard | 3 | You are what you eat | NUTRIENTS | CARBOHYDRATE PROTEIN VITAMIN MINERAL LIPIDS
+hard | 3 | Strike a pose | YOGA CLASS | POSTURE BREATHING BALANCE FLEXIBILITY COBRA
+hard | 4 | In their element | PERIODIC TABLE | TUNGSTEN BISMUTH LITHIUM SILICON SULFUR
+hard | 4 | The golden touch | ALCHEMY | TRANSMUTE MERCURY SULFUR CRUCIBLE PHILOSOPHER
+hard | 3 | Drop by drop | TITRATION | BURETTE INDICATOR PIPETTE ENDPOINT SOLUTION
+hard | 3 | Going through a phase | STATES OF MATTER | PLASMA LIQUID SOLID CONDENSE SUBLIMATE
+hard | 5 | Catch a wave | SPECTRUM | INFRARED ULTRAVIOLET MICROWAVE GAMMA VISIBLE
+hard | 4 | Ohm sweet ohm | CIRCUIT THEORY | VOLTAGE AMPERE RESISTANCE WATTAGE JOULE
+hard | 2 | Loud and clear | ACOUSTICS | RESONANCE FREQUENCY AMPLITUDE DECIBEL SONIC
+hard | 3 | Think outside the box | SOLID GEOMETRY | CYLINDER PRISM SPHERE TETRAHEDRON TORUS
+hard | 3 | What are the odds | STATISTICS | MEDIAN RANGE SAMPLE VARIANCE OUTLIER SURVEY
+hard | 3 | The whole nine yards | UNITS OF LENGTH | FURLONG FATHOM CUBIT LEAGUE METER PARSEC
+hard | 4 | A baker's dozen ways | OLD MEASURES | BUSHEL GALLON HOGSHEAD STONE SCRUPLE OUNCE
+hard | 3 | Patently clever | INVENTORS | EDISON TESLA MARCONI WRIGHT FRANKLIN WHITNEY
+hard | 2 | Full steam ahead | INDUSTRIAL AGE | STEAMSHIP LOCOMOTIVE FACTORY TELEGRAPH
+hard | 4 | Dash it all | MORSE CODE | TELEGRAPH SIGNAL OPERATOR DISPATCH ALPHABET
+hard | 5 | Mum's the word | CRYPTOGRAPHY | CIPHER ENCRYPT DECODE PASSWORD PLAINTEXT
+hard | 3 | Something smells phishy | CYBERSECURITY | FIREWALL MALWARE PHISHING HACKER BREACH
+hard | 4 | Bit by bit | INFORMATION | BINARY KILOBYTE GIGABYTE DIGITAL DATABASE
+hard | 3 | Nuts and bolts | ENGINEERING | BLUEPRINT TURBINE GEARBOX BEARING CALIPER
+hard | 2 | From the ground up | CONSTRUCTION | FOUNDATION REBAR CONCRETE SCAFFOLD JOIST
+hard | 3 | Get the iron out | METALWORK | FORGING WELDING SMELTING RIVET SOLDER ANNEAL
+hard | 2 | Set in stone | STONEMASON | MORTAR TROWEL MALLET QUARRY GRANITE CORNICE
+hard | 2 | Warp speed | WEAVER | SHUTTLE BOBBIN SPINDLE TAPESTRY THREADS DISTAFF
+hard | 3 | The write stuff | SCRIBE | PARCHMENT QUILL INKWELL MANUSCRIPT CALLIGRAPHY
+hard | 2 | The lay of the land | SURVEYOR | THEODOLITE TRIPOD BOUNDARY ELEVATION CONTOUR
+hard | 3 | Draw the line | CARTOGRAPHER | LATITUDE LONGITUDE ATLAS LEGEND MERIDIAN
+hard | 2 | Pulling the wool | SHEAR DELIGHT | SHEARING FLEECE CLIPPERS LANOLIN CARDING
+hard | 3 | Thyme will tell | HERBALIST | CHAMOMILE LAVENDER PEPPERMINT GINGER REMEDY
+hard | 4 | Cleared for takeoff | AIR TRAFFIC | CONTROLLER TOWER RUNWAY CLEARANCE ALTITUDE
+hard | 3 | Breathe easy | PARAMEDIC | AMBULANCE TRIAGE OXYGEN TOURNIQUET DISPATCH
+hard | 4 | Dust for answers | FORENSICS | FINGERPRINT EVIDENCE SAMPLE DETECTIVE TOXIN
+hard | 3 | Sharp as a tack | CLEVER FOLKS | ASTUTE SHREWD BRILLIANT SAVVY CANNY BRAINY
+hard | 4 | Off and running | THINGS THAT RUN | FAUCET RIVER STOCKING CANDIDATE MASCARA
+hard | 3 | Worth your salt | PAY DAY WORDS | SALARY WAGES EARNINGS PAYCHECK COMMISSION
+hard | 4 | Keeps you in stitches | FIXING UP | MENDING PATCHING REPAIR RESTORE SOLDER TINKER
+hard | 4 | Something old, something new | BRIDAL FINERY | TRAIN GARTER TIARA SLIPPERS PEARLS GLOVES
+hard | 3 | Cutting the cake | ANNIVERSARIES | PAPER COTTON LEATHER SILVER GOLDEN PEARL
+hard | 3 | Talking turkey | HARVEST TABLE | CORNUCOPIA DRUMSTICK WISHBONE CRANBERRY
+hard | 4 | Nutcracker sweet | SUGARPLUM TREATS | TOFFEE TRUFFLE NOUGAT BRITTLE GUMDROP
+hard | 2 | Flying high on the Fourth | STARS AND STRIPES | BUNTING ANTHEM SPARKLER ROCKET SALUTE
+hard | 3 | Sending a little love | HEARTFELT GESTURES | VALENTINE BOUQUET SERENADE EMBRACE
+hard | 2 | In full bloom | SIGNS OF SPRING | ROBINS BLOSSOMS DAFFODILS LAMBS PUDDLES
+hard | 3 | Dog days | HEAT WAVE | SPRINKLER POPSICLE SWEATING HYDRANT LEMONADE
+hard | 2 | Under the stars | SUMMER EVENINGS | CRICKETS TWILIGHT STARGAZING CAMPFIRE
+hard | 3 | The leaves are turning | HARVEST SEASON | HAYSTACK SCARECROW GOURDS ORCHARD CIDER
+hard | 3 | Jack Frost nipping | WINTRY WEATHER | BLIZZARD SLEET ICICLE HAILSTONE GLACIAL
+hard | 2 | Powder keg of fun | SNOW GAMES | SNOWBALL TOBOGGAN SNOWSHOE FORTRESS SKATING
+hard | 4 | Days are numbered | ALMANAC | SOLSTICE EQUINOX HARVEST ECLIPSE SUNRISE TIDES
+hard | 3 | Named for the gods | CALENDAR NAMESAKES | THOR WODEN FRIGG JANUS MARS MAIA JUNO
+hard | 4 | Spring forward, fall back | CLOCKWORK | PENDULUM ESCAPEMENT SPROCKET WINDING CHIMES
+hard | 3 | Now and then | WORDS ABOUT WHEN | TOMORROW BYGONE FUTURE ANCIENT SHORTLY
+hard | 3 | A pretty penny | OLD COINAGE | FARTHING SHILLING DUCAT GUINEA FLORIN GROAT
+hard | 3 | Paying your dues | MONEY MATTERS | INTEREST MORTGAGE DIVIDEND REFUND CREDIT
+hard | 3 | Pinching pennies | THRIFTY HABITS | COUPONING HAGGLING BUDGETING LEFTOVERS
+hard | 2 | Window dressing | DEPARTMENT STORE | MANNEQUIN ESCALATOR FITTING LINGERIE
+hard | 3 | Hear ye, hear ye | VILLAGE GREEN | BANDSTAND CANNON OBELISK PAVILION BELFRY
+hard | 3 | Where credit is due | CIVIC BUILDINGS | FIREHOUSE LIBRARY MUSEUM SCHOOL CHAPEL
+hard | 3 | Don't count your chickens | HENHOUSE | ROOST INCUBATOR PULLET CLUTCH FEATHERS BANTAM
+hard | 3 | Straight from the horse's mouth | TACK ROOM | SADDLE BRIDLE HALTER STIRRUP REINS MARTINGALE
+hard | 3 | Best in show | JUDGING TENT | PICKLES PRESERVES QUILTS ZUCCHINI ROSETTE
+hard | 3 | Put to the test | EXAM TIME | ESSAY PROCTOR STUDYING CRAMMING REVIEW GRADES
+hard | 3 | It's the thought that counts | KIND GESTURES | COMPLIMENT CASSEROLE BOUQUET FAVOR VISIT
+hard | 3 | Stiff upper lip | FORTITUDE | GUMPTION BACKBONE METTLE RESOLVE MOXIE PLUCK
+hard | 4 | Above board | HONEST WORDS | SINCERE TRUTHFUL FRANK UPRIGHT FORTHRIGHT
+hard | 4 | Big of you | GENEROUS SPIRIT | BOUNTIFUL LAVISH OPENHANDED UNSELFISH
+hard | 4 | Butterflies in the stomach | MIXED EMOTIONS | NOSTALGIA WISTFUL GIDDINESS ENVY RELIEF
+hard | 3 | On cloud nine | SHEER DELIGHT | BLISS RAPTURE ELATION ECSTASY JUBILATION
+hard | 2 | Come as you are | HOUSE GUESTS | HOSTESS LINENS DOORBELL SLEEPOVER WELCOME
+hard | 2 | Chewing the fat | CHITCHAT | GOSSIP BANTER NATTER PRATTLE BLATHER SCHMOOZE
+hard | 3 | Head hits the pillow | SLEEPY TIME | SLUMBER REPOSE SHUTEYE SNOOZE CATNAP SIESTA
+hard | 3 | Cabin fever cure | PARLOR GAMES | CHARADES DOMINOES CHECKERS PINOCHLE JACKS
+hard | 3 | Saved for a rainy day | PASTIMES | WHITTLING CROCHET SCRAPBOOK ORIGAMI PUZZLING
+hard | 2 | Weekend warrior | HONEY DO LIST | FAUCET PAINTING MOWING RAKING HINGES FENCE
+hard | 3 | Hats off to mom | MOTHERLY ROLES | NURSE CHAUFFEUR REFEREE TUTOR COUNSELOR
+hard | 3 | The buck stops here | DAD JOKE NIGHT | GROANS RIDDLES WISECRACK CHUCKLE EYEROLL
+hard | 3 | Painted and hidden | EGG HUNT | BASKET PASTEL DYEING CHOCOLATE COUNTDOWN CLUES
+hard | 2 | Boo to you | SPOOKY NIGHT | GOBLIN VAMPIRE SKELETON BROOMSTICK COBWEB
+hard | 3 | No place like it | HOMEBODY WORDS | HEARTH DWELLING ABODE RESIDENCE COTTAGE
+hard | 3 | Many hands make light | TEAMWORK | ASSIST SHARE SUPPORT HUDDLE COLLABORATE UNITY
+hard | 3 | A story that hit home | NATHANS PARABLE | RICH POOR LAMB BATHSHEBA PROPHET SINNED
+hard | 2 | Hidden under the tent | ACHANS SECRET | JERICHO SILVER WEDGE GARMENT VALLEY ACHOR
+hard | 4 | Small spark, big fire | LESSONS FROM JAMES | TONGUE BRIDLE RUDDER PATIENCE WISDOM
+hard | 3 | Let down by friends | ESCAPE OVER THE WALL | DAMASCUS SAUL BASKET NIGHT GOVERNOR
+hard | 3 | A long walk to glory | PILGRIMS PROGRESS | CHRISTIAN OBSTINATE PLIABLE HOPEFUL
+hard | 3 | Chocolate for dinner? | MOLE SAUCE | ANCHO PASILLA SESAME ALMONDS CINNAMON MULATO
+hard | 3 | Whipped into shape | MERINGUES | PAVLOVA MACARON VACHERIN DACQUOISE FLOATING
+hard | 2 | Back in style after ages | ANCIENT GRAINS | EINKORN SPELT FARRO AMARANTH QUINOA TEFF
+hard | 3 | Golden brown and bubbling | DEEP FRYING | BATTER CRISPY FRITTER SPLATTER THERMOMETER
+hard | 2 | Old MacDonald had them | LIVESTOCK | CATTLE SHEEP PIGLETS CHICKENS TURKEYS TROUGH
+hard | 3 | Passed down from grandma | CAST IRON | SKILLET SEASONING GRIDDLE SCRAPING CORNBREAD
+hard | 4 | Just hanging around | TREE DWELLERS | SLOTH LEMUR GIBBON KOALA MARMOSET TARSIER
+hard | 4 | Mothers who don't deliver | EGG LAYERS | PLATYPUS ECHIDNA PYTHON SALMON TURTLE SPIDER
+hard | 3 | Girls of the wild | SHE ANIMALS | VIXEN JENNY MARE TIGRESS LIONESS NANNY QUEEN
+hard | 4 | Spinning a good yarn | SPIDER SILK | DRAGLINE SNARE COCOON BALLOON FUNNEL ANCHOR
+hard | 2 | Autumn fun for all | HARVEST FAIR | HAYRIDE SCARECROW PUMPKIN BONFIRES GOURDS
+hard | 3 | Read between the circles | TREE RINGS | SAPWOOD GROWTH DROUGHT DECADES STUMP CENTURY
+hard | 3 | Sweet, small, and thorny | BERRY BUSHES | RASPBERRY GOOSEBERRY CURRANT BOYSENBERRY
+hard | 3 | Shapes that sparkle | GEM CUTS | PRINCESS MARQUISE CUSHION EMERALD RADIANT OVAL
+hard | 4 | Baby, it's cold | FRIGID WORDS | FREEZING GLACIAL ARCTIC BITTER NIPPY POLAR
+hard | 3 | Patterns handed down | QUILT DESIGNS | STARBURST PINWHEEL CABIN BASKET CROSSWAY
+hard | 3 | Holes on purpose | LACEMAKING | BOBBIN PICOT FILET NEEDLEPOINT DOILY EDGING
+hard | 4 | Tiny wardrobe wanted | LAYETTE | SWADDLE BOOTIES ONESIE BASSINET BONNET MITTENS
+hard | 3 | Tucked out of sight | HIDDEN SPACES | CRAWLSPACE CUBBY ALCOVE NOOK CELLAR NICHE
+hard | 2 | Before the screens | VINTAGE TOYS | MARBLES SLINGSHOT JACKS STILTS HOOP ABACUS
+hard | 4 | Hand-operated drama | PUPPET SHOW | CURTAIN THEATER SOCKS STRINGS SHADOW VOICES
+hard | 3 | Tied by hand | FLY FISHING | WADERS TIPPET LEADER NYMPH STREAMER CASTING
+hard | 2 | Big game at sea | DEEP SEA FISHING | MARLIN TUNA CHARTER TROLLING GAFF WAHOO
+hard | 2 | Pulling their weight | ROWING CREW | SHELL OARLOCK SCULL REGATTA BLADE STRETCHER
+hard | 4 | Look before you leap | HIGH DIVE | PLATFORM SPRINGBOARD ENTRY SPLASH JUDGES TUCK
+hard | 3 | Top of the heap | CHAMPION | VICTOR WINNER TITLIST MEDALIST HOTSHOT MASTER
+hard | 3 | Do nothing, beautifully | UNWIND | RELAX LOUNGE LOAF SPRAWL REPOSE VEGETATE RECLINE
+hard | 3 | Get the party started | ICEBREAKERS | CHARADES PASSWORD BINGO SKITS TRIVIA SONGS
+hard | 3 | North to adventure | ALASKAN TOUR | GLACIER FJORD ORCA MOOSE DENALI IGLOO TOTEM
+hard | 4 | Three pedals, no waiting | STICK SHIFT | CLUTCH GEARBOX NEUTRAL STALL LEVER THROTTLE
+hard | 3 | Heads, tails, and tips | PAINT BRUSHES | BRISTLE FERRULE HANDLE ROUND LINER DETAIL
+hard | 3 | Shades of the earth | BROWNS | SIENNA UMBER CHESTNUT MAHOGANY CHOCOLATE WALNUT
+hard | 3 | Once upon two brothers | GRIMM TALES | RAPUNZEL RUMPELSTILTSKIN CINDERELLA ELVES
+hard | 3 | Judge it by this | DUST JACKET | BLURB SPINE TITLE BARCODE ARTWORK PUBLISHER
+hard | 3 | Stop right there | END MARKS | PERIOD QUESTION ELLIPSIS EXCLAMATION BRACKET
+hard | 4 | Every one is precious | GOLDEN THINGS | RETRIEVER ANNIVERSARY PARACHUTE HARVEST
+hard | 4 | Make a splash before these | WATER WORDS | FALL MELON COLOR PROOF MARK FRONT CRESS WHEEL
+hard | 4 | Day follows it | AFTER LIGHT | HOUSE WEIGHT HEARTED BULB YEAR SHOW EMITTING
+hard | 2 | The laws of warmth | THERMODYNAMICS | ENTROPY CONDUCTION CONVECTION CALORIE
+hard | 2 | Worth a thousand words | GRAPHICS | PIXEL RENDER ANIMATION VECTOR SHADING TEXTURE
+hard | 3 | Getting across | SPANS AND PIERS | TRUSS CABLE CAISSON ABUTMENT SUSPENSION
+hard | 3 | Carve out some time | WOODWORKING | DOVETAIL MORTISE TENON CHAMFER SPOKESHAVE
+hard | 3 | Mending soles | COBBLER | LEATHER STITCH LASTS TACKS POLISH INSOLE CEMENT
+hard | 4 | Waxing all day | CHANDLER | TALLOW BEESWAX PARAFFIN MOLDS DIPPING MELTING
+hard | 3 | Which way home? | NAVIGATOR | SEXTANT CHART COMPASS BEARING LATITUDE KNOTS
+hard | 4 | Aye aye, crew | SHIPS COMPANY | CAPTAIN BOSUN HELMSMAN STEWARD NAVIGATOR
+hard | 2 | Front of the house | RESTAURANT STAFF | SOMMELIER WAITER HOSTESS CHEF MANAGER
+hard | 4 | Chew on that edge | THINGS WITH TEETH | ZIPPER COMB HACKSAW COGWHEEL SPROCKET
+hard | 3 | No cutting corners | TAKING CARE | PATIENT THOROUGH DILIGENT PRECISE CAUTIOUS
+hard | 4 | They get blown | THINGS THAT BLOW | BELLOWS WHISTLE TRUMPET BUBBLE BALLOON
+hard | 4 | Pick which side | THINGS WITH SIDES | TRIANGLE STORY MOUNTAIN COIN ARGUMENT
+hard | 3 | Bow on top | WRAPPING STATION | SCISSORS RIBBON TISSUE PAPER STICKERS
+hard | 2 | Sitting pretty | WEALTHY WORDS | AFFLUENT PROSPEROUS LOADED FLUSH OPULENT
+hard | 3 | Licked and sorted | STAMP ALBUM | POSTMARK ADHESIVE ENGRAVING AIRMAIL HINGES
+hard | 3 | Field day for farmers | CROP FIELDS | SOYBEAN ALFALFA BARLEY SORGHUM WHEAT MILLET
+hard | 3 | Good things come later | PATIENCE WORDS | WAITING ENDURE TARRY CALMNESS COMPOSURE
+hard | 3 | Sorry for your loss | SYMPATHY WORDS | CONDOLENCE COMFORT CONCERN PITY EMPATHY
+hard | 3 | Mind your p's and q's | PROPER ETIQUETTE | CURTSY RSVP COURTESY CIVILITY DECORUM
+hard | 3 | Who do you know? | SOCIAL CIRCLE | ACQUAINTANCE TEAMMATE NEIGHBOR SIDEKICK
+hard | 4 | Under the covers | BEDDING | QUILT DUVET COMFORTER BOLSTER COVERLET FLANNEL
+hard | 3 | Bon voyage checklist | TRAVEL PLANS | ITINERARY PASSPORT TICKETS LAYOVER CAMERA
+hard | 3 | Raise the roof beams | HOUSE PARTS | CHIMNEY GABLE SHINGLE SHUTTER CELLAR PANTRY
+hard | 2 | Where odds and ends go | JUNK DRAWER | BATTERIES THUMBTACK MENUS TWINE FLASHLIGHT
+hard | 4 | Wear it on your wrist | WRISTWEAR | BRACELET WATCH BANGLE CUFFLINK CHARM CORSAGE
+hard | 3 | Feet by the fire | COZY NIGHT IN | FIREPLACE SLIPPERS BLANKET COCOA BATHROBE
+hard | 3 | Beyond compare | LARGER THAN LIFE | BEHEMOTH HUMONGOUS LEVIATHAN TOWERING
+hard | 3 | A barrel of these | BELLY LAUGHS | GUFFAW CHORTLE CACKLE SNORT SNICKER TITTER
+hard | 3 | Stepping out | PROMENADE | PERAMBULATE MOSEY TRUDGE SASHAY LUMBER TRAMP
+hard | 3 | Brilliant, really | LUMINOUS | RADIANT GLOWING LUSTROUS EFFULGENT BURNISHED
+hard | 3 | Hardly a whisper | SOFTLY SPOKEN | MURMUR MUTTER BREATHE SIGH UNDERTONE HUSH
+hard | 2 | Chew the fat | SHOOT THE BREEZE | CHATTER GOSSIP BANTER PRATTLE CONVERSE
+hard | 4 | Banded together | STRIPE CLUB | ZEBRA OKAPI CHIPMUNK RACCOON MACKEREL AGATE
+hard | 3 | Peals on wheels | SOUND THE BELLS | BELFRY CLAPPER CHIMES TOCSIN GONG SLEIGH
+hard | 4 | Ivory tower | PIANO KEYS | OCTAVE SHARPS FLATS EBONY DAMPER MIDDLE CHORD
+hard | 2 | Where no map goes | TERRA INCOGNITA | EXPEDITION NAVIGATOR FRONTIER OUTPOST
+hard | 3 | Sail of the century | AGE OF DISCOVERY | MAGELLAN COLUMBUS PIZARRO RALEIGH DIAS
+hard | 3 | A moving story | SILK ROAD | CARAVAN MERCHANT SAMARKAND SPICES CAMEL OASIS
+hard | 3 | Behind the walls | FORTRESS | BARBICAN PARAPET BASTION BAILEY TURRET DONJON
+hard | 3 | Coats with no sleeves | HERALDRY | CREST ESCUTCHEON GRIFFIN BLAZON CHEVRON AZURE
+hard | 3 | Lords over the land | FEUDAL SYSTEM | VASSAL SQUIRE BARON PEASANT MANOR MONARCH
+hard | 3 | Circle up | WAGON TRAIN | OREGON SCOUT OXEN PRAIRIE CANVAS PROVISIONS
+hard | 4 | Picture this writing | HIEROGLYPHS | PAPYRUS CARTOUCHE ROSETTA SYMBOLS OBELISK
+hard | 3 | River of kings | LAND OF THE NILE | DELTA LOTUS IBIS CROCODILE PAPYRUS LUXOR
+hard | 3 | Think about it | PHILOSOPHERS | SOCRATES PLATO ARISTOTLE EPICURUS THALES
+hard | 4 | Thirteenth labor not included | HERCULES | HYDRA STYMPHALIAN CERBERUS AUGEAN NEMEAN BOAR
+hard | 3 | When in doubt, march | ROMAN ARMY | LEGION COHORT JAVELIN SANDALS EAGLE FORTRESS
+hard | 2 | Making waves ashore | SEAPORT | QUAYSIDE FREIGHT CUSTOMS TUGBOAT GANGWAY CARGO
+hard | 3 | Warnings from the coast | FOG SIGNALS | FOGHORN SIREN WHISTLE CANNON BEACON TRUMPET
+hard | 4 | Cycle of life | TOUR ON TWO WHEELS | PANNIER SADDLE HEADSET STEM VALVE HUBS
+hard | 4 | Inner workings | HOROLOGY | ESCAPEMENT PENDULUM SUNDIAL BEZEL JEWEL CROWN
+hard | 3 | Stories upon stories | SKYSCRAPER | ELEVATOR PENTHOUSE LOBBY STEEL SPIRE GIRDER
+hard | 3 | Gothic ambitions | CATHEDRAL | BUTTRESS GARGOYLE NAVE TRANSEPT APSE ROSETTE
+hard | 3 | Bowled over | SOUPS OF THE WORLD | BORSCHT GAZPACHO LAKSA BOUILLABAISSE
+hard | 3 | Sweet travels | GLOBAL DESSERTS | BAKLAVA MOCHI PAVLOVA FLAN GELATO KHEER
+hard | 3 | Say cheese abroad | FROMAGE | BRIE FETA ROQUEFORT PARMESAN HALLOUMI MANCHEGO
+hard | 3 | Monumental trips | BUCKET LIST SIGHTS | ALHAMBRA PETRA SANTORINI MATTERHORN
+hard | 3 | Bodies of land | ISLAND HOPPING | BORNEO SUMATRA TASMANIA SARDINIA CYPRUS
+hard | 4 | Land on the edge | GEOGRAPHY LESSON | PENINSULA ISTHMUS PLATEAU ATOLL FJORD
+hard | 4 | Dead but not gone | CLASSICAL TONGUES | LATIN SANSKRIT ARAMAIC COPTIC HEBREW
+hard | 3 | Parting is sweet | FAREWELLS | ADIOS SAYONARA CHEERIO GOODBYE TOODLES ADIEU
+hard | 4 | Cut and polished | JEWELERS BENCH | FACET CARAT LOUPE SETTING CLARITY SOLDER
+hard | 4 | Pure element of surprise | PRECIOUS METALS | PLATINUM PALLADIUM RHODIUM SILVER GOLD
+hard | 4 | In due course | PASSAGE OF TIME | FORTNIGHT CENTURY EPOCH INTERVAL MOMENT
+hard | 3 | Crack of dawn and after | TIMES OF DAY | SUNRISE DAYBREAK NOON MIDNIGHT DUSK EVENING
+hard | 3 | Words that do what they say | ONOMATOPOEIA | SIZZLE CLATTER WHOOSH SPLAT THWACK RUSTLE
+hard | 3 | Din and bear it | LOUD NOISES | CLAMOR RACKET UPROAR CACOPHONY RUMPUS BLARE
+hard | 4 | Solid thinking | THREE DIMENSIONS | SPHERE PYRAMID PRISM CUBOID TORUS CONE
+hard | 4 | Lines that bend | CURVES AHEAD | PARABOLA SPIRAL CRESCENT ELLIPSE WAVE LOOP
+hard | 3 | Run your fingers over | SURFACE FEEL | PEBBLED SATINY BRISTLY NUBBY GLASSY CHALKY
+hard | 3 | Written on the wall | BOOK OF DANIEL | BABYLON LIONS FURNACE MESHACH BELSHAZZAR
+hard | 3 | For such a time | QUEEN ESTHER | HAMAN PERSIA SCEPTER BANQUET PURIM COURAGE
+hard | 3 | On the road again | PAULS JOURNEYS | ANTIOCH CORINTH PHILIPPI SILAS BARNABAS
+hard | 3 | Heights of faith | BIBLE MOUNTAINS | SINAI ARARAT CARMEL HOREB OLIVET MORIAH
+hard | 4 | A breath of hot air | GLASSBLOWER | FURNACE MOLTEN BLOWPIPE GATHER ANNEAL VASE
+hard | 3 | Shipshape | SHIPWRIGHT | KEEL HULL RUDDER MAST PLANKING CAULK TIMBERS
+hard | 4 | Leaving no stone unturned | ARCHAEOLOGY | TROWEL POTSHERD STRATA ARTIFACT SIEVE RUIN
+hard | 4 | Making an impression | LETTERPRESS | TYPE PLATEN INKING COMPOSITOR SERIF PROOFS
+hard | 4 | Letters to seven | SEVEN CHURCHES | EPHESUS SMYRNA PERGAMUM SARDIS LAODICEA
+hard | 4 | Under pressure | METEOROLOGY | BAROMETER ISOBARS CYCLONE HUMIDITY FRONTS
+hard | 4 | A taste of your own medicine | APOTHECARY | MORTAR PESTLE TINCTURE REMEDY ELIXIR BALSAM
+hard | 4 | Full head of steam | STEAM ENGINE | PISTON BOILER FLYWHEEL GOVERNOR VALVE COAL
+hard | 3 | A life of quiet | MONASTERY | CLOISTER ABBOT VESPERS SCRIPTORIUM CELL VOWS
+hard | 4 | Between a rock and a hard place | ROCK CYCLE | MAGMA SEDIMENT EROSION GRANITE BASALT SCHIST
+hard | 3 | Forty years of wandering | WILDERNESS YEARS | MANNA QUAIL PILLAR SINAI TABLETS CALEB
+hard | 3 | To the ends of the earth | BOOK OF ACTS | PENTECOST STEPHEN DAMASCUS CORNELIUS LYDIA
+hard | 4 | Just my type | TYPEWRITER | RIBBON CARRIAGE PLATEN MARGIN SHIFT SPACING
+hard | 4 | Born with a spoon | SILVERSMITH | CRUCIBLE SOLDER HALLMARK POLISH INGOT TRAY
+hard | 4 | When in Rome, drink | AQUEDUCT | ARCHES CHANNEL GRADIENT ROMANS CISTERN STONES
+hard | 3 | Riding shotgun | STAGECOACH | DRIVER HORSES LUGGAGE FRONTIER WHEELS REINS
+hard | 4 | Neither land nor sea | SALT MARSH | CORDGRASS EGRET TIDES MUDFLAT ESTUARY OYSTER
+hard | 3 | On your toes | BALLET | PIROUETTE ARABESQUE BARRE POINTE LEOTARD TIGHTS
+hard | 4 | Calling the tune | BAGPIPES | CHANTER DRONES TARTAN PIPER HIGHLAND SCOTLAND
+hard | 4 | Plucky ancestor | HARPSICHORD | PLECTRUM BAROQUE MANUAL STRINGS JACKS BACH
+hard | 4 | A world in a bottle | TERRARIUM | MOSSES PEBBLES CHARCOAL HUMIDITY FERNS GLASS
+hard | 4 | Power held back | HYDROELECTRIC DAM | TURBINE SPILLWAY RESERVOIR PENSTOCK
+hard | 4 | Striking it rich | OIL RIG | DERRICK DRILL OFFSHORE ROUGHNECK CRUDE PIPELINE
+hard | 4 | Stepping up by water | CANAL LOCK | BARGES TOWPATH SLUICE GATES CHAMBER WINDLASS
+hard | 4 | Lighter than air | ZEPPELIN | HYDROGEN GONDOLA MOORING HANGAR BALLAST FRAME
+hard | 3 | Whirlybird | HELICOPTER | ROTOR HOVER COCKPIT SKIDS CYCLIC PILOT WINCH
+hard | 3 | Going live | TELEVISION STUDIO | CAMERA ANCHOR PRODUCER LIGHTS MAKEUP
+hard | 4 | Buy low, sell high | STOCK EXCHANGE | SHARES BROKERS TICKER DIVIDEND BULL BEAR
+hard | 4 | Foreign relations | EMBASSY | AMBASSADOR VISA CONSUL DIPLOMAT ATTACHE TREATY
+hard | 3 | The bottom of the world | ANTARCTICA | PENGUINS GLACIER ICEBERG RESEARCH BLIZZARD
+hard | 3 | Ships of the desert | CAMEL CARAVAN | OASIS DUNES NOMAD SADDLEBAG TRADER SPICES
+hard | 3 | A river runs through it | AMAZON RIVER | PIRANHA ANACONDA TRIBUTARY CAIMAN MANATEE
+hard | 3 | Old and faithful | YELLOWSTONE | GEYSER BISON CALDERA GRIZZLY SULFUR WOLVES
+hard | 4 | Found in a jar | DEAD SEA SCROLLS | QUMRAN CAVES PARCHMENT ESSENES BEDOUIN

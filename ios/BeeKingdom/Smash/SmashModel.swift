@@ -209,6 +209,7 @@ final class SmashModel {
         paused = e.phase == .playing
         if paused { e.skipFadeIn() }
         playing = true
+        if soundOn { SmashSound.warm(voice: e.ballKind.voice) }
         sync()
         startClock()
     }

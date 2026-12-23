@@ -23,6 +23,40 @@ enum TGMac {
     }
 }
 
+// MARK: - iPad
+
+/// What the iPad needs: it is always on its side, so a game's board takes the height and its
+/// controls go beside it, and the reading is a little bigger than on a phone.
+enum TGPad {
+    static var isPad: Bool { !TGMac.isMac && UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// True when there is room for a board with a column beside it: an iPad on its side.
+    static func isWide(_ size: CGSize) -> Bool { isPad && size.width >= 900 && size.width > size.height * 1.15 }
+
+    /// How wide a column of reading (leaders, awards, stats) and a tab bar may be: the web's 480
+    /// on a phone, wider on an iPad.
+    static var reading: CGFloat { isPad ? 680 : 480 }
+}
+
+extension View {
+    /// On an iPad, text two sizes bigger than the reader's setting, since the screen is held
+    /// farther away. Does nothing on iPhone and the Mac.
+    @ViewBuilder
+    func tgPadText() -> some View {
+        if TGPad.isPad { modifier(TGPadText()) } else { self }
+    }
+}
+
+private struct TGPadText: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        let all = DynamicTypeSize.allCases
+        let at = all.firstIndex(of: size) ?? 3
+        content.environment(\.dynamicTypeSize, all[min(at + 2, all.count - 1)])
+    }
+}
+
 #if targetEnvironment(macCatalyst)
 /// The Mac window: no title and no toolbar (Bee Kingdom's tabs would sit in it, over a game that's
 /// meant to fill the window), and never smaller than the games can lay out in.

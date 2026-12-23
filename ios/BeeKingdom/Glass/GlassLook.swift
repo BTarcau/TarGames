@@ -26,7 +26,17 @@ struct GlassTable: View {
 
     var body: some View {
         Color.clear
-            .overlay { GlassStyle.maple.resizable().interpolation(.high).scaledToFill() }
+            .overlay {
+                // the wood is tall, for a phone. On a screen that's wider than tall (the iPad) it
+                // is laid on its side, so its grain stays fine instead of being stretched
+                GeometryReader { box in
+                    let sideways = box.size.width > box.size.height
+                    GlassStyle.maple.resizable().interpolation(.high).scaledToFill()
+                        .frame(width: sideways ? box.size.height : box.size.width, height: sideways ? box.size.width : box.size.height)
+                        .rotationEffect(.degrees(sideways ? 90 : 0))
+                        .frame(width: box.size.width, height: box.size.height)
+                }
+            }
             .overlay { if scheme == .dark { Color.black.opacity(0.62) } }
             .clipped()
             .ignoresSafeArea()

@@ -7,7 +7,7 @@ struct SudokuRoot: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        // only the Mac measures its window: the iPhone and iPad column is always the web's 480
+        // the Mac measures its window for a wider column; the iPhone column is always the web's 480
         if TGMac.isMac {
             GeometryReader { box in content(column: TGMac.column(in: box.size, chrome: 460)) }
         } else {
@@ -15,14 +15,32 @@ struct SudokuRoot: View {
         }
     }
 
+    /// The game on an iPad on its side: the grid as tall as the screen, the rest beside it.
+    private func widePlay(_ room: CGSize) -> some View {
+        ScrollView {
+            SudokuPlayView(model: model, wide: CGSize(width: room.width - 48, height: room.height - 28))
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
     private func content(column: CGFloat) -> some View {
         Group {
             switch model.view {
             // the grid keeps its size, so the text around it stops growing at the first accessibility size
-            case .play, .kids: page(column) { SudokuPlayView(model: model) }.dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            case .lb: page(480) { SudokuLeadersView(model: model) }
-            case .ach: page(480) { SudokuAwardsView(model: model) }
-            case .stats: page(480) { SudokuStatsView(model: model) }
+            case .play, .kids:
+                GeometryReader { box in
+                    if TGPad.isWide(box.size) {
+                        widePlay(box.size)
+                    } else {
+                        page(column) { SudokuPlayView(model: model) }
+                    }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            case .lb: page(TGPad.reading) { SudokuLeadersView(model: model) }.tgPadText()
+            case .ach: page(TGPad.reading) { SudokuAwardsView(model: model) }.tgPadText()
+            case .stats: page(TGPad.reading) { SudokuStatsView(model: model) }.tgPadText()
             }
         }
         .background(TGTheme.bg.ignoresSafeArea())
@@ -104,7 +122,7 @@ private struct SudokuTabBar: View {
                 .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
             }
         }
-        .frame(maxWidth: 480)
+        .frame(maxWidth: TGPad.reading)
         .padding(.horizontal, 6)
         .padding(.top, 4)
         .frame(maxWidth: .infinity)

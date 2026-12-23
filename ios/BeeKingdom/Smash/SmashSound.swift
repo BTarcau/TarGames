@@ -16,11 +16,8 @@ enum SmashSound {
         case chip(SmashBrickKind), rubble(SmashBrickKind), fizz, tvStatic
     }
 
-    private struct Key: Hashable { var kind: Kind; var voice: SmashBallVoice }
-    private static var pools: [Key: [AVAudioPlayer]] = [:]
-    private static var turn: [Key: Int] = [:]
+    fileprivate struct Key: Hashable, Sendable { var kind: Kind; var voice: SmashBallVoice }
     private static var last: [Key: Double] = [:]
-    private static var ready = false
     private static let light = UIImpactFeedbackGenerator(style: .light)
     private static let heavy = UIImpactFeedbackGenerator(style: .heavy)
     private static let notice = UINotificationFeedbackGenerator()
@@ -33,27 +30,24 @@ enum SmashSound {
         }
     }
 
+    private static func key(_ kind: Kind, _ voice: SmashBallVoice) -> Key {
+        Key(kind: kind, voice: voiced(kind) ? voice : SmashBallVoice())
+    }
+
     static func play(_ kind: Kind, on: Bool, voice: SmashBallVoice = SmashBallVoice()) {
         guard on else { return }
-        if !ready {
-            ready = true
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-        }
         // the same sound at most every 35 ms, so a blast of bricks doesn't roar
-        let key = Key(kind: kind, voice: voiced(kind) ? voice : SmashBallVoice())
+        let key = key(kind, voice)
         let now = CACurrentMediaTime()
         if let t = last[key], now - t < 0.035 { return }
         last[key] = now
-        if pools[key] == nil {
-            let data = wav(kind, voice: key.voice)
-            pools[key] = (0..<3).compactMap { _ in try? AVAudioPlayer(data: data) }
-            pools[key]?.forEach { $0.prepareToPlay() }
-        }
-        guard let pool = pools[key], !pool.isEmpty else { return }
-        let k = (turn[key] ?? 0) % pool.count
-        turn[key] = k + 1
-        pool[k].currentTime = 0
-        pool[k].play()
+        SmashAudio.shared.play(key)
+    }
+
+    /// Makes the sounds a board is sure to need before the first hit, in the ball's voice.
+    static func warm(voice: SmashBallVoice = SmashBallVoice()) {
+        let kinds: [Kind] = [.launch, .paddle, .wall, .crack, .steel, .lost] + (0..<8).map { .brick($0) }
+        SmashAudio.shared.warm(kinds.map { key($0, voice) })
     }
 
     static func buzz(_ kind: Kind) {
@@ -70,7 +64,7 @@ enum SmashSound {
 
     // MARK: Making the tones
 
-    private static func wav(_ kind: Kind, voice v: SmashBallVoice) -> Data {
+    nonisolated fileprivate static func wav(_ kind: Kind, voice v: SmashBallVoice) -> Data {
         let rate = 44100.0
         var samples: [Double]
         var noise = SmashRandom(seed: 11)
@@ -261,5 +255,40 @@ enum SmashSound {
         data.append(contentsOf: Array("data".utf8)); put(bytes)
         for s in samples { put(Int16(max(-1, min(1, s)) * 32767)) }
         return data
+    }
+}
+
+/// Makes and starts the sounds on a queue of their own. Starting an AVAudioPlayer can take longer
+/// than a frame, so on the main thread every bounce made the picture stutter.
+private final class SmashAudio: @unchecked Sendable {
+    static let shared = SmashAudio()
+    private let queue = TGAudio.queue
+    // only touched on the queue
+    private var pools: [SmashSound.Key: [AVAudioPlayer]] = [:]
+    private var turn: [SmashSound.Key: Int] = [:]
+
+    private func pool(_ key: SmashSound.Key) -> [AVAudioPlayer] {
+        TGAudio.prepare()
+        if let pool = pools[key] { return pool }
+        let data = SmashSound.wav(key.kind, voice: key.voice)
+        let pool = (0..<3).compactMap { _ in try? AVAudioPlayer(data: data) }
+        pool.forEach { $0.prepareToPlay() }
+        pools[key] = pool
+        return pool
+    }
+
+    func play(_ key: SmashSound.Key) {
+        queue.async { [self] in
+            let pool = pool(key)
+            guard !pool.isEmpty else { return }
+            let k = (turn[key] ?? 0) % pool.count
+            turn[key] = k + 1
+            pool[k].currentTime = 0
+            pool[k].play()
+        }
+    }
+
+    func warm(_ keys: [SmashSound.Key]) {
+        queue.async { [self] in keys.forEach { _ = pool($0) } }
     }
 }

@@ -14,20 +14,43 @@ struct SmashPlayView: View {
 
     var body: some View {
         GeometryReader { box in
+            // an iPad on its side has height to spare: the score and buttons go in a bar across the
+            // top, and the field takes the whole width
+            let pad = TGPad.isWide(box.size)
+            let bar: CGFloat = 72
             let side = max(84, min(130, box.size.width * 0.11))
             let edges: CGFloat = TGMac.isMac ? 24 : 0
-            let fieldH = min(box.size.height - 12, (box.size.width - 2 * side - 24 - edges) * SmashField.height / SmashField.width)
+            let fieldH = pad
+                ? min(box.size.height - bar - 34, (box.size.width - 40) * SmashField.height / SmashField.width)
+                : min(box.size.height - 12, (box.size.width - 2 * side - 24 - edges) * SmashField.height / SmashField.width)
             let fieldW = fieldH * SmashField.width / SmashField.height
             let scale = fieldW / SmashField.width
             // the field is centred, so this is where its left edge is
             let fieldX = (box.size.width - fieldW) / 2
-            HStack(spacing: 12) {
-                // a phone's safe area keeps the panels off the edges; a Mac window has none
-                SmashLeftPanel(model: model).frame(width: side).padding(.leading, TGMac.isMac ? 12 : 0)
-                SmashFieldView(model: model)
-                    .frame(width: fieldW, height: fieldH)
-                    .overlay { SmashFieldOverlay(model: model) }
-                SmashRightPanel(model: model).frame(width: side).padding(.trailing, TGMac.isMac ? 12 : 0)
+            Group {
+                if pad {
+                    VStack(spacing: 10) {
+                        HStack(spacing: 20) {
+                            SmashLeftPanel(model: model, across: true)
+                            Spacer(minLength: 0)
+                            SmashRightPanel(model: model, across: true)
+                        }
+                        .frame(width: fieldW, height: bar)
+                        .tgPadText()
+                        SmashFieldView(model: model)
+                            .frame(width: fieldW, height: fieldH)
+                            .overlay { SmashFieldOverlay(model: model).tgPadText() }
+                    }
+                } else {
+                    HStack(spacing: 12) {
+                        // a phone's safe area keeps the panels off the edges; a Mac window has none
+                        SmashLeftPanel(model: model).frame(width: side).padding(.leading, TGMac.isMac ? 12 : 0)
+                        SmashFieldView(model: model)
+                            .frame(width: fieldW, height: fieldH)
+                            .overlay { SmashFieldOverlay(model: model) }
+                        SmashRightPanel(model: model).frame(width: side).padding(.trailing, TGMac.isMac ? 12 : 0)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -234,42 +257,68 @@ struct SmashPickupIcon: View {
 
 private struct SmashLeftPanel: View {
     let model: SmashModel
+    /// Laid out in a row, for the bar across the top on an iPad.
+    var across = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Button { model.leave() } label: {
-                Label("Menu", systemImage: "chevron.left")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+        if across {
+            HStack(spacing: 26) {
+                menu
+                name
+                score
+                balls
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back to the Brick Smash menu")
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                menu
+                name
+                score
+                balls
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 8)
+        }
+    }
 
-            Text(model.engine?.level.name ?? "")
-                .font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
-                .lineLimit(2)
+    private var menu: some View {
+        Button { model.leave() } label: {
+            Label("Menu", systemImage: "chevron.left")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back to the Brick Smash menu")
+    }
 
-            stat(model.isDaily ? "TIME" : "SCORE", model.isDaily ? TGDay.clock(model.seconds) : "\(model.score)")
-            if model.isDaily {
-                stat("BALLS LOST", "\(model.lost)")
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("BALLS").font(.caption2).kerning(0.6).foregroundStyle(.white.opacity(0.55))
-                    HStack(spacing: 4) {
-                        ForEach(0..<max(0, model.lives), id: \.self) { _ in
-                            Circle().fill(.white).frame(width: 10, height: 10)
-                        }
+    private var name: some View {
+        Text(model.engine?.level.name ?? "")
+            .font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
+            .lineLimit(2)
+    }
+
+    private var score: some View {
+        stat(model.isDaily ? "TIME" : "SCORE", model.isDaily ? TGDay.clock(model.seconds) : "\(model.score)")
+    }
+
+    @ViewBuilder private var balls: some View {
+        if model.isDaily {
+            stat("BALLS LOST", "\(model.lost)")
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("BALLS").font(.caption2).kerning(0.6).foregroundStyle(.white.opacity(0.55))
+                HStack(spacing: 4) {
+                    ForEach(0..<max(0, model.lives), id: \.self) { _ in
+                        Circle().fill(.white).frame(width: across ? 14 : 10, height: across ? 14 : 10)
                     }
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(model.lives) balls left")
+                .frame(minHeight: across ? 26 : 10)
             }
-            Spacer(minLength: 0)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(model.lives) balls left")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 8)
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
@@ -286,30 +335,43 @@ private struct SmashLeftPanel: View {
 
 private struct SmashRightPanel: View {
     @Bindable var model: SmashModel
+    /// Laid out in a row, for the bar across the top on an iPad.
+    var across = false
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 10) {
-            HStack(spacing: 6) {
-                iconButton(model.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill", label: model.soundOn ? "Sound on" : "Sound off") {
-                    model.soundOn.toggle()
-                }
-                if model.result == nil {
-                    iconButton(model.paused ? "play.fill" : "pause.fill", label: model.paused ? "Go on" : "Pause") { model.togglePause() }
-                }
+        if across {
+            HStack(spacing: 10) {
+                ForEach(model.powers, id: \.self) { item in chip(item) }
+                buttons
             }
-            ForEach(model.powers, id: \.self) { item in chip(item) }
-            Spacer(minLength: 0)
+        } else {
+            VStack(alignment: .trailing, spacing: 10) {
+                buttons
+                ForEach(model.powers, id: \.self) { item in chip(item) }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.vertical, 8)
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.vertical, 8)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: across ? 10 : 6) {
+            iconButton(model.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill", label: model.soundOn ? "Sound on" : "Sound off") {
+                model.soundOn.toggle()
+            }
+            if model.result == nil {
+                iconButton(model.paused ? "play.fill" : "pause.fill", label: model.paused ? "Go on" : "Pause") { model.togglePause() }
+            }
+        }
     }
 
     private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: across ? 20 : 16, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
+                .frame(width: across ? 54 : 44, height: across ? 54 : 44)
                 .background(.white.opacity(0.1), in: Circle())
         }
         .buttonStyle(.plain)

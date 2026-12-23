@@ -88,6 +88,7 @@ final class WebsModel {
 
     func play(_ p: WebsPuzzle) {
         save()
+        warmWordList()
         TGToasts.shared.stopConfetti()
         puzzle = p
         var g: WebsGame = TGStore.get(Self.key(p)) ?? WebsGame(p)
@@ -131,11 +132,6 @@ final class WebsModel {
 
     // MARK: Picking letters: drag through them, or tap them one by one
 
-    var used: Set<Int> {
-        guard let puzzle, let game else { return [] }
-        return game.used(in: puzzle)
-    }
-
     var traced: String {
         guard let puzzle else { return "" }
         let letters = Array(puzzle.letters)
@@ -145,7 +141,7 @@ final class WebsModel {
     func down(_ c: Int?) {
         dragging = false
         pressed = nil
-        guard game?.done == false, let c, !used.contains(c) else { return }
+        guard game?.done == false, let c else { return }
         pressed = c
         note = nil
         WebsHaptics.tick()
@@ -161,7 +157,7 @@ final class WebsModel {
         if path.count >= 2, c == path[path.count - 2] {
             path.removeLast()
             WebsHaptics.tick()
-        } else if !path.contains(c), !used.contains(c), let last = path.last, puzzle.grid.touching(last, c) {
+        } else if !path.contains(c), let last = path.last, puzzle.grid.touching(last, c) {
             path.append(c)
             WebsHaptics.tick()
         }
@@ -180,7 +176,7 @@ final class WebsModel {
 
     /// A tap adds a letter; tapping the last one again finishes the word.
     func tap(_ c: Int) {
-        guard game?.done == false, let puzzle, !used.contains(c) else { return }
+        guard game?.done == false, let puzzle else { return }
         note = nil
         if let last = path.last {
             if c == last {
@@ -204,6 +200,20 @@ final class WebsModel {
     }
 
     // MARK: Words and hints
+
+    private var wordListWarm = false
+
+    /// The phone loads its word list the first time a word is checked, which can stall the
+    /// finish of the first dewdrop word. Check one as a web opens instead, before any letter
+    /// is picked. (The checker only works on the main thread.)
+    private func warmWordList() {
+        guard !wordListWarm else { return }
+        wordListWarm = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            _ = isWord("spider")
+        }
+    }
 
     private func isWord(_ word: String) -> Bool {
         let w = word.lowercased()
@@ -274,7 +284,8 @@ final class WebsModel {
         guard !testing, GKLocalPlayer.local.isAuthenticated else { return }
         for level in WebsLevel.allCases where points(level) > 0 {
             do {
-                try await GKLeaderboard.submitScore(points(level), context: 0, player: GKLocalPlayer.local, leaderboardIDs: [level.leaderboardID])
+                // the context carries how many webs the total comes from, for the leaderboard to show
+                try await GKLeaderboard.submitScore(points(level), context: solved(level), player: GKLocalPlayer.local, leaderboardIDs: [level.leaderboardID])
             } catch {
                 print("Webs leaderboard: \(error.localizedDescription)")
             }
@@ -314,9 +325,33 @@ final class WebsModel {
 @MainActor
 enum WebsHaptics {
     private static let select = UISelectionFeedbackGenerator()
+    /// Wakes the Taptic Engine as a finger lands, so the first letters' ticks don't wait for it.
+    static func prepare() { select.prepare(); soft.prepare() }
     private static let soft = UIImpactFeedbackGenerator(style: .soft)
     private static let note = UINotificationFeedbackGenerator()
     static func tick() { select.selectionChanged() }
     static func found() { soft.impactOccurred() }
     static func no() { note.notificationOccurred(.warning) }
+}
+
+/// Starting Webs over, from Settings on the home screen (TGSettings.swift), while Webs is shut.
+enum WebsProgress {
+    /// How many webs there are in all, read from webs.json.
+    static let total: Int = {
+        struct Only: Decodable { var id: String }
+        guard let url = Bundle.main.url(forResource: "webs", withExtension: "json"),
+              let all = try? JSONDecoder().decode([Only].self, from: Data(contentsOf: url)) else { return 0 }
+        return all.count
+    }()
+
+    static var solved: Int { (TGStore.get("webs-scores") as [String: WebsScore]? ?? [:]).count }
+
+    /// Forgets every solved web, in all three levels, so each can be solved, and scored, again.
+    /// Game Center keeps the best totals it was sent, so the leaderboards don't move until new
+    /// totals pass them.
+    static func startOver() {
+        let scores: [String: WebsScore] = TGStore.get("webs-scores") ?? [:]
+        for id in scores.keys { TGStore.remove("webs-g-" + id) }
+        TGStore.remove("webs-scores")
+    }
 }

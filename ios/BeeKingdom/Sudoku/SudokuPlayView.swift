@@ -7,52 +7,84 @@ struct SudokuPlayView: View {
     let model: SudokuModel
     @FocusState private var keys: Bool
 
+    /// On a wide screen (the iPad on its side): the room there is. The grid takes the height and
+    /// everything else sits in a column beside it. Nil on a phone: one column, top to bottom.
+    var wide: CGSize? = nil
+
     var body: some View {
         if let game = model.game {
-            let kids = SudokuModes.group(game.mode) == "kids"
-            VStack(alignment: .leading, spacing: 1) {
-                TGHeader(kids ? "Kids" : "Sudoku") { SudokuClockRow(model: model) }
-                if game.mode == "daily", let day = game.daily { dailyLine(game, day) }
-            }
-            if let help = model.help {
-                SudokuHelpBar(text: help.text) { model.closeHelp() }
-            } else {
-                SudokuSeg(options: (kids ? SudokuModes.kids : SudokuModes.play).map { mode in
-                    (mode, mode == "daily" ? "Daily" : SudokuModes.name(mode), mode == "daily" && !model.dailyDoneToday)
-                }, selected: game.mode, columns: kids ? 2 : 5, label: "Difficulty") { mode in
-                    if mode != game.mode { model.openMode(mode) }
-                }
-            }
-            if game.done { SudokuBanner(model: model, game: game) }
-            if TGMac.isMac {
-                // the Mac sends its keys to the whole screen, wherever the last click was
-                SudokuBoardView(model: model)
-                    .tgKeys(down: { key($0, N: game.N) })
-            } else {
-                SudokuBoardView(model: model)
-                    .focusable()
-                    .focused($keys)
-                    .focusEffectDisabled()
-                    .onKeyPress(phases: .down) { press in
-                        let named: TGKey.Named? = switch press.key {
-                        case .upArrow: .up
-                        case .downArrow: .down
-                        case .leftArrow: .left
-                        case .rightArrow: .right
-                        case .delete, .deleteForward: .delete
-                        default: nil
-                        }
-                        let k = TGKey(named: named, characters: press.characters, shift: press.modifiers.contains(.shift))
-                        return key(k, N: game.N) ? .handled : .ignored
+            if let wide {
+                let column = min(460, max(340, wide.width * 0.36))
+                let side = max(300, min(wide.height, wide.width - column - 28))
+                HStack(alignment: .top, spacing: 28) {
+                    board(game).frame(width: side, height: side)
+                    VStack(alignment: .leading, spacing: 12) {
+                        top(game)
+                        if game.done { SudokuBanner(model: model, game: game) }
+                        SudokuTools(model: model, tall: true)
+                        SudokuPad(model: model, game: game, grid: true)
+                        SudokuFoot(model: model, daily: game.mode == "daily")
+                        if game.mode != "daily" { SudokuPrintRow(model: model, level: game.level) }
                     }
-                    .onAppear { keys = true }
+                    .frame(width: column)
+                    .tgPadText()
+                }
+            } else {
+                top(game)
+                if game.done { SudokuBanner(model: model, game: game) }
+                board(game)
+                SudokuTools(model: model)
+                SudokuPad(model: model, game: game)
+                SudokuFoot(model: model, daily: game.mode == "daily")
+                if game.mode != "daily" { SudokuPrintRow(model: model, level: game.level) }
             }
-            SudokuTools(model: model)
-            SudokuPad(model: model, game: game)
-            SudokuFoot(model: model, daily: game.mode == "daily")
-            if game.mode != "daily" { SudokuPrintRow(model: model, level: game.level) }
         } else {
             TGHeader("Sudoku")
+        }
+    }
+
+    /// The title with the clock, and the level picker (or Help's explanation in its place).
+    @ViewBuilder private func top(_ game: SudokuGame) -> some View {
+        let kids = SudokuModes.group(game.mode) == "kids"
+        VStack(alignment: .leading, spacing: 1) {
+            TGHeader(kids ? "Kids" : "Sudoku") { SudokuClockRow(model: model) }
+            if game.mode == "daily", let day = game.daily { dailyLine(game, day) }
+        }
+        if let help = model.help {
+            SudokuHelpBar(text: help.text) { model.closeHelp() }
+        } else {
+            SudokuSeg(options: (kids ? SudokuModes.kids : SudokuModes.play).map { mode in
+                (mode, mode == "daily" ? "Daily" : SudokuModes.name(mode), mode == "daily" && !model.dailyDoneToday)
+            }, selected: game.mode, columns: kids ? 2 : 5, label: "Difficulty") { mode in
+                if mode != game.mode { model.openMode(mode) }
+            }
+        }
+    }
+
+    /// The grid, taking keys from a keyboard when there is one.
+    @ViewBuilder private func board(_ game: SudokuGame) -> some View {
+        if TGMac.isMac {
+            // the Mac sends its keys to the whole screen, wherever the last click was
+            SudokuBoardView(model: model)
+                .tgKeys(down: { key($0, N: game.N) })
+        } else {
+            SudokuBoardView(model: model)
+                .focusable()
+                .focused($keys)
+                .focusEffectDisabled()
+                .onKeyPress(phases: .down) { press in
+                    let named: TGKey.Named? = switch press.key {
+                    case .upArrow: .up
+                    case .downArrow: .down
+                    case .leftArrow: .left
+                    case .rightArrow: .right
+                    case .delete, .deleteForward: .delete
+                    default: nil
+                    }
+                    let k = TGKey(named: named, characters: press.characters, shift: press.modifiers.contains(.shift))
+                    return key(k, N: game.N) ? .handled : .ignored
+                }
+                .onAppear { keys = true }
         }
     }
 
@@ -237,7 +269,7 @@ private struct SudokuBanner: View {
         if game.isBest == true {
             text = text + Text("New best time!").fontWeight(.semibold).foregroundStyle(TGTheme.good)
         } else if game.bestOk == false {
-            text = text + Text("Not counted for best time (more than \(SudokuModel.maxHelps) Helps or \(SudokuModel.maxReveals) Reveals).")
+            text = text + Text("No best time: more than \(SudokuModel.maxHelps) Helps or \(SudokuModel.maxReveals) Reveals.")
         } else if let prev = game.prevBest {
             text = text + Text("Best: \(TGDay.clock(prev)).")
         }
@@ -250,6 +282,8 @@ private struct SudokuBanner: View {
 
 private struct SudokuTools: View {
     let model: SudokuModel
+    /// Taller buttons, for the column beside the grid on an iPad.
+    var tall = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -270,7 +304,7 @@ private struct SudokuTools: View {
             .font(.caption)
             .lineLimit(1)
             .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: tall ? 56 : 44)
             .foregroundStyle(on ? TGTheme.onAccent : TGTheme.ink)
             .background(on ? TGTheme.accent : TGTheme.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? TGTheme.accent : TGTheme.line, lineWidth: 1))
@@ -289,36 +323,49 @@ private struct SudokuTools: View {
 private struct SudokuPad: View {
     let model: SudokuModel
     var game: SudokuGame
+    /// Big keys in rows of three (two for the 4×4), for the column beside the grid on an iPad.
+    var grid = false
 
     var body: some View {
         let N = game.N
         var counts = [Int](repeating: 0, count: N + 1)
         for i in game.vals.indices where game.vals[i] != 0 && game.vals[i] == game.sol[i] { counts[game.vals[i]] += 1 }
-        return GeometryReader { box in
-            let vw = (box.size.width + 32) / 100
-            let size: CGFloat = N == 9 ? min(25.6, max(18.4, 5 * vw)) : N == 6 ? min(30.4, max(22.4, 6.5 * vw)) : min(36.8, max(27.2, 8 * vw))
-            HStack(spacing: 5) {
-                ForEach(1...N, id: \.self) { d in
-                    let left = N - counts[d]
-                    Button { model.place(d) } label: {
-                        VStack(spacing: 0) {
-                            Text("\(d)").font(.system(size: size)).foregroundStyle(model.notesMode ? TGTheme.note : TGTheme.accent)
-                            Text(left > 0 ? "\(left)" : " ").font(.system(size: 9.6)).foregroundStyle(TGTheme.muted)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(TGTheme.paper, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(TGTheme.line, lineWidth: 1))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(left <= 0 || game.done)
-                    .opacity(left <= 0 || game.done ? 0.22 : 1)
-                    .accessibilityLabel(left <= 0 ? "\(d), all placed" : "\(d), \(left) left")
-                    .accessibilityHint(model.notesMode ? "Writes a note" : "")
+        let left = (0...N).map { N - counts[$0] }
+        return Group {
+            if grid {
+                let across = N == 4 ? 2 : 3
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: across), spacing: 8) {
+                    ForEach(1...N, id: \.self) { d in key(d, left: left[d], size: 36, small: 13).frame(height: N == 9 ? 68 : 84) }
                 }
+            } else {
+                GeometryReader { box in
+                    let vw = (box.size.width + 32) / 100
+                    let size: CGFloat = N == 9 ? min(25.6, max(18.4, 5 * vw)) : N == 6 ? min(30.4, max(22.4, 6.5 * vw)) : min(36.8, max(27.2, 8 * vw))
+                    HStack(spacing: 5) {
+                        ForEach(1...N, id: \.self) { d in key(d, left: left[d], size: size, small: 9.6) }
+                    }
+                }
+                .frame(height: N == 9 ? 54 : N == 6 ? 60 : 68)
             }
         }
-        .frame(height: N == 9 ? 54 : N == 6 ? 60 : 68)
+    }
+
+    private func key(_ d: Int, left: Int, size: CGFloat, small: CGFloat) -> some View {
+        Button { model.place(d) } label: {
+            VStack(spacing: 0) {
+                Text("\(d)").font(.system(size: size)).foregroundStyle(model.notesMode ? TGTheme.note : TGTheme.accent)
+                Text(left > 0 ? "\(left)" : " ").font(.system(size: small)).foregroundStyle(TGTheme.muted)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(TGTheme.paper, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(TGTheme.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(left <= 0 || game.done)
+        .opacity(left <= 0 || game.done ? 0.22 : 1)
+        .accessibilityLabel(left <= 0 ? "\(d), all placed" : "\(d), \(left) left")
+        .accessibilityHint(model.notesMode ? "Writes a note" : "")
     }
 }
 

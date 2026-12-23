@@ -12,8 +12,9 @@ check(Set(puzzles.map(\.id)).count == puzzles.count, "two webs share an id")
 check(Set(puzzles.map { $0.clue.lowercased() }).count == puzzles.count, "two webs share a clue")
 for level in WebsLevel.allCases { check(puzzles.contains { $0.level == level }, "no \(level) webs") }
 
-// Words a spell checker doesn't know but that are right.
-let known: Set<String> = ["NOAHS", "SMORES", "HYMNBOOK", "COFFEEHOUSE", "CREMA", "LUPINE", "SPINNERET", "RAHAB", "THESES"]
+// Words a spell checker doesn't know but that are right: design/webs/known-words.txt, one a line.
+let known = Set((try? String(contentsOfFile: CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "", encoding: .utf8))?
+    .split(whereSeparator: \.isWhitespace).map { $0.uppercased() } ?? [])
 let speller = NSSpellChecker.shared
 func spelled(_ word: String) -> Bool {
     if known.contains(word) { return true }
@@ -83,7 +84,8 @@ check(!game.canHint && !game.useHint(in: small), "a hint takes three drops")
 game.drops = 4
 check(game.useHint(in: small) && game.drops == 1 && game.hint == .init(word: "LOST"), "a hint takes three drops and skips the bridge")
 check(game.submit([7, 6, 5, 4], in: small) { _ in false } == .theme("LOST") && game.hint == nil, "finding the word ends its hint")
-check(game.used(in: small) == [4, 5, 6, 7], "found squares are used")
+check(game.submit([7, 6, 5, 4], in: small) { _ in true } == .again("LOST") && game.drops == 1, "a found word earns nothing more")
+check(game.submit([4, 5, 6, 2], in: small) { _ in true } == .dew("TSON") && game.drops == 2, "a found word's letters still earn drops")
 check(WebsGame.points(level: .easy, time: 0, hints: 0) == 150, "150 is the most")
 check(WebsGame.points(level: .easy, time: 150, hints: 1) == 115, "half the time and one hint is 115")
 check(WebsGame.points(level: .hard, time: 9999, hints: 0) == 100, "no speed bonus is 100")

@@ -13,18 +13,34 @@ struct GlassRoot: View {
             // pieces and the buttons along the bottom
             let column = min(TGMac.isMac ? 620 : 520, box.size.width - 16)
             let board = max(220, min(column, box.size.height - 330))
-            if model.game != nil {
+            if model.game != nil, TGPad.isWide(box.size) {
+                // an iPad on its side: the board as tall as the screen, with the players, your
+                // pieces and the buttons in a column beside it
+                let side = min(460, max(340, box.size.width * 0.34))
+                let wideBoard = max(220, min(box.size.height - 24, box.size.width - side - 76))
+                HStack(alignment: .top, spacing: 28) {
+                    boardWithWinner(wideBoard)
+                    VStack(alignment: .leading, spacing: 12) {
+                        header
+                        GlassPlayersStrip(model: model)
+                        ScrollView {
+                            GlassLowerPanel(model: model, tile: 76)
+                                .padding(.vertical, 2)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicators(.hidden)
+                        if model.game?.isOver != true { GlassBottomBar(model: model, framed: true) }
+                    }
+                    .frame(width: side)
+                    .tgPadText()
+                }
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.game != nil {
                 VStack(alignment: .leading, spacing: 10) {
                     header
                     GlassPlayersStrip(model: model)
-                    GlassBoardView(model: model, width: board)
-                        .overlay {
-                            if model.winnerShowing, let game = model.game, game.isOver {
-                                GlassWinnerCard(model: model, game: game)
-                                    .padding(24)
-                                    .transition(.scale(scale: 0.85).combined(with: .opacity))
-                            }
-                        }
+                    boardWithWinner(board)
                         .frame(maxWidth: .infinity)
                     ScrollView {
                         GlassLowerPanel(model: model)
@@ -50,7 +66,8 @@ struct GlassRoot: View {
                         header
                         GlassSetupView(model: model, cancel: nil)
                     }
-                    .frame(width: column)
+                    .frame(width: TGPad.isPad ? min(640, box.size.width - 32) : column)
+                    .tgPadText()
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity)
                 }
@@ -70,6 +87,18 @@ struct GlassRoot: View {
         .tgOverlays()
         .onAppear { model.resume() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { model.save() } }
+    }
+
+    private func boardWithWinner(_ width: CGFloat) -> some View {
+        GlassBoardView(model: model, width: width)
+            .overlay {
+                if model.winnerShowing, let game = model.game, game.isOver {
+                    GlassWinnerCard(model: model, game: game)
+                        .tgPadText()
+                        .padding(24)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
+            }
     }
 
     private var header: some View {
@@ -162,13 +191,15 @@ private struct GlassPlayersStrip: View {
 /// results when the game is over.
 private struct GlassLowerPanel: View {
     let model: GlassModel
+    /// How big each piece's square of the tray is: bigger on an iPad.
+    var tile: CGFloat = 62
 
     var body: some View {
         if let game = model.game {
             if game.isOver {
                 GlassResults(model: model, game: game)
             } else if let me = model.personToMove {
-                GlassTray(model: model, player: me)
+                GlassTray(model: model, player: me, tile: tile)
             }
         }
     }
@@ -179,6 +210,8 @@ private struct GlassLowerPanel: View {
 /// Stays put along the bottom while the pieces scroll: what to do now, and the buttons for it.
 private struct GlassBottomBar: View {
     let model: GlassModel
+    /// In the column beside the board on an iPad: a pane of its own, not a bar across the bottom.
+    var framed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -210,16 +243,21 @@ private struct GlassBottomBar: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 92, alignment: .bottom)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: framed ? .center : .bottom)
+        .padding(.top, framed ? 12 : 8)
+        .padding(.bottom, framed ? 12 : 6)
+        .padding(.horizontal, framed ? 14 : 0)
         // frosted, so pieces scrolled under it don't show through the words and buttons
         .background {
-            Rectangle().fill(.regularMaterial)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18)],
-                                     startPoint: .top, endPoint: .bottom))
-                .padding(.horizontal, -400)
-                .ignoresSafeArea(edges: .bottom)
+            if framed {
+                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.regularMaterial)
+            } else {
+                Rectangle().fill(.regularMaterial)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .padding(.horizontal, -400)
+                    .ignoresSafeArea(edges: .bottom)
+            }
         }
     }
 
@@ -228,8 +266,8 @@ private struct GlassBottomBar: View {
         let who = model.name(me) == "You" ? "Your turn" : "\(model.name(me))'s turn"
         return VStack(alignment: .leading, spacing: 2) {
             Text(who).font(.headline).foregroundStyle(model.tint(me))
-            Text(first ? "Pick a piece. Your first one must cover your home corner."
-                       : "Pick a piece. It must touch your own glass at a corner, never along a side. The dots show where.")
+            Text(first ? "Pick a piece to cover your home corner."
+                       : "Pick a piece. It must touch your glass at a corner, never a side.")
                 .font(.footnote).foregroundStyle(TGTheme.ink.opacity(0.7))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -238,7 +276,7 @@ private struct GlassBottomBar: View {
 
     private func controls(_ me: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(model.heldFits ? "It fits here. Tap a square or drag to move it." : "It doesn't fit here. Move, turn or flip it.")
+            Text(model.heldFits ? "It fits. Tap or drag to move it." : "Doesn't fit. Move, turn or flip it.")
                 .font(.footnote)
                 .foregroundStyle(model.heldFits ? TGTheme.good : TGTheme.bad)
             HStack(spacing: 10) {
@@ -272,22 +310,23 @@ private struct GlassBottomBar: View {
 private struct GlassTray: View {
     let model: GlassModel
     let player: Int
+    var tile: CGFloat = 62
 
     var body: some View {
         let (playable, stuck) = model.tray(for: player)
         let tint = model.tint(player)
         let open = Set(playable)
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: tile), spacing: 8)], spacing: 8) {
             ForEach((playable + stuck).sorted(), id: \.self) { p in
                 let on = model.held?.piece == p
                 let fits = open.contains(p)
                 let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
                 let name = "Piece of \(GlassPiece.all[p].size) square\(GlassPiece.all[p].size == 1 ? "" : "s")"
                 Button { model.pick(p) } label: {
-                    GlassPieceView(cells: GlassPiece.all[p].orientations[0], tint: tint, unit: 11)
+                    GlassPieceView(cells: GlassPiece.all[p].orientations[0], tint: tint, unit: (tile * 11 / 62).rounded())
                         .saturation(fits ? 1 : 0)
                         .opacity(fits ? 1 : 0.35)
-                        .frame(width: 62, height: 62)
+                        .frame(width: tile, height: tile)
                         .contentShape(shape)
                 }
                 .buttonStyle(.plain)
@@ -319,7 +358,7 @@ private struct GlassResults: View {
             VStack(spacing: 6) {
                 ForEach(others, id: \.player) { s in
                     HStack(spacing: 10) {
-                        Text(place(s.place)).font(.subheadline.weight(.bold)).frame(width: 34, alignment: .leading)
+                        Text(place(s.place)).font(.subheadline.weight(.bold)).lineLimit(1).fixedSize().frame(minWidth: 34, alignment: .leading)
                         Circle().fill(model.tint(s.player)).frame(width: 12, height: 12)
                         Text(model.name(s.player)).font(.subheadline.weight(.semibold))
                         Spacer()
@@ -333,7 +372,7 @@ private struct GlassResults: View {
                     .glassPane(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
             }
-            Text("Points are the squares left in hand. The fewest wins.")
+            Text("Fewest squares left wins.")
                 .font(.caption).foregroundStyle(TGTheme.muted)
             if model.winnerClosed {
                 // the card was closed to look at the board: a way back to it
@@ -392,7 +431,7 @@ private struct GlassWinnerCard: View {
         .padding(.horizontal, 20)
         .padding(.top, 24)
         .padding(.bottom, 18)
-        .frame(maxWidth: 360)
+        .frame(maxWidth: TGPad.isPad ? 460 : 360)
         .glassPane(tint, strength: 0.18, in: shape)
         .overlay(shape.strokeBorder(tint.opacity(0.6), lineWidth: 1.5))
         .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
@@ -437,10 +476,7 @@ struct GlassSetupView: View {
             if cancel != nil {
                 Text("New game").font(TGFont.display(.title3)).foregroundStyle(TGTheme.ink)
             }
-            Text("Lay your glass from your home corner. Each piece must touch your own glass at a corner, never along a side. When nobody can place another piece, the fewest squares left in hand wins.")
-                .font(.footnote).foregroundStyle(TGTheme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            GlassSegments(options: [(value: false, label: "This phone", icon: "iphone"), (value: true, label: "Online", icon: "globe")],
+            GlassSegments(options: [(value: false, label: "This \(Device.name)", icon: Device.isPad ? "ipad" : "iphone"), (value: true, label: "Online", icon: "globe")],
                           selection: $online)
             if online {
                 GlassOnlineSetup(model: model, cancel: cancel)
@@ -458,7 +494,7 @@ struct GlassSetupView: View {
     @ViewBuilder private var phoneSetup: some View {
             if model.online != nil, TGStore.get("glass-game", as: GlassGameSaveProbe.self) != nil {
                 Button { model.backToPhone() } label: {
-                    Label("Back to the game on this phone", systemImage: "iphone")
+                    Label("Back to the game on this \(Device.name)", systemImage: Device.isPad ? "ipad" : "iphone")
                         .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity)
                 }
                 .glassButton()
@@ -700,7 +736,7 @@ private struct GlassOnlineSetup: View {
         VStack(alignment: .leading, spacing: 14) {
             if !hub.isSignedIn {
                 GlassSetupPanel("Game Center") {
-                    Text("Sign in to Game Center in the Settings app to play with people on their own phones.")
+                    Text("Sign in to Game Center in Settings to play online.")
                         .font(.footnote).foregroundStyle(TGTheme.ink.opacity(0.75))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -711,7 +747,7 @@ private struct GlassOnlineSetup: View {
                         colorChoice
                         Text("Your glass, if no one has it yet.").font(.footnote).foregroundStyle(TGTheme.muted)
                     }
-                    Text("Everyone plays on their own phone. You have 48 hours for each turn; after that you're out, and your squares left still count.")
+                    Text("48 hours a turn, or you're out and your squares still count.")
                         .font(.footnote).foregroundStyle(TGTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
