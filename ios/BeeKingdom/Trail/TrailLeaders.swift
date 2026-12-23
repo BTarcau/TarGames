@@ -50,7 +50,7 @@ struct TrailLeadersView: View {
                         nameFocused = true
                     } label: {
                         Text("Playing as \(p.name) · change")
-                            .font(.fell(15, .caption)).underline().foregroundStyle(TrailTheme.muted)
+                            .font(.trail(15, .caption)).underline().foregroundStyle(TrailTheme.muted)
                             .multilineTextAlignment(.trailing)
                             .frame(minHeight: 44, alignment: .bottom)
                             .contentShape(Rectangle())
@@ -65,7 +65,7 @@ struct TrailLeadersView: View {
                                 (value: TrailBoardTab.best, label: "Best times")],
                       selection: $model.boardTab)
                 list
-                if !note.isEmpty { Text(note).font(.fell(15, .caption)).foregroundStyle(TrailTheme.muted) }
+                if !note.isEmpty { Text(note).font(.trail(15, .caption)).foregroundStyle(TrailTheme.muted) }
             }
         }
         .task(id: LoadKey(tab: model.boardTab, day: day, reload: model.boardReload)) { await load() }
@@ -76,7 +76,7 @@ struct TrailLeadersView: View {
     private var nameForm: some View {
         HStack(spacing: 8) {
             TextField("Your name, like Dad or Corrie", text: $name)
-                .font(.fell(18))
+                .font(.trail(18))
                 .textContentType(.nickname)
                 .submitLabel(.join)
                 .focused($nameFocused)
@@ -89,7 +89,7 @@ struct TrailLeadersView: View {
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(TrailTheme.lineStrong, lineWidth: 1))
             Button(action: join) {
                 Text("Join")
-                    .font(.fellCaps(18, .subheadline)).foregroundStyle(TrailTheme.onAccent)
+                    .font(.trailCaps(18, .subheadline)).foregroundStyle(TrailTheme.onAccent)
                     .padding(.horizontal, 14).frame(minHeight: 44)
                     .background(TrailTheme.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
@@ -108,7 +108,7 @@ struct TrailLeadersView: View {
         if rows.isEmpty {
             if note != "Loading…" && !note.hasPrefix("Couldn't") {
                 Text(shownTab == .daily ? (day == today ? "No one has solved today's daily yet. Be the first." : "No scores for this day.") : "No times yet.")
-                    .font(.fell(18, .subheadline)).foregroundStyle(TrailTheme.muted).padding(.vertical, 6)
+                    .font(.trail(18, .subheadline)).foregroundStyle(TrailTheme.muted).padding(.vertical, 6)
             }
         } else {
             VStack(spacing: 0) {
@@ -116,11 +116,11 @@ struct TrailLeadersView: View {
                     let me = r.id == model.player?.id
                     let rank = shownTab == .best ? (r.level.flatMap(TrailMode.init(rawValue:))?.name ?? "") : "\(k + 1)"
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(rank).font(shownTab == .best ? .fell(16, .footnote) : TrailTheme.digits(.footnote, .regular)).foregroundStyle(TrailTheme.muted)
+                        Text(rank).font(shownTab == .best ? .trail(16, .footnote) : TrailTheme.digits(.footnote, .regular)).foregroundStyle(TrailTheme.muted)
                             .frame(minWidth: shownTab == .best ? 50 : 20, alignment: .leading)
-                        Text(r.name).font(.fellCaps(19, .body)).foregroundStyle(me ? TrailTheme.accent : TrailTheme.ink).lineLimit(1)
+                        Text(r.name).font(.trailCaps(19, .body)).foregroundStyle(me ? TrailTheme.accent : TrailTheme.ink).lineLimit(1)
                         if shownTab == .daily, (r.hints ?? 0) > 0 {
-                            Text("H").font(.fellCaps(14, .caption2)).foregroundStyle(TrailTheme.onBadge)
+                            Text("H").font(.trailCaps(14, .caption2)).foregroundStyle(TrailTheme.onBadge)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(TrailTheme.helped, in: Capsule())
                                 .accessibilityLabel("Used hints")

@@ -12,8 +12,9 @@ check(Set(puzzles.map(\.id)).count == puzzles.count, "two webs share an id")
 check(Set(puzzles.map { $0.clue.lowercased() }).count == puzzles.count, "two webs share a clue")
 for level in WebsLevel.allCases { check(puzzles.contains { $0.level == level }, "no \(level) webs") }
 
-// Words a spell checker doesn't know but that are right.
-let known: Set<String> = ["NOAHS", "SMORES", "HYMNBOOK", "COFFEEHOUSE", "CREMA", "LUPINE", "SPINNERET", "RAHAB", "THESES"]
+// Words a spell checker doesn't know but that are right: design/webs/known-words.txt, one a line.
+let known = Set((try? String(contentsOfFile: CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "", encoding: .utf8))?
+    .split(whereSeparator: \.isWhitespace).map { $0.uppercased() } ?? [])
 let speller = NSSpellChecker.shared
 func spelled(_ word: String) -> Bool {
     if known.contains(word) { return true }

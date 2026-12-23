@@ -142,7 +142,7 @@ struct SudokuAwardsView: View {
         TGHeader("Awards") {
             Text("\(got.count) of \(all.count) earned").font(.footnote).foregroundStyle(TGTheme.muted)
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: TGPad.isPad ? 200 : 140), spacing: 8)], spacing: 8) {
             ForEach(got + rest) { a in
                 TGBadge(name: a.name, detail: a.desc, earned: model.earned[a.id] != nil)
                     .frame(maxHeight: .infinity)

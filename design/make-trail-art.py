@@ -39,7 +39,7 @@ def straighten(img, tall, trim):
         out.paste(img.transform((1, tall), Image.EXTENT, (x, top, x + 1, low), Image.BICUBIC), (i, 0))
     return out
 
-save(painting("tile").resize((512, 512), Image.LANCZOS), "TileTrail", "tile.png")
+save(painting("tile").resize((1024, 1024), Image.LANCZOS), "TileTrail", "tile.png")
 save(painting("ground"), "TrailGround", "ground.jpg", quality=85)
 save(painting("soil").crop((20, 20, 1060, 1060)), "TrailSoil", "soil.jpg", quality=88)
 save(straighten(painting("worm"), 112, 16), "TrailWorm", "worm.png")

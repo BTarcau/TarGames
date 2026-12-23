@@ -19,7 +19,7 @@ struct TrailRoot: View {
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        // only the Mac measures its window: the iPhone and iPad column is always the web's 480
+        // the Mac measures its window for a wider column; the iPhone column is always the web's 480
         if TGMac.isMac {
             GeometryReader { box in content(column: model.tab == .play ? TGMac.column(in: box.size, chrome: 360) : 480) }
         } else {
@@ -31,23 +31,28 @@ struct TrailRoot: View {
     /// window (TGMac.column).
     private func content(column: CGFloat) -> some View {
         VStack(spacing: 0) {
-            ScrollView {
-                Group {
-                    switch model.tab {
-                    case .play: TrailPlayView(model: model)
-                    case .lb: TrailLeadersView(model: model)
-                    case .ach: TrailAwardsView(model: model)
-                    case .stats: TrailStatsView(model: model)
+            GeometryReader { box in
+                // an iPad on its side: the board as tall as the screen, the rest beside it
+                let wide = model.tab == .play && TGPad.isWide(box.size)
+                ScrollView {
+                    Group {
+                        switch model.tab {
+                        case .play:
+                            TrailPlayView(model: model, wide: wide ? CGSize(width: box.size.width - 48, height: box.size.height - 28) : nil)
+                        case .lb: TrailLeadersView(model: model).tgPadText()
+                        case .ach: TrailAwardsView(model: model).tgPadText()
+                        case .stats: TrailStatsView(model: model).tgPadText()
+                        }
                     }
+                    .frame(maxWidth: wide ? nil : model.tab == .play ? column : TGPad.reading)
+                    .padding(.horizontal, 16)
+                    .padding(.top, wide ? 14 : 8)
+                    .padding(.bottom, wide ? 14 : 16)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: column)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 16)
-                .frame(maxWidth: .infinity)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
             TrailTabBar(model: model)
         }
         .background(TrailGround())
@@ -55,7 +60,7 @@ struct TrailRoot: View {
         .overlay {
             if model.busy {
                 Text("Making a puzzle…")
-                    .font(.fellCaps(19, .body))
+                    .font(.trailCaps(19, .body))
                     .foregroundStyle(TrailTheme.ink)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(TrailTheme.bg.opacity(0.7).ignoresSafeArea())
@@ -79,10 +84,34 @@ struct TrailRoot: View {
 
 private struct TrailPlayView: View {
     let model: TrailModel
+    /// On a wide screen (the iPad on its side): the room there is. Nil on a phone.
+    var wide: CGSize? = nil
 
     var body: some View {
+        if let wide {
+            let column = min(460, max(340, wide.width * 0.36))
+            let side = max(300, min(wide.height, wide.width - column - 28))
+            HStack(alignment: .top, spacing: 28) {
+                TrailBoardView(model: model).frame(width: side, height: side)
+                VStack(alignment: .leading, spacing: 14) {
+                    top
+                    under
+                }
+                .frame(width: column)
+                .tgPadText()
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                top
+                TrailBoardView(model: model)
+                under
+            }
+        }
+    }
+
+    /// The title, the levels and the rules, and the banner once it's solved.
+    @ViewBuilder private var top: some View {
         let g = model.game
-        VStack(alignment: .leading, spacing: 10) {
             TrailPanel {
                 VStack(alignment: .leading, spacing: 1) {
                     TrailHeader("Trail") {
@@ -96,16 +125,18 @@ private struct TrailPlayView: View {
                 TrailLevelPicker(model: model)
                 if g?.done != true {
                     Text(rules)
-                        .font(.fell(16, .footnote))
+                        .font(.trail(16, .footnote))
                         .foregroundStyle(TrailTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
             if let g, g.done { TrailBanner(model: model, game: g) }
+    }
 
-            TrailBoardView(model: model)
-
+    /// The tools, Sound and New puzzle.
+    @ViewBuilder private var under: some View {
+        let g = model.game
             if g?.done != true { HStack(spacing: 6) {
                 tool("Undo", .undo, enabled: model.canUndo) { model.undo() }
                 tool("Start over", .restart, enabled: model.canClear) { model.clear() }
@@ -119,7 +150,7 @@ private struct TrailPlayView: View {
                             .foregroundStyle(model.soundOn ? TrailTheme.accent : TrailTheme.muted)
                         Text("Sound")
                     }
-                    .font(.fell(16, .footnote))
+                    .font(.trail(16, .footnote))
                     .foregroundStyle(TrailTheme.muted)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
@@ -134,7 +165,7 @@ private struct TrailPlayView: View {
                 if g?.mode != .daily {
                     Button { model.newGame() } label: {
                         Text("New puzzle")
-                            .font(.fellCaps(18, .subheadline))
+                            .font(.trailCaps(18, .subheadline))
                             .foregroundStyle(TrailTheme.ink)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 44)
@@ -144,20 +175,18 @@ private struct TrailPlayView: View {
                     .buttonStyle(.plain)
                 }
             }
-        }
     }
 
     private var rules: AttributedString {
         let walls = !(model.game?.walls.isEmpty ?? true)
-        return trailText([("Start at ", false), ("1", true), (" and lead the worm through ", false), ("every square", true)]
-                         + (walls ? [(", passing the numbers in order. It can't cross a ", false), ("twig", true), (".", false)]
-                                  : [(", passing the numbers in order.", false)])
-                         + [(" Drag back to undo a step.", false)])
+        let plain = TrailTheme.plain
+        return trailText([(plain ? "Lead the trail from " : "Lead the worm from ", false), ("1", true), (" through ", false), ("every square", true), (", numbers in order.", false)]
+                         + (walls ? [(" No crossing ", false), (plain ? "walls" : "twigs", true), (".", false)] : []))
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
         (Text(label + " ").foregroundStyle(TrailTheme.muted) + Text(value).font(TrailTheme.digits(.subheadline)).foregroundStyle(TrailTheme.ink))
-            .font(.fell(18, .subheadline))
+            .font(.trail(18, .subheadline))
             .monospacedDigit()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
@@ -171,17 +200,17 @@ private struct TrailPlayView: View {
             text += AttributedString(" · ")
             var solved = AttributedString("Solved")
             solved.foregroundColor = TrailTheme.good
-            solved.font = .fellCaps(16, .footnote)
+            solved.font = .trailCaps(16, .footnote)
             text += solved
         }
-        return Text(text).font(.fell(16, .footnote)).foregroundStyle(TrailTheme.muted)
+        return Text(text).font(.trail(16, .footnote)).foregroundStyle(TrailTheme.muted)
     }
 
     private func tool(_ label: String, _ icon: TrailIcon.Kind, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 TrailIcon(kind: icon).stroke(style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)).frame(width: 18, height: 18)
-                Text(label).font(.fell(16, .footnote)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(label).font(.trail(16, .footnote)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(TrailTheme.ink)
             .frame(maxWidth: .infinity, minHeight: 44)
@@ -204,7 +233,7 @@ func trailText(_ parts: [(String, Bool)]) -> AttributedString {
         if strong {
             piece.foregroundColor = TrailTheme.ink
             // IM Fell's 1 looks like an I
-            piece.font = text == "1" ? TrailTheme.digits(.footnote) : .fellCaps(16, .footnote)
+            piece.font = text == "1" ? TrailTheme.digits(.footnote) : .trailCaps(16, .footnote)
         }
         out += piece
     }
@@ -222,7 +251,7 @@ private struct TrailLevelPicker: View {
                 let dot = mode == .daily && !model.dailyDoneToday
                 Button { model.pickLevel(mode) } label: {
                     HStack(spacing: 5) {
-                        Text(mode.name).font(.fellCaps(18, .subheadline)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(mode.name).font(.trailCaps(18, .subheadline)).lineLimit(1).minimumScaleFactor(0.7)
                         if dot { Circle().fill(on ? TrailTheme.onAccent : TrailTheme.gold).frame(width: 6, height: 6) }
                     }
                     .frame(maxWidth: .infinity, minHeight: 36)
@@ -250,14 +279,14 @@ private struct TrailBanner: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(game.mode == .daily ? "Daily solved" : "Solved")
-                    .font(.fellCaps(23, .headline)).foregroundStyle(TrailTheme.good)
+                    .font(.trailCaps(23, .headline)).foregroundStyle(TrailTheme.good)
                     .accessibilityAddTraits(.isHeader)
-                Text(detail).font(.fell(18, .subheadline)).foregroundStyle(TrailTheme.muted).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(.trail(18, .subheadline)).foregroundStyle(TrailTheme.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Button { model.playAgain() } label: {
                 Text(game.mode == .daily ? "Play Easy or Hard" : "New puzzle")
-                    .font(.fellCaps(18, .subheadline))
+                    .font(.trailCaps(18, .subheadline))
                     .foregroundStyle(TrailTheme.onAccent)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 14)
@@ -278,10 +307,10 @@ private struct TrailBanner: View {
         if game.isBest == true {
             var best = AttributedString("New best time!")
             best.foregroundColor = TrailTheme.good
-            best.font = .fellCaps(18, .subheadline)
+            best.font = .trailCaps(18, .subheadline)
             out += best
         } else if game.bestOk == false {
-            out += AttributedString("Not counted for best time (more than \(TrailModel.maxHints) hints).")
+            out += AttributedString("No best time: more than \(TrailModel.maxHints) hints.")
         } else if let prev = game.prevBest {
             out += AttributedString("Best: \(TGDay.clock(prev)).")
         }
@@ -300,9 +329,9 @@ private struct TrailAwardsView: View {
         let rest = TrailAward.all.filter { model.earned[$0.id] == nil }
         VStack(alignment: .leading, spacing: 10) {
             TrailPanel { TrailHeader("Awards") {
-                Text("\(got.count) of \(TrailAward.all.count) earned").font(.fell(18, .subheadline)).foregroundStyle(TrailTheme.muted)
+                Text("\(got.count) of \(TrailAward.all.count) earned").font(.trail(18, .subheadline)).foregroundStyle(TrailTheme.muted)
             } }
-            TrailPanel { LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
+            TrailPanel { LazyVGrid(columns: [GridItem(.adaptive(minimum: TGPad.isPad ? 200 : 140), spacing: 8)], spacing: 8) {
                 ForEach(got + rest) { a in
                     TrailBadge(name: a.name, detail: a.desc, earned: model.earned[a.id] != nil)
                 }
@@ -338,10 +367,10 @@ private struct TrailStatsView: View {
 
     private func cell(_ label: String, _ value: String, _ note: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label.uppercased()).font(.fell(14, .caption2)).kerning(0.6).foregroundStyle(TrailTheme.muted)
+            Text(label.uppercased()).font(.trail(14, .caption2)).kerning(0.6).foregroundStyle(TrailTheme.muted)
                 .lineLimit(2).minimumScaleFactor(0.8)
             Text(value).font(TrailTheme.digits(.title3)).monospacedDigit().foregroundStyle(TrailTheme.ink)
-            if let note { Text(note).font(.fell(14, .caption2)).foregroundStyle(TrailTheme.muted) }
+            if let note { Text(note).font(.trail(14, .caption2)).foregroundStyle(TrailTheme.muted) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -362,7 +391,7 @@ private struct TrailTabBar: View {
             tab(.ach, "Awards", .medal, dot: model.awardsDot)
             tab(.stats, "Stats", .bars)
         }
-        .frame(maxWidth: 480)
+        .frame(maxWidth: TGPad.reading)
         .padding(.horizontal, 6)
         .padding(.top, 4)
         .frame(maxWidth: .infinity)
@@ -384,7 +413,7 @@ private struct TrailTabBar: View {
                                 .offset(x: 5, y: -1)
                         }
                     }
-                Text(label).font(.fellCaps(14, .caption2)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(label).font(.trailCaps(14, .caption2)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(on ? TrailTheme.accent : TrailTheme.muted)
             .frame(maxWidth: .infinity, minHeight: 46)

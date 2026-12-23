@@ -225,7 +225,8 @@ let jobs: [Job] = WebsLevel.allCases.flatMap { level in
     return set.enumerated().map { Job(theme: $1, place: $0, climb: set.count > 1 ? Double($0) / Double(set.count - 1) : 0) }
 }
 
-func make(_ job: Job) -> WebsPuzzle {
+/// Nil when no board keeps the rules: the theme is left out and named at the end.
+func make(_ job: Job) -> WebsPuzzle? {
     let t = job.theme, shape = Shape(t.level)
     // each theme has its own random numbers, so it gets the same board whatever else is in the file
     var rng = Random(t.level.rawValue + t.bridge)
@@ -235,7 +236,10 @@ func make(_ job: Job) -> WebsPuzzle {
         tries += 1
         if let b = layOut(words, shape, &rng) { boards.append(b) }
     }
-    guard !boards.isEmpty else { fail("\(t.bridge): no board found in \(tries) tries") }
+    guard !boards.isEmpty else {
+        FileHandle.standardError.write(Data("NO BOARD: \(t.level.rawValue) | \(t.bridge)\n".utf8))
+        return nil
+    }
     boards.sort { $0.hardness < $1.hardness }
     // easy takes the plainest boards it found, hard the most tangled; each level climbs a little
     let want: Double = switch t.level { case .easy: 0.2 * job.climb; case .medium: 0.3 + 0.3 * job.climb; case .hard: 0.7 + 0.28 * job.climb }
@@ -254,7 +258,7 @@ final class Shared: @unchecked Sendable {
     var made: [WebsPuzzle?]
     init(_ n: Int) { made = Array(repeating: nil, count: n) }
     func take() -> Int? { lock.withLock { next < made.count ? { next += 1; return next - 1 }() : nil } }
-    func put(_ i: Int, _ p: WebsPuzzle) { lock.withLock { made[i] = p } }
+    func put(_ i: Int, _ p: WebsPuzzle?) { lock.withLock { made[i] = p } }
 }
 let shared = Shared(jobs.count)
 DispatchQueue.concurrentPerform(iterations: Int(ProcessInfo.processInfo.environment["WEBS_THREADS"] ?? "") ?? 4) { _ in
@@ -263,6 +267,6 @@ DispatchQueue.concurrentPerform(iterations: Int(ProcessInfo.processInfo.environm
 
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-let lines = shared.made.map { String(decoding: try! encoder.encode($0!), as: UTF8.self) }
+let lines = shared.made.compactMap { $0 }.map { String(decoding: try! encoder.encode($0), as: UTF8.self) }
 try! ("[\n" + lines.joined(separator: ",\n") + "\n]\n").write(toFile: args[2], atomically: true, encoding: .utf8)
-print("wrote \(lines.count) webs")
+print("wrote \(lines.count) webs" + (lines.count < jobs.count ? "; \(jobs.count - lines.count) themes have no board (NO BOARD above): change their words or take them out" : ""))

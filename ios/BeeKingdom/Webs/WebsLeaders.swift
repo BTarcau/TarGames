@@ -41,7 +41,7 @@ struct WebsLeaders: View {
 
     private func load() async {
         guard GKLocalPlayer.local.isAuthenticated else {
-            note = "Sign in to Game Center in the Settings app to join the leaderboard."
+            note = "Sign in to Game Center in Settings to join the leaderboard."
             return
         }
         do {

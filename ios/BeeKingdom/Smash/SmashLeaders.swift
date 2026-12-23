@@ -133,7 +133,7 @@ struct SmashLeadersView: View {
             if Task.isCancelled { return }
             rows = data.rows ?? []
             shownTab = tab
-            note = tab == .daily ? "Everyone gets the same board today. Each ball lost past 3 adds 30 seconds."
+            note = tab == .daily ? "Same board for everyone. Each ball lost past 3 adds 30 s."
                                  : "The fastest Daily each player has cleared."
         } catch {
             if Task.isCancelled { return }

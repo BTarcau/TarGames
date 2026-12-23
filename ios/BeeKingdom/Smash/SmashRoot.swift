@@ -33,7 +33,7 @@ private struct SmashMenu: View {
     var body: some View {
         HStack(spacing: 0) {
             sidebar
-                .frame(width: 200)
+                .frame(width: TGPad.isPad ? 250 : 200)
                 .background(TGTheme.paper.ignoresSafeArea())
                 .overlay(alignment: .trailing) { Rectangle().fill(TGTheme.line).frame(width: 1).ignoresSafeArea() }
             ScrollView {
@@ -47,13 +47,14 @@ private struct SmashMenu: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
-                .frame(maxWidth: 720)
+                .frame(maxWidth: TGPad.isPad ? 940 : 720)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
         }
         .background(TGTheme.bg.ignoresSafeArea())
+        .tgPadText()
     }
 
     private var sidebar: some View {
@@ -121,7 +122,7 @@ private struct SmashPlayMenu: View {
                     Spacer()
                     Text("\(model.progress.best.count) of \(SmashLevels.all.count) cleared").font(.caption).foregroundStyle(TGTheme.muted)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: TGPad.isPad ? 168 : 128), spacing: 10)], spacing: 10) {
                     ForEach(1...model.progress.unlocked, id: \.self) { n in levelTile(n) }
                 }
                 if model.progress.unlocked < SmashLevels.all.count {
@@ -147,7 +148,7 @@ private struct SmashPlayMenu: View {
                     } else if model.dailyInProgress {
                         Text("Under way: \(TGDay.clock(d.time)) so far")
                     } else {
-                        Text("Same board for everyone. Race the family; each ball lost past 3 adds 30 s.")
+                        Text("Same board for everyone. Each ball lost past 3 adds 30 s.")
                     }
                 }
                 .font(.footnote).foregroundStyle(TGTheme.muted)
@@ -181,7 +182,7 @@ private struct SmashPlayMenu: View {
         let resume = model.levelSave?.level == n && model.levelSave?.board != nil
         return Button { model.startLevel(n) } label: {
             VStack(alignment: .leading, spacing: 6) {
-                SmashLevelPreview(level: level).frame(height: 44)
+                SmashLevelPreview(level: level).frame(height: TGPad.isPad ? 62 : 44)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("\(n)").font(TGFont.display(.subheadline)).foregroundStyle(TGTheme.muted)
                     Text(level.name).font(.subheadline.weight(.semibold)).foregroundStyle(TGTheme.ink).lineLimit(1).minimumScaleFactor(0.75)
@@ -250,7 +251,7 @@ private struct SmashHelpView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("How to play").font(TGFont.display(.title3)).foregroundStyle(TGTheme.ink)
-            Text((TGMac.isMac ? "Move the pointer or hold the arrow keys to move the paddle, and click or press Space to launch the ball. P pauses." : "Drag anywhere to move the paddle and tap to launch the ball.") + " Keep it in play and break every brick that can break. Where the ball lands on the paddle sets its angle. Catch the falling capsules for power-ups: one paddle power-up and one ball power-up can run at once, and catching another of the same sort swaps it in. Split ball doubles up with any ball. A bar along the top of the field shows how long each one has left; a full bar that never shrinks lasts until you lose the ball.")
+            Text((TGMac.isMac ? "Move the pointer or hold the arrow keys to move the paddle. Click or press Space to launch. P pauses." : "Drag to move the paddle. Tap to launch.") + " Break every brick. Catch capsules for power-ups: one for the paddle and one for the ball at a time. The bars along the top show how long each has left.")
                 .font(.subheadline).foregroundStyle(TGTheme.muted).fixedSize(horizontal: false, vertical: true)
 
             section("Balls") {

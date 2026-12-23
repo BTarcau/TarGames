@@ -8,4 +8,4 @@ cd "${0:A:h}/.."   # the repo root
 out=$(mktemp -d "${TMPDIR:-/tmp}/check-webs.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 swiftc -O -o "$out/check" ios/BeeKingdom/Webs/WebsEngine.swift ios/checks/webs/main.swift
-"$out/check" ios/BeeKingdom/Webs/webs.json
+"$out/check" ios/BeeKingdom/Webs/webs.json design/webs/known-words.txt
