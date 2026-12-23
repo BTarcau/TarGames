@@ -1,5 +1,5 @@
-// Prints Trail puzzles from the Swift engine, in the same form as dump.js prints them from the
-// JS engine. ios/check-trail.sh compares the two.
+// Prints Trail puzzles from the Swift engine, in the form of expected.txt.
+// ios/check-trail.sh compares the two.
 func show(_ label: String, _ p: TrailEngine.Puzzle) {
     let list: ([Int]) -> String = { $0.map(String.init).joined(separator: ",") }
     let walls = (p.walls ?? []).map { "\($0[0])-\($0[1])" }.joined(separator: ",")
