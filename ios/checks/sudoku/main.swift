@@ -1,7 +1,7 @@
 import Foundation
 
 // Prints the Sudoku engine's puzzles for a fixed set of cases, from SudokuEngine.swift.
-// ios/check-sudoku.sh compares this with the same cases from sudoku/engine.js (cases.js).
+// ios/check-sudoku.sh compares this with expected.txt, the same cases from the old web engine.
 func line(_ label: String, _ p: SudokuPuzzle) {
     print([label, p.level, String(p.grade), String(p.N), String(p.clues),
            p.puz.map(String.init).joined(), p.sol.map(String.init).joined()].joined(separator: " "))
