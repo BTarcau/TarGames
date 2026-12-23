@@ -314,6 +314,8 @@ final class WebsModel {
 @MainActor
 enum WebsHaptics {
     private static let select = UISelectionFeedbackGenerator()
+    /// Wakes the Taptic Engine as a finger lands, so the first letters' ticks don't wait for it.
+    static func prepare() { select.prepare(); soft.prepare() }
     private static let soft = UIImpactFeedbackGenerator(style: .soft)
     private static let note = UINotificationFeedbackGenerator()
     static func tick() { select.selectionChanged() }

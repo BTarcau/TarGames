@@ -90,6 +90,7 @@ struct WebsBoardView: View {
                 if touch != v.startLocation {
                     touch = v.startLocation
                     last = v.startLocation
+                    WebsHaptics.prepare()
                     model.down(letter(at: v.startLocation, within: 0.6))
                 }
                 // step along the way, so a quick swipe doesn't jump over a letter

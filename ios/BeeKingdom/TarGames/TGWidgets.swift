@@ -306,21 +306,14 @@ private struct TGConfetti: View {
 enum TGSound {
     case win, bad, good, goodTwice
 
-    private static var players: [TGSound: AVAudioPlayer] = [:]
-    private static var ready = false
-
+    /// Made and started on the audio queue: starting a player on the main thread can take longer
+    /// than a frame, which shows as a stutter.
     func play() {
-        if !Self.ready {
-            Self.ready = true
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-        }
-        if Self.players[self] == nil { Self.players[self] = try? AVAudioPlayer(data: wav()) }
-        guard let player = Self.players[self] else { return }
-        player.currentTime = 0
-        player.play()
+        let sound = self
+        TGAudio.queue.async { TGAudio.shared.play(sound) }
     }
 
-    private func wav() -> Data {
+    nonisolated fileprivate func wav() -> Data {
         let rate = 44100.0
         let notes: [Double], gap: Double, fade: Double, peak: Double
         switch self {
@@ -351,5 +344,29 @@ enum TGSound {
         data.append(contentsOf: Array("data".utf8)); put(bytes)
         for s in samples { put(Int16(max(-1, min(1, s)) * 32767)) }
         return data
+    }
+}
+
+/// Where every game's sounds are made and started, off the main thread.
+final class TGAudio: @unchecked Sendable {
+    static let queue = DispatchQueue(label: "targames.audio", qos: .userInteractive)
+    fileprivate static let shared = TGAudio()
+    // only touched on the queue
+    private var players: [TGSound: AVAudioPlayer] = [:]
+    private var ready = false
+
+    /// Sets the app's audio to ambient, once. Call on the queue.
+    static func prepare() {
+        guard !shared.ready else { return }
+        shared.ready = true
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+    }
+
+    fileprivate func play(_ sound: TGSound) {
+        Self.prepare()
+        if players[sound] == nil { players[sound] = try? AVAudioPlayer(data: sound.wav()) }
+        guard let player = players[sound] else { return }
+        player.currentTime = 0
+        player.play()
     }
 }
