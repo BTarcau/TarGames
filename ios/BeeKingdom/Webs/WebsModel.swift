@@ -88,6 +88,7 @@ final class WebsModel {
 
     func play(_ p: WebsPuzzle) {
         save()
+        warmWordList()
         TGToasts.shared.stopConfetti()
         puzzle = p
         var g: WebsGame = TGStore.get(Self.key(p)) ?? WebsGame(p)
@@ -204,6 +205,20 @@ final class WebsModel {
     }
 
     // MARK: Words and hints
+
+    private var wordListWarm = false
+
+    /// The phone loads its word list the first time a word is checked, which can stall the
+    /// finish of the first dewdrop word. Check one as a web opens instead, before any letter
+    /// is picked. (The checker only works on the main thread.)
+    private func warmWordList() {
+        guard !wordListWarm else { return }
+        wordListWarm = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            _ = isWord("spider")
+        }
+    }
 
     private func isWord(_ word: String) -> Bool {
         let w = word.lowercased()
