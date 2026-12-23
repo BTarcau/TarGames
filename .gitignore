@@ -6,3 +6,6 @@ ios/BeeKingdom.xcodeproj/-Xcc/
 
 # Reference videos (large, never committed)
 videos/
+
+# macOS Finder files
+.DS_Store
