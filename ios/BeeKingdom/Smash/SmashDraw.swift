@@ -86,32 +86,7 @@ enum SmashDraw {
             ctx.fill(Path(ellipseIn: CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4)), with: .color(color(0xFFE9B0)))
         }
         for r in e.rocketsFlying { rocket(&ctx, x: r.x, y: r.y, scale: 1, flame: r.age) }
-        for bit in e.bits {
-            let a = max(0, bit.life / bit.maxLife)
-            let r = CGRect(x: bit.x - bit.size / 2, y: bit.y - bit.size / 2, width: bit.size, height: bit.size)
-            let c = color(bitColor(bit.color), a)
-            switch bit.color {
-            case SmashEngine.pollenColor, SmashEngine.emberColor, SmashEngine.sparkColor, SmashEngine.dustColor:
-                ctx.fill(Path(ellipseIn: r), with: .color(c))
-            case SmashEngine.petalColor:
-                var l = ctx
-                l.translateBy(x: bit.x, y: bit.y)
-                l.rotate(by: .radians(bit.spin * bit.life))
-                l.fill(Path(ellipseIn: CGRect(x: -bit.size, y: -bit.size / 2.4, width: bit.size * 2, height: bit.size / 1.2)), with: .color(c))
-            case SmashEngine.shardColor:
-                var l = ctx
-                l.translateBy(x: bit.x, y: bit.y)
-                l.rotate(by: .radians(bit.spin * bit.life))
-                var tri = Path()
-                tri.move(to: CGPoint(x: 0, y: -bit.size))
-                tri.addLine(to: CGPoint(x: bit.size * 0.7, y: bit.size * 0.6))
-                tri.addLine(to: CGPoint(x: -bit.size * 0.7, y: bit.size * 0.4))
-                tri.closeSubpath()
-                l.fill(tri, with: .color(c))
-            default:
-                ctx.fill(Path(r), with: .color(c))
-            }
-        }
+        bits(&ctx, e.bits)
         for d in e.drops { capsule(&ctx, d, clock: clock) }
 
         if e.netOn {
@@ -140,6 +115,45 @@ enum SmashDraw {
         // a new board fades in from dark, and a cleared one fades back to dark before the result
         let dark = max(max(0, 1 - e.age / fadeIn), e.phase == .cleared ? min(fadeOutDepth, e.clearedAge / fadeOut * fadeOutDepth) : 0)
         if dark > 0.001 { ctx.fill(Path(roundedRect: frame, cornerRadius: 10), with: .color(bg.opacity(dark))) }
+    }
+
+    /// The specks, petals and shards that fly off breaking bricks. A chain of specials throws
+    /// hundreds at once, so they're gathered into one path for each color and fade step and
+    /// filled together, not one by one.
+    private static func bits(_ ctx: inout GraphicsContext, _ bits: [SmashEngine.Bit]) {
+        guard !bits.isEmpty else { return }
+        let steps = 8
+        var groups: [Int: Path] = [:]
+        for bit in bits {
+            let step = Int((Double(steps) * bit.life / bit.maxLife).rounded(.up))
+            guard step > 0 else { continue }
+            let key = bit.color * 16 + min(steps, step)
+            let r = CGRect(x: bit.x - bit.size / 2, y: bit.y - bit.size / 2, width: bit.size, height: bit.size)
+            switch bit.color {
+            case SmashEngine.pollenColor, SmashEngine.emberColor, SmashEngine.sparkColor, SmashEngine.dustColor:
+                groups[key, default: Path()].addEllipse(in: r)
+            case SmashEngine.petalColor:
+                let turn = CGAffineTransform(translationX: bit.x, y: bit.y).rotated(by: bit.spin * bit.life)
+                groups[key, default: Path()].addEllipse(in: CGRect(x: -bit.size, y: -bit.size / 2.4, width: bit.size * 2, height: bit.size / 1.2),
+                                                        transform: turn)
+            case SmashEngine.shardColor:
+                let turn = CGAffineTransform(translationX: bit.x, y: bit.y).rotated(by: bit.spin * bit.life)
+                var tri = Path()
+                tri.move(to: CGPoint(x: 0, y: -bit.size))
+                tri.addLine(to: CGPoint(x: bit.size * 0.7, y: bit.size * 0.6))
+                tri.addLine(to: CGPoint(x: -bit.size * 0.7, y: bit.size * 0.4))
+                tri.closeSubpath()
+                groups[key, default: Path()].addPath(tri, transform: turn)
+            default:
+                groups[key, default: Path()].addRect(r)
+            }
+        }
+        // in a set order, so overlapping colors don't swap places from frame to frame
+        for key in groups.keys.sorted() {
+            guard let path = groups[key] else { continue }
+            let code = Int((Double(key) / 16).rounded(.down)), step = key - code * 16
+            ctx.fill(path, with: .color(color(bitColor(code), Double(step) / Double(steps))))
+        }
     }
 
     // MARK: Power-up timers and callouts

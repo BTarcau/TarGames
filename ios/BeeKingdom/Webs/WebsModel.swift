@@ -88,6 +88,7 @@ final class WebsModel {
 
     func play(_ p: WebsPuzzle) {
         save()
+        warmWordList()
         TGToasts.shared.stopConfetti()
         puzzle = p
         var g: WebsGame = TGStore.get(Self.key(p)) ?? WebsGame(p)
@@ -200,6 +201,20 @@ final class WebsModel {
 
     // MARK: Words and hints
 
+    private var wordListWarm = false
+
+    /// The phone loads its word list the first time a word is checked, which can stall the
+    /// finish of the first dewdrop word. Check one as a web opens instead, before any letter
+    /// is picked. (The checker only works on the main thread.)
+    private func warmWordList() {
+        guard !wordListWarm else { return }
+        wordListWarm = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            _ = isWord("spider")
+        }
+    }
+
     private func isWord(_ word: String) -> Bool {
         let w = word.lowercased()
         return checker.rangeOfMisspelledWord(in: w, range: NSRange(location: 0, length: w.utf16.count),
@@ -310,6 +325,8 @@ final class WebsModel {
 @MainActor
 enum WebsHaptics {
     private static let select = UISelectionFeedbackGenerator()
+    /// Wakes the Taptic Engine as a finger lands, so the first letters' ticks don't wait for it.
+    static func prepare() { select.prepare(); soft.prepare() }
     private static let soft = UIImpactFeedbackGenerator(style: .soft)
     private static let note = UINotificationFeedbackGenerator()
     static func tick() { select.selectionChanged() }
