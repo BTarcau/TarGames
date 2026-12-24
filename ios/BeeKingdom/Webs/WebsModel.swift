@@ -294,15 +294,25 @@ final class WebsModel {
 
     // MARK: Testing
 
+    /// What follows a launch argument, if it was given.
+    static func argument(_ name: String) -> String? {
+        let args = ProcessInfo.processInfo.arguments
+        return args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+    }
+
     /// Launch arguments, with -game webs:
     ///   -webs-reset                    forget every web first
     ///   -webs-open easy|medium|hard    open that level
+    ///   -webs-solved 63                show the first 63 webs of every level as solved (not saved until one is finished)
+    ///   -webs-leaders 5                a made-up leaderboard with that many players
     ///   -webs-play easy-3              open that level's third web
     ///   -webs-stage half|hint|almost|win   with some words found, a hint showing, one word left, or finished
     private func openFromArguments(_ all: [WebsPuzzle]) {
-        let args = ProcessInfo.processInfo.arguments
-        func value(_ name: String) -> String? {
-            args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+        let value = Self.argument
+        if let n = value("-webs-solved").flatMap(Int.init), n > 0 {
+            for level in WebsLevel.allCases {
+                for p in webs(level).prefix(n) { scores[p.id] = WebsScore(points: 100, time: 75, hints: 0) }
+            }
         }
         if let level = value("-webs-open").flatMap(WebsLevel.init(rawValue:)) { screen = .level(level) }
         guard let parts = value("-webs-play")?.split(separator: "-"), parts.count == 2,
