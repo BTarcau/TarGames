@@ -168,37 +168,81 @@ private struct WebsHome: View {
 
 // MARK: - One level: its webs and its leaderboard
 
+/// The level's name and Play button stay at the top and the leaderboard at the bottom; the webs scroll
+/// between them, starting at the newest ones open.
 private struct WebsLevelScreen: View {
     let model: WebsModel
     let level: WebsLevel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let next = model.next(level), left = model.webs(level).count - model.open(level).count
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                WebsBack(title: "Webs") { model.screen = .home }
-                Text(level.name).font(.fellCaps(38, .largeTitle)).foregroundStyle(Theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                if let next {
-                    Button { model.play(next) } label: {
-                        Text(model.started(next) ? "Carry on with web \(model.number(next))" : "Play web \(model.number(next))")
-                            .frame(maxWidth: .infinity)
+        GeometryReader { room in
+            if typeSize.isAccessibilitySize || room.size.height < 560 {
+                // no room to hold anything still: it all scrolls together
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        top
+                        grid
+                        bottom(tallest: nil)
                     }
-                    .buttonStyle(PaperButtonStyle(kind: .primary, fontSize: 20))
+                    .padding(.bottom, 24)
+                    .modifier(Column())
                 }
-                SectionLabel(title: "Webs", note: "\(model.solved(level)) of \(model.webs(level).count) solved")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: TGPad.isPad ? 76 : 58, maximum: TGPad.isPad ? 96 : 76), spacing: 10)], spacing: 10) {
-                    ForEach(model.open(level)) { web($0) }
+            } else {
+                VStack(spacing: 0) {
+                    top.padding(.bottom, 2).modifier(Column())
+                    ScrollView {
+                        grid.padding(.vertical, 10).modifier(Column())
+                    }
+                    .defaultScrollAnchor(.bottom, for: .initialOffset)
+                    // the leaderboard arriving makes this shorter: keep the newest webs in sight
+                    .defaultScrollAnchor(.bottom, for: .sizeChanges)
+                    .scrollBounceBehavior(.basedOnSize)
+                    bottom(tallest: room.size.height * 0.27)
+                        .padding(.top, 8).padding(.bottom, 12).modifier(Column())
                 }
-                if left > 0 {
-                    Text("\(left) more open as you solve these.").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted)
-                }
-                WebsLeaders(level: level, points: model.points(level), solved: model.solved(level))
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 24)
-            .readingWidth(TGPad.isPad ? 720 : 520)
-            .tgPadText()
+        }
+    }
+
+    private struct Column: ViewModifier {
+        func body(content: Content) -> some View {
+            content
+                .padding(.horizontal, 18)
+                .readingWidth(TGPad.isPad ? 720 : 520)
+                .tgPadText()
+        }
+    }
+
+    private var top: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            WebsBack(title: "Webs") { model.screen = .home }
+            Text(level.name).font(.fellCaps(38, .largeTitle)).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            if let next = model.next(level) {
+                Button { model.play(next) } label: {
+                    Text(model.started(next) ? "Carry on with web \(model.number(next))" : "Play web \(model.number(next))")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PaperButtonStyle(kind: .primary, fontSize: 20))
+            }
+            SectionLabel(title: "Webs", note: "\(model.solved(level)) of \(model.webs(level).count) solved")
+        }
+    }
+
+    private var grid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: TGPad.isPad ? 76 : 58, maximum: TGPad.isPad ? 96 : 76), spacing: 10)], spacing: 10) {
+            ForEach(model.open(level)) { web($0) }
+        }
+    }
+
+    private func bottom(tallest: CGFloat?) -> some View {
+        let left = model.webs(level).count - model.open(level).count
+        return VStack(alignment: .leading, spacing: 16) {
+            if left > 0 {
+                Text("\(left) more open as you solve these.").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted)
+            }
+            WebsLeaders(level: level, points: model.points(level), solved: model.solved(level), tallest: tallest)
         }
     }
 

@@ -8,6 +8,8 @@ struct WebsLeaders: View {
     let points: Int
     /// How many of the level's webs this player has solved, for their own row when Game Center has no count.
     let solved: Int
+    /// The most room the rows may take; past it they scroll by themselves. Nil shows them all.
+    var tallest: CGFloat?
 
     struct Row: Identifiable, Sendable {
         var id: Int { rank }
@@ -21,6 +23,7 @@ struct WebsLeaders: View {
 
     @State private var rows: [Row] = []
     @State private var note = "Loading…"
+    @State private var rowsHeight: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -28,6 +31,21 @@ struct WebsLeaders: View {
             if rows.isEmpty {
                 Text(note).font(.fellItalic(17)).foregroundStyle(Theme.muted)
             }
+            if let tallest {
+                ScrollView {
+                    list.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
+                }
+                .frame(height: min(rowsHeight, tallest))
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                list
+            }
+        }
+        .task(id: points) { await load() }
+    }
+
+    private var list: some View {
+        VStack(spacing: 8) {
             ForEach(rows) { r in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(r.rank)").font(.fellItalic(17)).foregroundStyle(Theme.muted).frame(minWidth: 26, alignment: .leading)
@@ -47,10 +65,13 @@ struct WebsLeaders: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .task(id: points) { await load() }
     }
 
     private func load() async {
+        if let count = WebsModel.argument("-webs-leaders").flatMap(Int.init), count > 0 {
+            rows = (1...count).map { Row(rank: $0, name: "Player \($0)", points: 9000 / $0, webs: 80 / $0, me: $0 == 2) }
+            return
+        }
         guard GKLocalPlayer.local.isAuthenticated else {
             note = "Sign in to Game Center in Settings to join the leaderboard."
             return
