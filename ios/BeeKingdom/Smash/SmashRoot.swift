@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Brick Smash: break every brick with a ball and a paddle. 36 levels that unlock in order, and a
+// Brick Smash: break every brick with a ball and a paddle. 120 levels that unlock in order, and a
 // Daily the whole family plays and races on the leaderboard. The whole game is in landscape:
 // it turns the screen when it opens, and back to portrait when the player goes home.
 
@@ -122,6 +122,7 @@ private struct SmashPlayMenu: View {
                     Spacer()
                     Text("\(model.progress.best.count) of \(SmashLevels.all.count) cleared").font(.caption).foregroundStyle(TGTheme.muted)
                 }
+                if let n = nextLevel { nextButton(n) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: TGPad.isPad ? 168 : 128), spacing: 10)], spacing: 10) {
                     ForEach(1...model.progress.unlocked, id: \.self) { n in levelTile(n) }
                 }
@@ -176,6 +177,31 @@ private struct SmashPlayMenu: View {
             .strokeBorder(model.dailyDoneToday ? TGTheme.good : TGTheme.line, lineWidth: 1))
     }
 
+    /// The level to go on with: the one under way, or else the newest open one if it isn't cleared yet.
+    /// Only once there are enough levels that it could be off the screen.
+    private var nextLevel: Int? {
+        guard model.progress.unlocked > 4 else { return nil }
+        if let s = model.levelSave, s.board != nil, s.level <= model.progress.unlocked { return s.level }
+        let n = model.progress.unlocked
+        return model.progress.best[String(n)] == nil ? n : nil
+    }
+
+    private func nextButton(_ n: Int) -> some View {
+        let resume = model.levelSave?.level == n && model.levelSave?.board != nil
+        return Button { model.startLevel(n) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "play.fill").font(.footnote)
+                Text("\(resume ? "Continue" : "Play") level \(n), \(SmashLevels.all[n - 1].name)").font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(TGTheme.onAccent)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(TGTheme.accent, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func levelTile(_ n: Int) -> some View {
         let level = SmashLevels.all[n - 1]
         let best = model.progress.best[String(n)]
@@ -209,7 +235,9 @@ private struct SmashLevelPreview: View {
         Canvas { ctx, size in
             ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 6), with: .color(SmashDraw.bg))
             let bricks = SmashEngine.build(level)
-            let top = SmashField.top - 6, bottom = SmashField.top + Double(max(level.rows.count, 6)) * SmashField.brickH + 6
+            // a sinking wall's hidden rows show too
+            let top = SmashField.top - Double(level.hidden) * SmashField.brickH - 6
+            let bottom = top + 12 + Double(max(level.rows.count, 6)) * SmashField.brickH
             let sx = size.width / SmashField.width, sy = size.height / (bottom - top)
             for b in bricks {
                 let r = CGRect(x: b.x * sx + 0.5, y: (b.y - top) * sy + 0.5, width: b.w * sx - 1, height: b.h * sy - 1)
@@ -251,7 +279,7 @@ private struct SmashHelpView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("How to play").font(TGFont.display(.title3)).foregroundStyle(TGTheme.ink)
-            Text((TGMac.isMac ? "Move the pointer or hold the arrow keys to move the paddle. Click or press Space to launch. P pauses." : "Drag to move the paddle. Tap to launch.") + " Break every brick. Catch capsules for power-ups: one for the paddle and one for the ball at a time. The bars along the top show how long each has left.")
+            Text((TGMac.isMac ? "Move the pointer or hold the arrow keys to move the paddle. Click the field or press Space to launch. Click outside it or press P to pause." : "Drag to move the paddle. Tap the field to launch. Tap outside it to pause.") + " Break every brick. Catch capsules for power-ups: one for the paddle and one for the ball at a time. The bars along the top show how long each has left.")
                 .font(.subheadline).foregroundStyle(TGTheme.muted).fixedSize(horizontal: false, vertical: true)
 
             section("Balls") {
@@ -290,7 +318,7 @@ private struct SmashHelpView: View {
                             ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 8), with: .color(SmashDraw.bg))
                             var b = SmashBrick(kind: kind, row: 0, col: 0, x: 0, y: 0, hits: kind.hits, color: 3)
                             b.revealed = kind == .ghost
-                            b.locked = kind == .lock
+                            b.locked = kind == .lock || kind.startsShut
                             let s = min(size.width / (b.w + 10), size.height / (b.h + 10))
                             ctx.translateBy(x: (size.width - b.w * s) / 2, y: (size.height - b.h * s) / 2)
                             ctx.scaleBy(x: s, y: s)
@@ -299,6 +327,39 @@ private struct SmashHelpView: View {
                     }
                 }
             }
+            section("Boards") {
+                row(name: "Hanging", about: "The bricks hang from the rail at the top. Cut some loose and they fall, for double points.") {
+                    boardIcon { ctx, size in
+                        ctx.fill(Path(CGRect(x: 6, y: 4, width: size.width - 12, height: 2)), with: .color(SmashDraw.color(0x8B95A1)))
+                        for (x, y) in [(10.0, 8.0), (10, 14), (30, 20)] {
+                            ctx.fill(Path(roundedRect: CGRect(x: x, y: y, width: 12, height: 5), cornerRadius: 1.5), with: .color(SmashDraw.color(SmashDraw.palette[2])))
+                        }
+                    }
+                }
+                row(name: "Sinking", about: "The wall drops a row at a time, sometimes with more rows waiting above. It never reaches the paddle.") {
+                    boardIcon { ctx, size in
+                        for k in 0..<2 {
+                            ctx.fill(Path(roundedRect: CGRect(x: 8, y: 4 + Double(k) * 6, width: size.width - 16, height: 5), cornerRadius: 1.5),
+                                     with: .color(SmashDraw.color(SmashDraw.palette[k * 4])))
+                        }
+                        var arrow = Path()
+                        arrow.move(to: CGPoint(x: size.width / 2 - 5, y: 19)); arrow.addLine(to: CGPoint(x: size.width / 2, y: 24))
+                        arrow.addLine(to: CGPoint(x: size.width / 2 + 5, y: 19))
+                        ctx.stroke(arrow, with: .color(.white), lineWidth: 1.6)
+                    }
+                }
+                row(name: "Pinwheels", about: "They drift down and turn the ball. Pop one for 100 points. They can't hurt the paddle.") {
+                    boardIcon { ctx, size in SmashDraw.pinwheel(&ctx, x: size.width / 2, y: size.height / 2, r: 11, turn: 0.4) }
+                }
+            }
+        }
+    }
+
+    /// A few bricks on a small dark field, for the kinds of board.
+    private func boardIcon(_ draw: @escaping (inout GraphicsContext, CGSize) -> Void) -> some View {
+        Canvas { ctx, size in
+            ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 8), with: .color(SmashDraw.bg))
+            draw(&ctx, size)
         }
     }
 
