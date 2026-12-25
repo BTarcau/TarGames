@@ -35,6 +35,9 @@ enum SmashDraw {
         case .ice: 0xC4EBFF
         case .stone: 0x8C8274
         case .marble: 0xEDE9E1
+        case .prism: palette[b.color % 8]
+        case .crate: b.locked ? 0x9A6B3C : 0xD9A566
+        case .countdown: b.locked ? 0x3B4660 : 0x5EC8D8
         }
     }
 
@@ -75,7 +78,10 @@ enum SmashDraw {
             let r = CGRect(x: b.x + 2, y: b.y + 2, width: b.w - 4, height: b.h - 4)
             ctx.stroke(Path(roundedRect: r, cornerRadius: 3), with: .color(color(0x34D399, 0.35)), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
         }
-        for b in e.bricks where b.alive { brick(&ctx, b, clock: clock) }
+        // rows still above a sinking wall's field stay out of sight
+        if e.level.hidden > 0 { ctx.clip(to: Path(roundedRect: frame, cornerRadius: 10)) }
+        if e.level.hangs { hangers(&ctx, e.bricks) }
+        for b in e.bricks where b.alive && b.y + b.h > 0 { brick(&ctx, b, clock: clock) }
         for f in e.fades { fade(&ctx, f) }
 
         for s in e.shots {
@@ -88,6 +94,7 @@ enum SmashDraw {
         for r in e.rocketsFlying { rocket(&ctx, x: r.x, y: r.y, scale: 1, flame: r.age) }
         bits(&ctx, e.bits)
         for d in e.drops { capsule(&ctx, d, clock: clock) }
+        for p in e.pinwheels { pinwheel(&ctx, x: p.x, y: p.y, r: SmashEngine.Pinwheel.r, turn: p.age * 5) }
 
         if e.netOn {
             let y = SmashField.netY
@@ -345,6 +352,32 @@ enum SmashDraw {
             ctx.stroke(bars, with: .color(.black.opacity(0.35)), lineWidth: 1)
         case .fuse:
             fuse(&ctx, b, rect: rect, clock: clock)
+        case .prism:
+            // a cut gem that glints, on its own color
+            let glint = 0.55 + 0.45 * sin(clock * 5 + Double(b.col))
+            var gem = Path()
+            gem.move(to: CGPoint(x: cx - 7, y: cy)); gem.addLine(to: CGPoint(x: cx, y: cy - 4.5))
+            gem.addLine(to: CGPoint(x: cx + 7, y: cy)); gem.addLine(to: CGPoint(x: cx, y: cy + 4.5))
+            gem.closeSubpath()
+            ctx.fill(gem, with: .color(.white.opacity(0.55 + 0.4 * glint)))
+            var cut = Path()
+            cut.move(to: CGPoint(x: cx - 7, y: cy)); cut.addLine(to: CGPoint(x: cx + 7, y: cy))
+            cut.move(to: CGPoint(x: cx - 2.5, y: cy)); cut.addLine(to: CGPoint(x: cx, y: cy - 4.5)); cut.addLine(to: CGPoint(x: cx + 2.5, y: cy))
+            ctx.stroke(cut, with: .color(color(darker(main))), lineWidth: 0.8)
+            ctx.stroke(shape, with: .color(.white.opacity(0.4 + 0.5 * glint)), lineWidth: 1)
+        case .crate where b.locked:
+            // planks and a cross brace
+            var planks = Path()
+            for y in [rect.minY + 4, rect.minY + 8] { planks.move(to: CGPoint(x: rect.minX + 1, y: y)); planks.addLine(to: CGPoint(x: rect.maxX - 1, y: y)) }
+            ctx.stroke(planks, with: .color(color(0x5E3D1C, 0.7)), lineWidth: 0.8)
+            var brace = Path()
+            brace.move(to: CGPoint(x: rect.minX + 3, y: rect.minY + 1.5)); brace.addLine(to: CGPoint(x: rect.maxX - 3, y: rect.maxY - 1.5))
+            brace.move(to: CGPoint(x: rect.minX + 3, y: rect.maxY - 1.5)); brace.addLine(to: CGPoint(x: rect.maxX - 3, y: rect.minY + 1.5))
+            ctx.stroke(brace, with: .color(color(0xC99A62)), lineWidth: 2)
+            ctx.stroke(shape, with: .color(color(0x5E3D1C)), lineWidth: 1.2)
+        case .countdown where b.locked:
+            ctx.stroke(shape, with: .color(color(0x5EC8D8, 0.8)), lineWidth: 1)
+            ctx.draw(Text("\(b.hits)").font(.system(size: 10.5, weight: .heavy, design: .rounded)).foregroundStyle(color(0xBFF3FA)), at: CGPoint(x: cx, y: cy))
         case .sandstone, .ice, .stone, .marble:
             material(&ctx, b, rect: rect)
             // a dot for each hit left, as on tough and hard bricks, drawn over any cracks
@@ -365,6 +398,37 @@ enum SmashDraw {
             break
         }
         flash(&ctx, shape, b)
+    }
+
+    /// The rail a hanging board's top row hangs from, and the links holding its bricks together.
+    private static func hangers(_ ctx: inout GraphicsContext, _ bricks: [SmashBrick]) {
+        let y = SmashField.top - 7
+        ctx.fill(Path(roundedRect: CGRect(x: SmashField.left, y: y - 1.5, width: Double(SmashField.cols) * SmashField.brickW, height: 3), cornerRadius: 1.5),
+                 with: .color(color(0x8B95A1)))
+        var links = Path()
+        for b in bricks where b.alive && b.row == 0 {
+            for x in [b.cx - 8, b.cx + 8] {
+                links.move(to: CGPoint(x: x, y: y))
+                links.addLine(to: CGPoint(x: x, y: b.y + 1))
+            }
+        }
+        ctx.stroke(links, with: .color(color(0xC9D3E0)), lineWidth: 1.6)
+    }
+
+    /// Four bright sails turning round a pin.
+    static func pinwheel(_ ctx: inout GraphicsContext, x: Double, y: Double, r: Double, turn: Double) {
+        for k in 0..<4 {
+            var l = ctx
+            l.translateBy(x: x, y: y)
+            l.rotate(by: .radians(turn + Double(k) * .pi / 2))
+            var sail = Path()
+            sail.move(to: .zero)
+            sail.addLine(to: CGPoint(x: 0, y: -r))
+            sail.addQuadCurve(to: .zero, control: CGPoint(x: r * 1.15, y: -r * 0.75))
+            l.fill(sail, with: .color(color(palette[k * 2])))
+            l.stroke(sail, with: .color(.white.opacity(0.6)), lineWidth: 0.5)
+        }
+        ctx.fill(Path(ellipseIn: CGRect(x: x - 1.8, y: y - 1.8, width: 3.6, height: 3.6)), with: .color(.white))
     }
 
     /// A fuse: a braided cord through a dark brick; once the burn reaches it, it glows and spits.
@@ -572,6 +636,12 @@ enum SmashDraw {
             l.fill(Path(ellipseIn: CGRect(x: b.cx - 6 * s, y: b.cy - 6 * s, width: 12 * s, height: 12 * s)), with: .color(.white))
         case .staticTV:
             tvStatic(&ctx, rect: rect, f: f)
+        case .fall:
+            // drops, tipping over as it goes
+            l.translateBy(x: b.cx, y: b.cy + 230 * t * t)
+            l.rotate(by: .radians((b.col % 2 == 0 ? 0.9 : -0.9) * t))
+            l.translateBy(x: -b.cx, y: -b.cy)
+            brick(&l, b, clock: 0)
         }
     }
 

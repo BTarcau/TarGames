@@ -88,6 +88,12 @@ enum SmashBrickKind: String, Codable, Sendable, CaseIterable {
     case fuse
     /// Materials that take several hits and show their damage: sandstone 2, ice 2, stone 3, marble 4.
     case sandstone, ice, stone, marble
+    /// Breaks every plain brick of its own color (the color around it) wherever they are.
+    case prism
+    /// Shut until a brick beside it breaks; then a plain brick.
+    case crate
+    /// Shut until the ball has come off the paddle as many times as its number; then a plain brick.
+    case countdown
 
     /// Must be broken to clear the board.
     var counts: Bool { self != .steel && self != .portal && self != .bumper }
@@ -97,9 +103,14 @@ enum SmashBrickKind: String, Codable, Sendable, CaseIterable {
         case .tough, .ghost, .sandstone, .ice: 2
         case .hard, .stone: 3
         case .marble: 4
+        // the number on it (a level can ask for 4 to 9)
+        case .countdown: 5
         default: 1
         }
     }
+
+    /// Starts shut (`locked`): nothing breaks it until it opens. Locks do too, on a board with a key.
+    var startsShut: Bool { self == .crate || self == .countdown }
 
     var points: Int {
         switch self {
@@ -112,6 +123,8 @@ enum SmashBrickKind: String, Codable, Sendable, CaseIterable {
         case .sandstone, .ice: 20
         case .stone: 30
         case .marble: 45
+        case .prism: 40
+        case .crate, .countdown: 20
         default: 10
         }
     }
@@ -138,6 +151,9 @@ enum SmashBrickKind: String, Codable, Sendable, CaseIterable {
         case .ice: "Ice"
         case .stone: "Stone"
         case .marble: "Marble"
+        case .prism: "Prism"
+        case .crate: "Crate"
+        case .countdown: "Countdown"
         }
     }
 
@@ -163,6 +179,9 @@ enum SmashBrickKind: String, Codable, Sendable, CaseIterable {
         case .ice: "Takes two hits. Cracks on the first."
         case .stone: "Takes three hits."
         case .marble: "Takes four hits."
+        case .prism: "Breaks every brick of its color."
+        case .crate: "Opens when a brick beside it breaks."
+        case .countdown: "Counts down each time the ball comes off the paddle. Opens at zero."
         }
     }
 
@@ -186,6 +205,7 @@ struct SmashBrick: Codable, Sendable {
     var color: Int
     var alive = true
     var revealed = false
+    /// Shut: nothing breaks it for now (a lock before its key, a crate, a countdown).
     var locked = false
     var regrowAt: Double?
     var vx = 0.0
@@ -394,6 +414,8 @@ enum SmashBreakStyle: String, Sendable, CaseIterable {
     case spark
     /// Flickers into TV static, then shuts off to a line (ghost bricks).
     case staticTV
+    /// Tumbles down off the board (cut loose on a hanging board).
+    case fall
 
     /// How long the brick's own animation lasts.
     var life: Double {
@@ -408,6 +430,7 @@ enum SmashBreakStyle: String, Sendable, CaseIterable {
         case .zap: 0.3
         case .spark: 0.35
         case .staticTV: 0.45
+        case .fall: 0.8
         }
     }
 }
@@ -421,10 +444,22 @@ enum SmashBreakStyle: String, Sendable, CaseIterable {
 ///   O Q portals (each letter twice)                 K key   L lock
 ///   I ghost       U bumper         X ball cage
 ///   F fuse        S sandstone      E ice            N stone   A marble
+///   P prism (takes the color of the plain bricks touching it)
+///   C crate       4 to 9 countdown, opening after that many paddle hits
 struct SmashLevel: Sendable {
     var name: String
     var rows: [String]
     var speed: Double = 220
+    /// A line shown before the first launch, on boards that bring in something new.
+    var hint: String?
+    /// The bricks hang from the top row: any cut off from it fall.
+    var hangs = false
+    /// The whole wall sinks a row every this many seconds, stopping well above the paddle.
+    var sinkEvery: Double?
+    /// The first this many rows start above the field and come in as the wall sinks (on top of the usual 10).
+    var hidden = 0
+    /// The most pinwheels in the air at once.
+    var pinwheels = 0
 }
 // MARK: - The engine
 
@@ -472,6 +507,8 @@ final class SmashEngine {
     struct Rocket { var x: Double; var y: Double; var age = 0.0 }
     /// A particle. `color` 0…7 is a brick color; the named constants below are special.
     struct Bit { var x, y, vx, vy, life, maxLife, size: Double; var color: Int; var spin = 0.0; var gravity = 1.0 }
+    /// A pinwheel: drifts down from the top, turning any ball that hits it. Gone at a hit.
+    struct Pinwheel { var x: Double; var y: Double; var age = 0.0; var sway = 0.0; static let r = 9.0 }
     /// A brick playing its break animation.
     struct Fade {
         var brick: SmashBrick
@@ -492,6 +529,8 @@ final class SmashEngine {
         case chip(SmashBrickKind), rubble(SmashBrickKind)
         /// A fuse brick burning, and a ghost going to static.
         case fizz, tvStatic
+        /// A prism breaking; bricks cut loose and falling; a crate or countdown opening; the wall sinking a row.
+        case prism, fall, opened, sink
     }
 
     static let stepLength = 1.0 / 240
@@ -515,6 +554,11 @@ final class SmashEngine {
     static let sandColor = 106, iceColor = 107, stoneColor = 108, marbleColor = 109, staticColor = 110
     /// Seconds the burn takes to go from one fuse brick to the next.
     static let fuseDelay = 0.1
+    /// A sinking wall stops when its lowest brick would pass this, and how fast it slides.
+    static let sinkFloor = 220.0
+    static let sinkSpeed = 45.0
+    /// Seconds between pinwheels.
+    static let pinwheelEvery = 7.0
 
     let mode: Mode
     let level: SmashLevel
@@ -527,6 +571,7 @@ final class SmashEngine {
     var bits: [Bit] = []
     var fades: [Fade] = []
     var callouts: [Callout] = []
+    private(set) var pinwheels: [Pinwheel] = []
 
     /// Where the player wants the paddle (its centre); the paddle goes there each step.
     var paddleTarget = SmashField.width / 2
@@ -559,6 +604,11 @@ final class SmashEngine {
     private var speedBase: Double
     private var laserWait = 0.0
     private var cannonWait = 0.0
+    private var pinwheelWait = 3.0
+    /// Seconds until the wall sinks again, how far it still has to slide, and how far it has come in all.
+    private var sinkWait = 0.0
+    private var sinkLeft = 0.0
+    private var sunk = 0.0
     private var rocketsLeft = 0
     private var rng: SmashRandom
     private var spare = 0.0
@@ -581,6 +631,7 @@ final class SmashEngine {
         speedBase = level.speed
         rng = SmashRandom(seed: seed)
         bricks = Self.build(level)
+        sinkWait = level.sinkEvery ?? 0
         serve()
     }
 
@@ -589,7 +640,7 @@ final class SmashEngine {
         var out: [SmashBrick] = []
         var firstOf: [Character: Int] = [:]
         let colors: [Character: Int] = ["r": 0, "o": 1, "y": 2, "g": 3, "c": 4, "b": 5, "p": 6, "w": 7]
-        for (r, line) in level.rows.prefix(SmashField.maxRows).enumerated() {
+        for (r, line) in level.rows.prefix(SmashField.maxRows + level.hidden).enumerated() {
             for (c, ch) in Array(line).prefix(SmashField.cols).enumerated() {
                 let kind: SmashBrickKind
                 var color = r % 8
@@ -614,12 +665,17 @@ final class SmashEngine {
                 case "E": kind = .ice
                 case "N": kind = .stone
                 case "A": kind = .marble
+                case "P": kind = .prism
+                case "C": kind = .crate
+                case "4", "5", "6", "7", "8", "9": kind = .countdown
                 default: kind = .plain; color = colors[ch] ?? r % 8
                 }
                 var b = SmashBrick(kind: kind, row: r, col: c,
                                    x: SmashField.left + Double(c) * SmashField.brickW,
-                                   y: SmashField.top + Double(r) * SmashField.brickH,
+                                   y: SmashField.top + Double(r - level.hidden) * SmashField.brickH,
                                    hits: kind.hits, color: color)
+                b.locked = kind.startsShut
+                if kind == .countdown { b.hits = ch.wholeNumberValue ?? kind.hits }
                 if kind == .mover { b.vx = r % 2 == 0 ? 46 : -46 }
                 if kind == .portal {
                     if let first = firstOf[ch] {
@@ -635,6 +691,12 @@ final class SmashEngine {
         }
         let hasKey = out.contains { $0.kind == .key }
         for i in out.indices where out[i].kind == .lock { out[i].locked = hasKey }
+        // a prism is the color most of the plain bricks touching it are
+        for i in out.indices where out[i].kind == .prism {
+            var count = [Int](repeating: 0, count: 8)
+            for o in out where o.kind == .plain && abs(o.row - out[i].row) <= 1 && abs(o.col - out[i].col) <= 1 { count[o.color] += 1 }
+            out[i].color = count.indices.max { count[$0] < count[$1] } ?? 0
+        }
         return out
     }
 
@@ -768,6 +830,8 @@ final class SmashEngine {
         paddleSpeed += ((paddleX - oldX) / dt - paddleSpeed) * min(1, dt * 20)
 
         moveSliders(dt)
+        sinkWall(dt)
+        movePinwheels(dt)
         regrow()
         fireLasers(dt)
         fireCannons(dt)
@@ -863,6 +927,7 @@ final class SmashEngine {
                 b.vy = -s * cos(angle)
                 b.y = py - r
                 combo = 0
+                countDown()
                 if active(.rubber) {
                     // a rubber bat: the slide puts spin on the ball, and pushes it a little that way
                     b.spin = max(-Self.maxSpin, min(Self.maxSpin, paddleSpeed / 700))
@@ -905,6 +970,7 @@ final class SmashEngine {
         breakStyle = kind.look.breakStyle
         let v = max(1, (b.vx * b.vx + b.vy * b.vy).squareRoot())
         breakDir = (b.vx / v, b.vy / v)
+        hitPinwheels(&b, r: r)
         for j in bricks.indices where bricks[j].alive {
             let br = bricks[j]
             let touching: Bool
@@ -974,7 +1040,7 @@ final class SmashEngine {
             }
             bounced = true
             b.spin *= 0.7
-            if br.kind == .steel || (br.kind == .lock && br.locked) { nudge(&b) }
+            if br.kind == .steel || br.locked { nudge(&b) }
             hit(j, by: kind.damage)
             kind.bounced(off: j, x: qx, y: qy, ball: &b, in: self)
         }
@@ -1046,7 +1112,7 @@ final class SmashEngine {
             return
         case .portal:
             return
-        case .lock where br.locked:
+        case _ where br.locked:
             events.append(.steel)
             return
         case .ghost where !br.revealed:
@@ -1082,6 +1148,7 @@ final class SmashEngine {
             score += 15
             breakApart(br, style: breakStyle)
             events.append(.brick(row: br.row))
+            dropLoose()
         }
     }
 
@@ -1089,7 +1156,7 @@ final class SmashEngine {
     func blast(x: Double, y: Double, reach: Double) {
         for n in bricks.indices where bricks[n].alive {
             let o = bricks[n]
-            guard o.kind.counts, !(o.kind == .lock && o.locked) else { continue }
+            guard o.kind.counts, !o.locked else { continue }
             let dx = o.cx - x, dy = o.cy - y
             if dx * dx + dy * dy < reach * reach {
                 bricks[n].revealed = true
@@ -1142,12 +1209,17 @@ final class SmashEngine {
                 }
             case .gift:
                 drop(at: br, item: randomPickup(goodOnly: true))
+            case .prism:
+                events.append(.prism)
+                for n in bricks.indices where bricks[n].alive && bricks[n].color == br.color
+                    && (bricks[n].kind == .plain || bricks[n].kind == .prism) { queue.append((n, .spark)) }
             case .regrow:
                 bricks[k].regrowAt = clock + Self.regrowDelay
             default:
                 if rng.chance(0.11) { drop(at: br, item: randomPickup(goodOnly: false)) }
                 else if rng.chance(Self.bonusChance) { drop(at: br, item: randomBonus()) }
             }
+            openCrates(beside: br)
             if !boom, bombs > 0, k == first {
                 bombs -= 1
                 boom = true
@@ -1158,11 +1230,145 @@ final class SmashEngine {
                     && abs(bricks[n].cx - br.cx) < SmashField.brickW * 1.5
                     && abs(bricks[n].cy - br.cy) < SmashField.brickH * 1.5 {
                     let other = bricks[n]
-                    if other.kind.counts && !(other.kind == .lock && other.locked) { queue.append((n, .blast)) }
+                    if other.kind.counts && !other.locked { queue.append((n, .blast)) }
                 }
             }
         }
         bestChain = max(bestChain, chain)
+        dropLoose()
+        openLastCrates()
+    }
+
+    // MARK: Crates, countdowns, hanging and sinking boards, pinwheels
+
+    private func open(_ j: Int) {
+        bricks[j].locked = false
+        bricks[j].hits = 1
+        bricks[j].flash = 0.4
+        events.append(.opened)
+    }
+
+    /// Opens the shut crates sharing a side with `br`.
+    private func openCrates(beside br: SmashBrick) {
+        for n in bricks.indices where bricks[n].kind == .crate && bricks[n].alive && bricks[n].locked {
+            let dx = abs(bricks[n].cx - br.cx) / SmashField.brickW, dy = abs(bricks[n].cy - br.cy) / SmashField.brickH
+            if (dx < 1.1 && dy < 0.5) || (dx < 0.5 && dy < 1.1) { open(n) }
+        }
+    }
+
+    /// With nothing left but shut crates, no brick beside them can break: they all open.
+    private func openLastCrates() {
+        guard bricks.contains(where: { $0.kind == .crate && $0.alive && $0.locked }),
+              !bricks.contains(where: { $0.alive && $0.kind.counts && !($0.kind == .crate && $0.locked) }) else { return }
+        for n in bricks.indices where bricks[n].kind == .crate && bricks[n].alive { open(n) }
+    }
+
+    /// The ball came off the paddle: every countdown goes down by one.
+    private func countDown() {
+        for n in bricks.indices where bricks[n].kind == .countdown && bricks[n].alive && bricks[n].locked {
+            bricks[n].hits -= 1
+            if bricks[n].hits <= 0 { open(n) }
+        }
+    }
+
+    /// On a hanging board, drops every brick no longer joined (side to side or up and down) to one
+    /// in the top row. They score double; gifts still drop their capsule.
+    private func dropLoose() {
+        guard level.hangs else { return }
+        var at: [Int: Int] = [:]
+        for j in bricks.indices where bricks[j].alive { at[bricks[j].row * SmashField.cols + bricks[j].col] = j }
+        var held = Set<Int>()
+        var queue = at.values.filter { bricks[$0].row == 0 }
+        held.formUnion(queue)
+        while let j = queue.popLast() {
+            let r = bricks[j].row, c = bricks[j].col
+            for (nr, nc) in [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)] where nr >= 0 && nc >= 0 && nc < SmashField.cols {
+                if let n = at[nr * SmashField.cols + nc], held.insert(n).inserted { queue.append(n) }
+            }
+        }
+        var fell = 0
+        for j in bricks.indices where bricks[j].alive && !held.contains(j) {
+            bricks[j].alive = false
+            let br = bricks[j]
+            fades.append(Fade(brick: br, style: .fall))
+            if br.kind.counts { fell += 1; score += br.kind.points * 2 }
+            if br.kind == .gift { drop(at: br, item: randomPickup(goodOnly: true)) }
+        }
+        if fell > 0 { events.append(.fall) }
+    }
+
+    /// Slides a sinking wall down a row at a time. It waits while its lowest brick is at the
+    /// floor, and comes straight down when nothing is left in sight.
+    private func sinkWall(_ dt: Double) {
+        guard let every = level.sinkEvery, phase == .playing else { return }
+        if sinkLeft > 0 {
+            let d = min(sinkLeft, Self.sinkSpeed * dt)
+            sinkLeft -= d
+            sunk += d
+            for j in bricks.indices { bricks[j].y += d }
+            return
+        }
+        sinkWait -= dt
+        let left = bricks.filter { $0.alive && $0.kind.counts }
+        guard let lowest = left.map({ $0.y + $0.h }).max() else { return }
+        if lowest <= SmashField.brickH { sinkWait = 0 }
+        guard sinkWait <= 0, lowest + SmashField.brickH <= Self.sinkFloor else { return }
+        sinkLeft = SmashField.brickH
+        sinkWait = every
+        events.append(.sink)
+    }
+
+    private func movePinwheels(_ dt: Double) {
+        guard level.pinwheels > 0, phase == .playing else { return }
+        pinwheelWait -= dt
+        if pinwheelWait <= 0 {
+            pinwheelWait = Self.pinwheelEvery
+            if pinwheels.count < level.pinwheels {
+                pinwheels.append(Pinwheel(x: rng.range(60, SmashField.width - 60), y: -Pinwheel.r, sway: rng.range(0, 2 * .pi)))
+            }
+        }
+        var i = 0
+        while i < pinwheels.count {
+            pinwheels[i].age += dt
+            pinwheels[i].y += 24 * dt
+            pinwheels[i].x += cos(pinwheels[i].age * 1.3 + pinwheels[i].sway) * 34 * dt
+            let p = pinwheels[i]
+            // a shot, pellet or rocket pops one too
+            let shot = shots.firstIndex { hypot($0.x - p.x, $0.y - p.y) < Pinwheel.r + 1 }
+            let pellet = pellets.firstIndex { hypot($0.x - p.x, $0.y - p.y) < Pinwheel.r + 2 }
+            let rocket = rocketsFlying.firstIndex { hypot($0.x - p.x, $0.y - p.y) < Pinwheel.r + 3 }
+            if let s = shot { shots.remove(at: s) }
+            if let s = pellet { pellets.remove(at: s) }
+            if let s = rocket { rocketsFlying.remove(at: s) }
+            if shot != nil || pellet != nil || rocket != nil {
+                popPinwheel(i, points: 100)
+            } else if p.y + Pinwheel.r >= SmashField.paddleY {
+                // harmless at the bottom
+                popPinwheel(i, points: 0)
+            } else { i += 1 }
+        }
+    }
+
+    private func popPinwheel(_ i: Int, points: Int) {
+        let p = pinwheels.remove(at: i)
+        score += points
+        if points > 0 { events.append(.crack) }
+        guard bits.count < 500 else { return }
+        for k in 0..<12 {
+            let a = Double(k) / 12 * 2 * .pi
+            bits.append(Bit(x: p.x, y: p.y, vx: cos(a) * 90, vy: sin(a) * 90, life: 0.45, maxLife: 0.45, size: 3, color: k % 4 * 2, gravity: 0.4))
+        }
+    }
+
+    /// Turns a ball off any pinwheel it has run into, popping the pinwheel.
+    private func hitPinwheels(_ b: inout Ball, r: Double) {
+        guard let i = pinwheels.firstIndex(where: { hypot(b.x - $0.x, b.y - $0.y) < r + Pinwheel.r }) else { return }
+        let p = pinwheels[i]
+        let d = max(0.001, hypot(b.x - p.x, b.y - p.y))
+        let nx = (b.x - p.x) / d, ny = (b.y - p.y) / d
+        let dot = b.vx * nx + b.vy * ny
+        if dot < 0 { b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny }
+        popPinwheel(i, points: 100)
     }
 
     /// Lights every fuse and TNT touching `br` (sides and corners) that isn't burning yet.
@@ -1323,7 +1529,7 @@ final class SmashEngine {
         }
         // which locks were shut before the blast, so a key in it doesn't open and break a lock
         // in the same blast only when the key happens to come first
-        let shut = Set(targets.filter { bricks[$0].kind == .lock && bricks[$0].locked })
+        let shut = Set(targets.filter { bricks[$0].locked })
         for n in targets where bricks[n].alive {
             let o = bricks[n]
             if o.kind.counts && !shut.contains(n) {
@@ -1519,6 +1725,8 @@ final class SmashEngine {
             bit(Self.sparkColor, count: 9, speed: 110, up: 50, life: 0.25...0.5, size: 1.2...2.4, gravity: 0.6)
             bit(Self.emberColor, count: 5, speed: 40, up: 40, life: 0.4...0.8, size: 1.5...2.5, gravity: -0.2)
             bit(Self.dustColor, count: 3, speed: 15, up: 30, life: 0.5...0.9, size: 3...5, gravity: -0.15)
+        case .fall:
+            break
         case .staticTV:
             bit(Self.staticColor, count: 8, speed: 25, up: 0, life: 0.15...0.4, size: 1...2, gravity: 0)
         }
@@ -1605,6 +1813,8 @@ final class SmashEngine {
         var flying: [Flying]?
         var paddleX: Double?
         var rng: SmashRandom?
+        /// How far a sinking wall has come down.
+        var sunk: Double?
     }
 
     var saved: Saved {
@@ -1612,7 +1822,7 @@ final class SmashEngine {
         return Saved(bricks: bricks.map { .init(alive: $0.alive, hits: $0.hits, revealed: $0.revealed, locked: $0.locked, x: $0.x,
                                                 burn: $0.burnAt.map { max(0, $0 - clock) }) },
                      lives: lives, score: score, lost: lost, time: time, version: Self.saveVersion,
-                     flying: inFlight, paddleX: paddleX, rng: rng)
+                     flying: inFlight, paddleX: paddleX, rng: rng, sunk: level.sinkEvery == nil ? nil : sunk + sinkLeft)
     }
 
     /// Puts a saved board back: balls that were flying fly on (the game opens paused), otherwise
@@ -1627,6 +1837,10 @@ final class SmashEngine {
             bricks[i].x = b.x
             bricks[i].burnAt = b.alive ? b.burn.map { clock + $0 } : nil
             if !b.alive && bricks[i].kind == .regrow { bricks[i].regrowAt = 3 }
+        }
+        if let d = s.sunk {
+            sunk = d
+            for i in bricks.indices { bricks[i].y += d }
         }
         lives = s.lives
         score = s.score

@@ -138,7 +138,7 @@ struct FireBall: SmashBallKind {
         SmashBallLook(core: 0xFFE08A, glow: 0xFF7A1A, trail: 0xFF6A00, trailWidth: 1.1, breakStyle: .burn)
     }
     func touch(_ brick: SmashBrick) -> SmashTouch {
-        brick.kind.counts && !(brick.kind == .lock && brick.locked) ? .breakThrough : .bounce
+        brick.kind.counts && !brick.locked ? .breakThrough : .bounce
     }
 }
 

@@ -3,14 +3,16 @@ import SwiftUI
 // Brick Smash's play screen, made for landscape: the field fills the height, with the score and
 // balls on the left and pause, sound and the power-ups caught on the right. Drag anywhere to move
 // the paddle (it moves with your finger, not under it, so your hand never hides the ball); tap
-// anywhere to launch, let go of a caught ball, or loop a pollen ball.
+// the field to launch, let go of a caught ball, or loop a pollen ball. A tap outside it pauses.
 //
 // On the Mac the paddle sits under the pointer, with or without the button down, and a click does
 // what a tap does. The arrow keys move the paddle too, Space is a tap, and P or Escape pauses.
 
 struct SmashPlayView: View {
     let model: SmashModel
-    @State private var drag: (finger: Double, paddle: Double)?
+    @State private var drag: Drag?
+
+    private struct Drag { var finger: Double; var paddle: Double; var began: Date; var far = 0.0 }
 
     var body: some View {
         GeometryReader { box in
@@ -27,6 +29,8 @@ struct SmashPlayView: View {
             let scale = fieldW / SmashField.width
             // the field is centred, so this is where its left edge is
             let fieldX = (box.size.width - fieldW) / 2
+            let fieldY = pad ? (box.size.height - bar - 10 - fieldH) / 2 + bar + 10 : (box.size.height - fieldH) / 2
+            let field = CGRect(x: fieldX, y: fieldY, width: fieldW, height: fieldH)
             Group {
                 if pad {
                     VStack(spacing: 10) {
@@ -57,7 +61,8 @@ struct SmashPlayView: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
-                        if drag == nil { drag = (Double(v.startLocation.x), model.paddleX) }
+                        if drag == nil { drag = Drag(finger: Double(v.startLocation.x), paddle: model.paddleX, began: v.time) }
+                        drag?.far = max(drag?.far ?? 0, hypot(v.translation.width, v.translation.height))
                         if TGMac.isMac {
                             model.movePaddle(to: Double((v.location.x - fieldX) / scale))
                         } else if let d = drag {
@@ -65,8 +70,14 @@ struct SmashPlayView: View {
                         }
                     }
                     .onEnded { v in
+                        let d = drag
                         drag = nil
-                        if hypot(v.translation.width, v.translation.height) < 10 { model.tap() }
+                        if field.contains(v.startLocation) {
+                            if hypot(v.translation.width, v.translation.height) < 10 { model.tap() }
+                        } else if let d, d.far < 10, v.time.timeIntervalSince(d.began) < 0.35 {
+                            // a quick tap only: a thumb resting out here is steering the paddle
+                            model.tappedOutside()
+                        }
                     }
             )
             .tgPointer { at in
@@ -75,7 +86,8 @@ struct SmashPlayView: View {
         }
         .tgKeys(down: keyDown, up: keyUp)
         .onDisappear { model.keySlide = 0 }
-        .background(SmashDraw.bg.ignoresSafeArea())
+        // the strips beside the notch are outside the field too
+        .background(SmashDraw.bg.ignoresSafeArea().onTapGesture { model.tappedOutside() })
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         // the paddle is slid along the bottom edge: don't let that swipe switch apps
@@ -144,7 +156,10 @@ private struct SmashFieldOverlay: View {
                 .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             } else if model.phase == .ready {
                 VStack(spacing: 4) {
-                    Text(TGMac.isMac ? "Click to launch" : "Tap to launch").font(.headline).foregroundStyle(.white)
+                    Text(TGMac.isMac ? "Click to launch" : "Tap here to launch").font(.headline).foregroundStyle(.white)
+                    if let hint = model.engine?.level.hint {
+                        Text(hint).font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: 0xFFD93B))
+                    }
                     Text(TGMac.isMac ? "Move the pointer or use the arrow keys to move the paddle" : "Drag anywhere to move the paddle")
                         .font(.caption).foregroundStyle(.white.opacity(0.7))
                 }

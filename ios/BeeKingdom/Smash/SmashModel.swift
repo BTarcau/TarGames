@@ -56,7 +56,8 @@ struct SmashAward: Identifiable, Sendable {
     static let all: [SmashAward] = [
         SmashAward(id: "first", name: "First Smash", desc: "Clear level 1"),
         SmashAward(id: "five", name: "Warming Up", desc: "Clear 5 levels"),
-        SmashAward(id: "twelve", name: "Halfway Hero", desc: "Clear 12 levels"),
+        SmashAward(id: "twelve", name: "On a Roll", desc: "Clear 12 levels"),
+        SmashAward(id: "half", name: "Halfway Hero", desc: "Clear \(SmashLevels.all.count / 2) levels"),
         SmashAward(id: "all", name: "Brick Master", desc: "Clear all \(SmashLevels.all.count) levels"),
         SmashAward(id: "daily", name: "Daily Smasher", desc: "Clear a Daily"),
         SmashAward(id: "streak", name: "Three in a Row", desc: "Clear the Daily 3 days running"),
@@ -259,6 +260,12 @@ final class SmashModel {
         lastTick = 0
     }
 
+    /// A tap outside the field. It only ever pauses: going on again takes the button, so a second
+    /// stray tap can't start the ball.
+    func tappedOutside() {
+        if !paused { togglePause() }
+    }
+
     func cameToFront() { lastTick = 0 }
     func wentToBack() {
         if playing && result == nil { paused = true }
@@ -408,6 +415,10 @@ final class SmashModel {
             case .rubble(let m): SmashSound.play(.rubble(m), on: soundOn)
             case .fizz: SmashSound.play(.fizz, on: soundOn)
             case .tvStatic: SmashSound.play(.tvStatic, on: soundOn)
+            case .prism: SmashSound.play(.prism, on: soundOn)
+            case .fall: SmashSound.play(.fall, on: soundOn); SmashSound.buzz(.good)
+            case .opened: SmashSound.play(.opened, on: soundOn)
+            case .sink: SmashSound.play(.sink, on: soundOn)
             case .cleared: finish(e, cleared: true)
             case .over: finish(e, cleared: false)
             }
@@ -456,6 +467,7 @@ final class SmashModel {
                 if levelNumber >= 1 { award("first") }
                 if clearedLevels >= 5 { award("five") }
                 if clearedLevels >= 12 { award("twelve") }
+                if clearedLevels >= SmashLevels.all.count / 2 { award("half") }
                 if clearedLevels >= SmashLevels.all.count { award("all") }
             }
         }

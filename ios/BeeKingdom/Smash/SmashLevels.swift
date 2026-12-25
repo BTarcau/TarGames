@@ -1,10 +1,12 @@
 import Foundation
 
-// Brick Smash's boards: 36 levels that unlock in order (the last 12 draw pictures), and the
-// Daily, made from the date so everyone in the family gets the same one. Letters are explained on SmashLevel.
+// Brick Smash's boards: 120 levels that unlock in order (1 to 36 here, the rest in
+// SmashLevelsMore.swift), and the Daily, made from the date so everyone in the family gets the same one. Letters are explained on SmashLevel.
 
 enum SmashLevels {
-    static let all: [SmashLevel] = [
+    static let all: [SmashLevel] = first + more
+
+    private static let first: [SmashLevel] = [
         SmashLevel(name: "First Light", rows: [
             "................",
             "rrrrrrrrrrrrrrrr",

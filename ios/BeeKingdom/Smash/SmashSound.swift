@@ -14,6 +14,8 @@ enum SmashSound {
         case coin(Int), mystery
         /// A material brick hit, and breaking; a fuse burning; a ghost going to static.
         case chip(SmashBrickKind), rubble(SmashBrickKind), fizz, tvStatic
+        /// A prism; loose bricks falling; a crate or countdown opening; the wall sinking a row.
+        case prism, fall, opened, sink
     }
 
     fileprivate struct Key: Hashable, Sendable { var kind: Kind; var voice: SmashBallVoice }
@@ -166,6 +168,19 @@ enum SmashSound {
             hiss(length: 0.3, peak: 0.18, into: &samples)
             tone(60, length: 0.3, peak: 0.12, square: true, into: &samples)
             tone(15700, length: 0.25, peak: 0.02, into: &samples)
+        case .prism:
+            // a glassy run up
+            for (k, hz) in [1046.5, 1318.5, 1568, 2093, 2637].enumerated() {
+                tone(hz, length: 0.16, peak: 0.12, at: Double(k) * 0.03, into: &samples)
+            }
+        case .fall:
+            // a whistle down, then a soft tumble
+            tone(1100, to: 260, length: 0.3, peak: 0.14, into: &samples)
+            hiss(length: 0.12, peak: 0.12, soft: 0.8, into: &samples)
+        case .opened:
+            tone(420, length: 0.04, peak: 0.16, square: true, into: &samples)
+            tone(840, length: 0.08, peak: 0.14, at: 0.04, into: &samples)
+        case .sink: tone(130, to: 85, length: 0.22, peak: 0.28, into: &samples)
         case .paddle: voiced(392, length: 0.07, peak: 0.25, into: &samples)
         case .rubber:
             // a soft rubbery "thwock": a low thump that bends up, with a little fizz of spin
