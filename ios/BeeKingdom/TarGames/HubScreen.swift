@@ -252,13 +252,14 @@ struct TarGamesRoot: View {
             case .webs: WebsRoot()
             case .smash: SmashRoot()
             case .glass: GlassRoot()
+            case .orbs: OrbsRoot()
             case .bees: RootView()
             case nil: HubScreen { openGame = $0.rawValue }
             }
         }
         .environment(\.tgHome, { openGame = "" })
         .onAppear {
-            // -game sudoku | trail | webs | smash | glass | bees | home opens that screen (for testing); Bee
+            // -game sudoku | trail | webs | smash | glass | orbs | bees | home opens that screen (for testing); Bee
             // Kingdom's own -demo games open inside Bee Kingdom. Any -smash- argument opens Brick Smash.
             let args = ProcessInfo.processInfo.arguments
             if let i = args.firstIndex(of: "-game"), i + 1 < args.count {
