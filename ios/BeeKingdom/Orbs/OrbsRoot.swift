@@ -8,6 +8,8 @@ struct OrbsRoot: View {
     @State private var model = OrbsModel()
     @State private var asking = false
     @State private var lastSpin = CGSize.zero
+    /// The zoom when the pinch began; nil when no pinch is on.
+    @State private var pinchFrom: Double?
 
     private static let page = Color(uiColor: OrbsScene.backdrop)
 
@@ -81,20 +83,50 @@ struct OrbsRoot: View {
         }
     }
 
-    /// The cube. A finger on it spins it too.
+    /// The cube. A finger on it spins it too; two fingers pinch it closer or farther.
     private var cube: some View {
         OrbsCubeView(scene: model.scene)
-            .contentShape(Rectangle())
-            .gesture(spinGesture)
             .accessibilityElement()
             .accessibilityLabel("The cube")
             .accessibilityValue(summary)
+            .contentShape(Rectangle())
+            .gesture(spinGesture)
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .onChanged { pinch in
+                        if pinchFrom == nil { pinchFrom = model.zoom }
+                        model.zoom(to: (pinchFrom ?? 1) * pinch.magnification)
+                    }
+                    .onEnded { _ in pinchFrom = nil }
+            )
+            .overlay(alignment: .topTrailing) {
+                if model.viewMoved {
+                    Button { model.resetView() } label: {
+                        Label("Reset view", systemImage: "arrow.counterclockwise")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(TGTheme.ink)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 36)
+                            .background(Color.white.opacity(0.10), in: Capsule())
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 12)
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: model.viewMoved)
     }
 
     private var spinGesture: some Gesture {
         DragGesture(minimumDistance: 2)
             .onChanged { drag in
-                model.spin(by: CGSize(width: drag.translation.width - lastSpin.width, height: drag.translation.height - lastSpin.height))
+                // while two fingers pinch, the cube doesn't also spin
+                if pinchFrom == nil {
+                    model.spin(by: CGSize(width: drag.translation.width - lastSpin.width, height: drag.translation.height - lastSpin.height))
+                }
                 lastSpin = drag.translation
             }
             .onEnded { _ in lastSpin = .zero }
@@ -333,7 +365,7 @@ private struct OrbsSetup: View {
                     line("Take turns putting a glowing orb in any empty space of the cube.")
                     line("Three of yours side by side in a straight line is a point: along the cube, across a layer, or slanting through the middle. Four in a row is two points.")
                     line("When all 64 spaces are full, the most points wins.")
-                    line("Swipe the cube or the left pad to spin it. Swipe the right pad to move the cursor, the way the cube is turned on your screen. Rest a finger on the right pad for two seconds to place your orb.")
+                    line("Swipe the cube or the left pad to spin it, and pinch the cube to zoom. Swipe the right pad to move the cursor, the way the cube is turned on your screen. Rest a finger on the right pad for two seconds to place your orb.")
                 }
             }
             TGSeg(options: [(true, "Play the computer"), (false, "Two players")], selection: $model.computer)

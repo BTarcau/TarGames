@@ -14,6 +14,10 @@ final class OrbsModel {
     private(set) var cursor = OrbsLines.index(1, 2, 2)
     /// How the cube is turned on screen.
     private(set) var spin: simd_quatf
+    /// How close the cube looks: 1 shows all of it.
+    private(set) var zoom = 1.0
+    private static let startSpin = simd_quatf(angle: -0.35, axis: [1, 0, 0]) * simd_quatf(angle: 0.5, axis: [0, 1, 0])
+    static let zoomRange = 0.7...2.5
     /// The computer is choosing its space.
     private(set) var thinking = false
     /// A finger is resting on the right pad and the orb is on its way.
@@ -29,7 +33,7 @@ final class OrbsModel {
 
     init() {
         let args = ProcessInfo.processInfo.arguments
-        spin = simd_quatf(angle: -0.35, axis: [1, 0, 0]) * simd_quatf(angle: 0.5, axis: [0, 1, 0])
+        spin = Self.startSpin
         computer = TGStore.get(Self.modeKey) ?? true
         if args.contains("-orbs-reset") { TGStore.remove(Self.saveKey) }
         game = TGStore.get(Self.saveKey)
@@ -103,6 +107,24 @@ final class OrbsModel {
         let turn = simd_quatf(angle: Float(move.width) * k, axis: [0, 1, 0]) * simd_quatf(angle: Float(move.height) * k, axis: [1, 0, 0])
         spin = simd_normalize(turn * spin)
         scene.spin = spin
+    }
+
+    /// A pinch: closer or farther, within limits.
+    func zoom(to value: Double) {
+        zoom = min(Self.zoomRange.upperBound, max(Self.zoomRange.lowerBound, value))
+        scene.zoom = zoom
+    }
+
+    /// The cube has been spun or zoomed away from how a game starts.
+    var viewMoved: Bool {
+        abs(zoom - 1) > 0.01 || abs(simd_dot(spin.vector, Self.startSpin.vector)) < 0.9999
+    }
+
+    /// Back to the starting spin and zoom.
+    func resetView() {
+        spin = Self.startSpin
+        zoom = 1
+        scene.glide(spin: spin, zoom: zoom)
     }
 
     // MARK: Moving the cursor
