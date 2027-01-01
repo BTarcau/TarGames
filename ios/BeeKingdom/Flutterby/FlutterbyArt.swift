@@ -294,6 +294,70 @@ struct FlutterbyTableTile: View {
     }
 }
 
+/// The bag of tiles: a cloth sack tied with a cord, with how many are left written on it.
+struct FlutterbyBag: View {
+    var count: Int
+    var size: CGFloat
+
+    var body: some View {
+        Canvas { ctx, box in
+            let k = box.width / 100
+            ctx.scaleBy(x: k, y: k)
+            let ink = GraphicsContext.Shading.color(Theme.Card.ink)
+            let line = StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round)
+            // the gathered cloth above the cord
+            var top = Path()
+            top.move(to: CGPoint(x: 38, y: 25))
+            top.addQuadCurve(to: CGPoint(x: 27, y: 6), control: CGPoint(x: 35, y: 14))
+            top.addQuadCurve(to: CGPoint(x: 42, y: 8), control: CGPoint(x: 35, y: 11))
+            top.addQuadCurve(to: CGPoint(x: 58, y: 8), control: CGPoint(x: 50, y: 2))
+            top.addQuadCurve(to: CGPoint(x: 73, y: 6), control: CGPoint(x: 65, y: 11))
+            top.addQuadCurve(to: CGPoint(x: 62, y: 25), control: CGPoint(x: 65, y: 14))
+            top.closeSubpath()
+            ctx.fill(top, with: .color(Color(hex: 0xc99f63)))
+            ctx.stroke(top, with: ink, style: line)
+            // the full sack
+            var sack = Path()
+            sack.move(to: CGPoint(x: 37, y: 25))
+            sack.addCurve(to: CGPoint(x: 5, y: 72), control1: CGPoint(x: 20, y: 33), control2: CGPoint(x: 5, y: 52))
+            sack.addCurve(to: CGPoint(x: 30, y: 97), control1: CGPoint(x: 5, y: 90), control2: CGPoint(x: 14, y: 97))
+            sack.addLine(to: CGPoint(x: 70, y: 97))
+            sack.addCurve(to: CGPoint(x: 95, y: 72), control1: CGPoint(x: 86, y: 97), control2: CGPoint(x: 95, y: 90))
+            sack.addCurve(to: CGPoint(x: 63, y: 25), control1: CGPoint(x: 95, y: 52), control2: CGPoint(x: 80, y: 33))
+            sack.closeSubpath()
+            ctx.fill(sack, with: .linearGradient(Gradient(colors: [Color(hex: 0xf0d6a4), Color(hex: 0xdcb677)]), startPoint: CGPoint(x: 50, y: 25), endPoint: CGPoint(x: 50, y: 97)))
+            // folds, falling from the cord
+            var folds = Path()
+            for (x, to) in [(42.0, 30.0), (58.0, 70.0)] {
+                folds.move(to: CGPoint(x: x, y: 31))
+                folds.addQuadCurve(to: CGPoint(x: to, y: 43), control: CGPoint(x: x, y: 38))
+            }
+            ctx.stroke(folds, with: .color(Theme.Card.ink.opacity(0.4)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            ctx.stroke(sack, with: ink, style: line)
+            // the cord and its two ends
+            var cord = Path()
+            cord.move(to: CGPoint(x: 36, y: 26))
+            cord.addQuadCurve(to: CGPoint(x: 64, y: 26), control: CGPoint(x: 50, y: 31))
+            cord.move(to: CGPoint(x: 63, y: 27))
+            cord.addQuadCurve(to: CGPoint(x: 78, y: 27), control: CGPoint(x: 71, y: 20))
+            cord.move(to: CGPoint(x: 63, y: 27))
+            cord.addQuadCurve(to: CGPoint(x: 73, y: 38), control: CGPoint(x: 72, y: 29))
+            ctx.stroke(cord, with: ink, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+            ctx.stroke(cord, with: .color(Theme.Card.dance), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        }
+        .frame(width: size, height: size)
+        .overlay {
+            Text("\(count)").font(.system(size: size * 0.42, weight: .bold, design: .serif)).monospacedDigit().foregroundStyle(Theme.Card.ink)
+                .contentTransition(.numericText(value: Double(count)))
+                .fixedSize()
+                .offset(y: size * 0.17)
+        }
+        .opacity(count == 0 ? 0.5 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(count == 0 ? "The bag is empty" : "\(count) tiles in the bag")
+    }
+}
+
 enum FlutterbyColors {
     static let fills: [Color] = [
         Color(hex: 0xc4262e), // red
@@ -304,8 +368,8 @@ enum FlutterbyColors {
         Color(hex: 0x6a2c9a)  // purple
     ]
     static let names = ["red", "orange", "yellow", "green", "blue", "purple"]
-    /// The four players' butterflies.
-    static let players: [Color] = [Color(hex: 0xd9a521), Color(hex: 0x6b4f8f), Color(hex: 0x2f7a52), Color(hex: 0xb5482e)]
+    /// The players' butterflies, one for each seat.
+    static let players: [Color] = [Color(hex: 0xd9a521), Color(hex: 0x6b4f8f), Color(hex: 0x2f7a52), Color(hex: 0xb5482e), Color(hex: 0x2b78b5), Color(hex: 0xd1588f)]
 }
 
 extension FlutterbyTile {

@@ -22,7 +22,10 @@ struct FlutterbyRoot: View {
                         if model.tv == nil { FlutterbyTable(model: model, game: game) } else { FlutterbyPad(model: model) }
                         VStack(alignment: .leading, spacing: 12) {
                             header
-                            if model.tv == nil { FlutterbySidePlayers(model: model, game: game) }   // the TV has the scores
+                            if model.tv == nil {   // the TV has the scores
+                                // five or six go small, to leave room for what's left to play
+                                if game.players > 4 { FlutterbyPlayers(model: model, game: game, bag: false) } else { FlutterbySidePlayers(model: model, game: game) }
+                            }
                             if game.isOver { Spacer(minLength: 0) } else { FlutterbyLeft(game: game) }
                             FlutterbyLower(model: model, game: game, side: side)
                         }
@@ -171,29 +174,39 @@ private struct FlutterbyHeader: View {
 private struct FlutterbyPlayers: View {
     let model: FlutterbyModel
     let game: FlutterbyGame
+    var bag = true
 
     var body: some View {
         HStack(spacing: 8) {
-            ForEach(0..<game.players, id: \.self) { p in chip(p) }
-            // the bag
-            VStack(spacing: 0) {
-                Text("\(game.bag.count)").font(.fell(20)).foregroundStyle(Theme.ink)
-                    .contentTransition(.numericText(value: Double(game.bag.count)))
-                Text("in bag").font(.fellItalic(13, .caption)).foregroundStyle(Theme.muted)
-            }
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 4)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(game.bag.count) tiles in the bag")
+            if game.players > 4 {
+                // five or six take two rows
+                VStack(spacing: 6) {
+                    HStack(spacing: 6) { ForEach(0..<3, id: \.self) { chip($0) } }
+                    HStack(spacing: 6) { ForEach(3..<game.players, id: \.self) { chip($0) } }
+                }
+            } else { ForEach(0..<game.players, id: \.self) { chip($0) } }
+            if bag { left }
         }
+    }
+
+    private var left: some View {
+        VStack(spacing: 0) {
+            Text("\(game.bag.count)").font(.fell(20)).foregroundStyle(Theme.ink)
+                .contentTransition(.numericText(value: Double(game.bag.count)))
+            Text("in bag").font(.fellItalic(13, .caption)).foregroundStyle(Theme.muted)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(game.bag.count) tiles in the bag")
     }
 
     private func chip(_ p: Int) -> some View {
         let now = !game.isOver && game.turn == p
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return HStack(spacing: 6) {
-            if game.players < 4 { FlutterbyBadge(color: model.tint(p), size: 26) }
+            if game.players != 4 { FlutterbyBadge(color: model.tint(p), size: 26) }
             VStack(alignment: .leading, spacing: -2) {
                 Text(model.name(p)).font(.fell(15, .footnote)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.7)
                 Text("\(game.scores[p])").font(.fell(24, .title3)).foregroundStyle(Theme.ink)
@@ -871,7 +884,7 @@ private struct FlutterbySetupView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionLabel(title: "Players")
                 Picker("Players", selection: $setup.count) {
-                    ForEach(2...4, id: \.self) { Text("\($0) players").tag($0) }
+                    ForEach(2...FlutterbyGame.most, id: \.self) { Text("\($0)").tag($0).accessibilityLabel("\($0) players") }
                 }
                 .pickerStyle(.segmented)
                 ForEach(0..<setup.count, id: \.self) { seat($0) }
@@ -1078,7 +1091,7 @@ private struct FlutterbyOnlineSetup: View {
                 VStack(alignment: .leading, spacing: 12) {
                     SectionLabel(title: "Start an online game")
                     Picker("Players", selection: $players) {
-                        ForEach(2...4, id: \.self) { Text("\($0) players").tag($0) }
+                        ForEach(2...FlutterbyGame.most, id: \.self) { Text("\($0)").tag($0).accessibilityLabel("\($0) players") }
                     }
                     .pickerStyle(.segmented)
                     Text("Whoever starts the game plays first. You have 48 hours for a turn, or you're out.")
@@ -1122,7 +1135,8 @@ private struct FlutterbyOnlineSetup: View {
                         Text(status(r, game)).font(.fellItalic(16, .footnote)).foregroundStyle(mine ? Theme.accent : Theme.muted)
                     }
                     Spacer(minLength: 0)
-                    if let game { Text(game.scores.map(String.init).joined(separator: " – ")).font(.fell(18)).foregroundStyle(Theme.muted).fixedSize() }
+                    // with five or six, only your own score fits
+                    if let game { Text((game.players > 4 ? [game.scores[r.localSeat ?? 0]] : game.scores).map(String.init).joined(separator: " – ")).font(.fell(18)).foregroundStyle(Theme.muted).fixedSize() }
                 }
                 .frame(minHeight: 50)
                 .contentShape(Rectangle())

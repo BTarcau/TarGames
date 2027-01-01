@@ -99,7 +99,7 @@ let mine = (0..<count).filter { part == nil || Int(part!) == $0 / 15 % 4 }
 var turns = 0, flutterbys = 0, total = 0, widest = 0, hardWins = 0.0, duels = 0, slowest = 0.0, firstWins = 0.0
 for n in mine {
     var r = Seeded(s: UInt64(n))
-    let players = 2 + n % 3
+    let players = 2 + n % 5
     let duel = players == 2
     let levels: [FlutterbyBot.Level] = duel ? (n % 4 == 0 ? [.hard, .easy] : [.easy, .hard]) : Array(repeating: .hard, count: players)
     var game = FlutterbyGame(players: players, using: &r)
@@ -137,6 +137,8 @@ if !mine.isEmpty { print("\(mine.count) games: \(turns / mine.count) turns, \(fl
 do {
     let m = FlutterbyOnlineMatch(players: 3, seed: 7)
     check(FlutterbyOnlineMatch.isFlutterby(m.encoded()) && (try? FlutterbyOnlineMatch.decoded(m.encoded())) == m, "online: data reads back")
+    let six = FlutterbyOnlineMatch(players: 6, seed: 7)
+    check(m.version == 1 && six.version == 2 && (try? FlutterbyOnlineMatch.decoded(six.encoded())) == six, "online: only five and six need a newer build")
     check(!GlassOnlineMatch.isGlass(m.encoded()) && !GlassOnlineMatch.isBeeKingdom(m.encoded()), "online: the other games leave it alone")
     check(!FlutterbyOnlineMatch.isFlutterby(GlassOnlineMatch(players: 2).encoded()) && !FlutterbyOnlineMatch.isFlutterby(Data()), "online: Glass Points' data isn't Flutterby's")
     // the magic that builds 16 to 24 look for before they quit a match
@@ -174,7 +176,7 @@ do {
 var timeouts = 0, quits = 0, biggest = 0
 for n in 0..<(part == nil || part == "online" ? 24 : 0) {
     var r = Seeded(s: 1000 + UInt64(n))
-    let players = 2 + n % 3
+    let players = 2 + n % 5
     var data = FlutterbyOnlineMatch(players: players, seed: UInt64(n + 1)).encoded()
     var current = 0, left = Set<Int>(), late = Set<Int>(), ended = false
     for _ in 0..<500 {
@@ -222,8 +224,10 @@ if part == nil || part == "online" {
     check(t.join(id: "x", name: "x", code: 1111, version: Table.version) != nil, "tv: the wrong code is refused")
     check(t.join(id: "x", name: "x", code: 4321, version: Table.version + 1) != nil, "tv: another version is refused")
     check(!t.take(.start, from: "A"), "tv: nobody plays alone")
+    t = seated(["A", "B", "C", "D", "E", "F"])
+    check(t.join(id: "G", name: "G", code: 4321, version: Table.version) != nil, "tv: a seventh is refused")
+    check(t.take(.start, from: "A") && t.game?.players == 6 && t.game?.bag.count == 72, "tv: six can play")
     t = seated(["A", "B", "C", "D"])
-    check(t.join(id: "E", name: "E", code: 4321, version: Table.version) != nil, "tv: a fifth is refused")
     check(t.host == 0 && !t.take(.start, from: "B") && t.take(.start, from: "A") && t.game?.players == 4, "tv: only the host starts")
     check(t.join(id: "E", name: "E", code: 4321, version: Table.version) != nil, "tv: nobody new joins a game going on")
     // a phone sees its own hand and nothing else it shouldn't
@@ -255,7 +259,7 @@ if part == nil || part == "online" {
     // whole games, from what each phone sees, with players dropping off, leaving and playing again
     for n in 0..<12 {
         var r = Seeded(s: 5000 + UInt64(n))
-        let ids = Array(["A", "B", "C", "D"].prefix(2 + n % 3))
+        let ids = Array(["A", "B", "C", "D", "E", "F"].prefix(2 + n % 5))
         var t = seated(ids)
         check(t.take(.start, from: "A"), "tv \(n): starts")
         var turns = 0
@@ -280,7 +284,7 @@ if part == nil || part == "online" {
         check(t.game!.isOver, "tv \(n): ends")
         if n % 2 == 0 {
             check(t.take(.start, from: ids[t.host!]) && t.playing && t.game!.players == t.seats.count, "tv \(n): plays again")
-        } else if t.seats.count < 4 {
+        } else if t.seats.count < Table.most {
             check(t.join(id: "New", name: "", code: 4321, version: Table.version) == nil && t.game == nil && t.view(for: "New")!.seat == t.seats.count - 1, "tv \(n): someone new after the game waits with the rest")
         }
     }

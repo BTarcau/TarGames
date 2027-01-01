@@ -225,8 +225,10 @@ struct FlutterbyTVScreen: View {
                         .accessibilityLabel(String(host.table.code).map(String.init).joined(separator: " "))
                     Text("On each phone: TarGames, Flutterby, then TV.").font(.custom(Fell.roman, fixedSize: 38 * s)).foregroundStyle(Theme.ink)
                 }
-                VStack(spacing: 14 * s) {
-                    ForEach(0..<FlutterbyTVTable.most, id: \.self) { seat($0, s) }
+                Grid(horizontalSpacing: 16 * s, verticalSpacing: 14 * s) {
+                    ForEach(Array(stride(from: 0, to: FlutterbyTVTable.most, by: 2)), id: \.self) { p in
+                        GridRow { seat(p, s); seat(p + 1, s) }
+                    }
                 }
                 Text(host.problem ?? call).font(.custom(Fell.italic, fixedSize: 38 * s))
                     .foregroundStyle(host.problem == nil ? Theme.muted : Theme.expired)
@@ -242,13 +244,13 @@ struct FlutterbyTVScreen: View {
         return HStack(spacing: 20 * s) {
             if let who {
                 FlutterbyBadge(color: FlutterbyColors.players[p], size: 62 * s)
-                Text(who.name).font(.custom(Fell.roman, fixedSize: 46 * s)).foregroundStyle(Theme.ink).lineLimit(1)
-                Spacer()
+                Text(who.name).font(.custom(Fell.roman, fixedSize: 46 * s)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
                 if p == host.table.host { Text("host").font(.custom(Fell.italic, fixedSize: 36 * s)).foregroundStyle(Theme.muted) }
             } else { Spacer() }
         }
         .padding(.horizontal, 22 * s)
-        .frame(height: 86 * s)
+        .frame(maxWidth: .infinity).frame(height: 86 * s)
         .background(Theme.panel.opacity(who == nil ? 0.4 : 1), in: shape)
         .overlay(shape.strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 2 * s, dash: who == nil ? [10 * s, 8 * s] : [])))
         .opacity(who?.here == false ? 0.45 : 1)
@@ -267,14 +269,7 @@ struct FlutterbyTVScreen: View {
         VStack(spacing: 22 * s) {
             HStack(spacing: 20 * s) {
                 ForEach(0..<game.players, id: \.self) { score($0, game, s) }
-                VStack(spacing: -4 * s) {
-                    Text("\(game.bag.count)").font(.system(size: 46 * s, weight: .medium, design: .serif)).monospacedDigit().foregroundStyle(Theme.ink)
-                        .contentTransition(.numericText(value: Double(game.bag.count)))
-                    Text("in bag").font(.custom(Fell.italic, fixedSize: 30 * s)).foregroundStyle(Theme.muted)
-                }
-                .fixedSize()
-                .padding(.horizontal, 10 * s)
-                .accessibilityElement(children: .combine)
+                FlutterbyBag(count: game.bag.count, size: 128 * s)
             }
             .frame(height: 124 * s)
             GeometryReader { box in board(game, box.size, s) }
@@ -285,23 +280,30 @@ struct FlutterbyTVScreen: View {
 
     private func score(_ p: Int, _ game: FlutterbyGame, _ s: CGFloat) -> some View {
         let now = !game.isOver && game.turn == p, won = game.winners.contains(p)
-        let tint = FlutterbyColors.players[p % 4]
+        let tint = FlutterbyColors.players[p % FlutterbyColors.players.count]
         let shape = RoundedRectangle(cornerRadius: 26 * s, style: .continuous)
         let away = !game.isOver && !game.isOut(p) && host.table.seats.indices.contains(p) && !host.table.seats[p].here
-        return HStack(spacing: 16 * s) {
-            FlutterbyBadge(color: tint, size: 74 * s)
-            VStack(alignment: .leading, spacing: -4 * s) {
-                Text(name(p)).font(.custom(Fell.roman, fixedSize: 40 * s)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
-                if away || game.isOut(p) {
-                    Text(away ? "Not connected" : "Left").font(.custom(Fell.italic, fixedSize: 28 * s)).foregroundStyle(away ? Theme.expired : Theme.muted).lineLimit(1)
-                }
+        // five or six are narrow, with the score under the name
+        let narrow = game.players > 4
+        let called = Text(name(p)).font(.custom(Fell.roman, fixedSize: 40 * s)).foregroundStyle(Theme.ink)
+        // plain numerals: the old type's 0 reads as an o across a room
+        let points = Text("\(game.scores[p])").font(.system(size: (narrow ? 62 : 74) * s, weight: .semibold, design: .serif)).monospacedDigit().foregroundStyle(Theme.ink)
+        let gone = Text(away ? narrow ? "Away" : "Not connected" : "Left").font(.custom(Fell.italic, fixedSize: 28 * s)).foregroundStyle(away ? Theme.expired : Theme.muted)
+        return HStack(spacing: (narrow ? 12 : 16) * s) {
+            FlutterbyBadge(color: tint, size: (narrow ? 66 : 74) * s)
+            VStack(alignment: .leading, spacing: (narrow ? -10 : -4) * s) {
+                called.lineLimit(1).minimumScaleFactor(0.6)
+                if narrow {
+                    HStack(spacing: 10 * s) {
+                        points.fixedSize().contentTransition(.numericText(value: Double(game.scores[p])))
+                        if away || game.isOut(p) { gone.lineLimit(1).fixedSize() }
+                    }
+                } else if away || game.isOut(p) { gone.lineLimit(1) }
             }
             Spacer(minLength: 0)
-            // plain numerals: the old type's 0 reads as an o across a room
-            Text("\(game.scores[p])").font(.system(size: 74 * s, weight: .semibold, design: .serif)).monospacedDigit().foregroundStyle(Theme.ink).fixedSize()
-                .contentTransition(.numericText(value: Double(game.scores[p])))
+            if !narrow { points.fixedSize().contentTransition(.numericText(value: Double(game.scores[p]))) }
         }
-        .padding(.horizontal, 20 * s)
+        .padding(.horizontal, (narrow ? 14 : 20) * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(won ? Theme.honey.opacity(0.55) : Theme.panel, in: shape)
         .overlay(shape.strokeBorder(now || won ? tint : Theme.line, lineWidth: (now || won ? 7 : 2) * s))
@@ -369,7 +371,7 @@ struct FlutterbyTVScreen: View {
             }
             if let c = host.cheer {
                 ForEach(paths.indices, id: \.self) { k in
-                    FlutterbyFlight(color: FlutterbyColors.players[c.event.player % 4], start: c.start, path: paths[k].path, size: max(150 * s, cell * 1.5))
+                    FlutterbyFlight(color: FlutterbyColors.players[c.event.player % FlutterbyColors.players.count], start: c.start, path: paths[k].path, size: max(150 * s, cell * 1.5))
                 }
             }
         }

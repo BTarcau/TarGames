@@ -75,6 +75,9 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
     /// online play don't have it.)
     private var gone: Set<Int>?
 
+    /// The most who can play: six hands leave 72 of the 108 tiles in the bag.
+    static let most = 6
+
     init(players: Int) {
         var g = SystemRandomNumberGenerator()
         self.init(players: players, using: &g)

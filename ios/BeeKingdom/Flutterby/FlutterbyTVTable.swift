@@ -56,7 +56,7 @@ struct FlutterbyTVTable: Codable, Equatable, Sendable {
 
     /// 2: the phone is a blank pad, and the TV shows the tile being moved.
     static let version = 2
-    static let most = 4
+    static let most = FlutterbyGame.most
 
     let code: Int
     private(set) var seats: [Seat] = []

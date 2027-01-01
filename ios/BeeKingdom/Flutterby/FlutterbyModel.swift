@@ -6,7 +6,7 @@ import SwiftUI
 // Launch arguments for testing:
 //   -flutterby-reset         forget the saved game and setup first
 //   -flutterby-moves <n>     start a new game and let the computers play the first n turns
-//   -flutterby-players <n>   with -flutterby-moves, 2, 3 or 4 players (2 if not given)
+//   -flutterby-players <n>   with -flutterby-moves, 2 to 6 players (2 if not given)
 //   -flutterby-people <n>    with -flutterby-moves, how many of them are people (1 if not given)
 //   -flutterby-stage         a line of five on the table and its sixth tile in your hand
 //   -flutterby-stage-down    the same, with the line running down the table
@@ -17,12 +17,12 @@ struct FlutterbySetup: Codable, Equatable, Sendable {
         var person: Bool
         var name = ""
     }
-    /// All four seats are kept, so names come back when a player is added again.
-    var seats: [Seat] = [Seat(person: true), Seat(person: false), Seat(person: false), Seat(person: false)]
+    /// Every seat is kept, so names come back when a player is added again.
+    var seats: [Seat] = (0..<FlutterbyGame.most).map { Seat(person: $0 == 0) }
     var count = 2
     var level: FlutterbyBot.Level = .hard
 
-    static let computers = ["Bumble", "Mason", "Carder", "Digger"]
+    static let computers = ["Bumble", "Mason", "Carder", "Digger", "Orchid", "Cutter"]
 
     var people: Int { seats.prefix(count).filter(\.person).count }
 
@@ -32,6 +32,17 @@ struct FlutterbySetup: Codable, Equatable, Sendable {
         if people == 1 { return "You" }
         let typed = seats[p].name.trimmingCharacters(in: .whitespacesAndNewlines)
         return typed.isEmpty ? "Player \(p + 1)" : String(typed.prefix(16))
+    }
+}
+
+extension FlutterbySetup {
+    /// One saved when four was the most gets the seats it lacks.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        seats = try c.decode([Seat].self, forKey: .seats)
+        while seats.count < FlutterbyGame.most { seats.append(Seat(person: false)) }
+        count = try c.decode(Int.self, forKey: .count)
+        level = try c.decode(FlutterbyBot.Level.self, forKey: .level)
     }
 }
 
@@ -116,9 +127,9 @@ final class FlutterbyModel {
         }
         if let n = number("-flutterby-moves") {
             setup = FlutterbySetup()
-            setup.count = min(4, max(2, number("-flutterby-players") ?? 2))
+            setup.count = min(FlutterbyGame.most, max(2, number("-flutterby-players") ?? 2))
             let people = min(setup.count, max(1, number("-flutterby-people") ?? 1))
-            for p in 0..<4 { setup.seats[p].person = p < people }
+            for p in setup.seats.indices { setup.seats[p].person = p < people }
             var g = FlutterbyGame(players: setup.count)
             for _ in 0..<n { Self.playComputer(&g, level: .hard) }
             game = g

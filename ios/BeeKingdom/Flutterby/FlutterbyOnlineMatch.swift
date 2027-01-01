@@ -17,17 +17,19 @@ struct FlutterbyOnlineMatch: Codable, Equatable, Sendable {
     /// before Flutterby went online (16 to 24) quit any match they don't know, but leave Glass
     /// Points' alone, so an old build on another of your devices can't drop you from a game.
     static let magic = Data("GLASSPOINTS\nFLUTTERBY\n".utf8)
-    static let currentVersion = 1
+    /// 2: five or six players, which builds up to 26 can't show. Smaller games stay 1, so they still can.
+    static let currentVersion = 2
     /// How long a player has for their turn before they're out of the game.
     static let turnLimit: TimeInterval = 48 * 60 * 60
 
-    var version = FlutterbyOnlineMatch.currentVersion
+    var version: Int
     var players: Int
     /// What the tiles are shuffled from.
     var seed: UInt64
     private(set) var steps: [Step] = []
 
     init(players: Int, seed: UInt64 = .random(in: 1..<1 << 53)) {
+        version = players > 4 ? 2 : 1
         self.players = players
         self.seed = seed
     }
@@ -43,7 +45,7 @@ struct FlutterbyOnlineMatch: Codable, Equatable, Sendable {
         let json = data.dropFirst(magic.count)
         if let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
            let v = object["version"] as? Int, v > currentVersion { throw ReadError.newerVersion }
-        guard let m = try? JSONDecoder().decode(FlutterbyOnlineMatch.self, from: json), (2...4).contains(m.players) else { throw ReadError.bad }
+        guard let m = try? JSONDecoder().decode(FlutterbyOnlineMatch.self, from: json), (2...FlutterbyGame.most).contains(m.players) else { throw ReadError.bad }
         return m
     }
 
