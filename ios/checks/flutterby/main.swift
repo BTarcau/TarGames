@@ -151,6 +151,26 @@ do {
     var g = deal, bad = m
     check(!bad.take(.play([P(0, 0, 0, 0), P(1, 1, 1, 0)]), in: &g) && bad == m && g == deal, "online: a move against the rules is refused")
 }
+do {
+    // leaving while holding a turn that someone before you let run out takes them out too
+    var two = FlutterbyOnlineMatch(players: 2, seed: 7)
+    let end = two.leave(localSeat: 1, left: [])!
+    check(end.isOver && end.isOut(0) && end.winners == [1] && two.replay() == end, "online: the one who ran out of time doesn't win when the other leaves")
+    var three = FlutterbyOnlineMatch(players: 3, seed: 7)
+    let on = three.leave(localSeat: 1, left: [])!
+    check(on.isOver && on.isOut(0) && on.isOut(1) && on.winners == [2] && three.replay() == on, "online: leaving after a missed turn leaves the last player the winner")
+    var four = FlutterbyOnlineMatch(players: 4, seed: 7)
+    let goes = four.leave(localSeat: 1, left: [])!
+    check(!goes.isOver && goes.isOut(0) && goes.turn == 2 && four.replay() == goes, "online: the turn goes on past both of them")
+    var plain = FlutterbyOnlineMatch(players: 3, seed: 7)
+    let left = plain.leave(localSeat: 0, left: [])!
+    check(!left.isOver && left.isOut(0) && left.turn == 1, "online: leaving on your own turn passes it on")
+    // a forged move far off the table is refused, not a crash
+    let far = FlutterbyOnlineMatch(players: 2, seed: 7).replay()!
+    for c in [FlutterbyCell(.max, 0), FlutterbyCell(0, .min)] {
+        check(!FlutterbyGame.isLegal([FlutterbyPlacement(tile: far.hands[0][0], cell: c)], on: [:]), "a cell off the end of the world is refused")
+    }
+}
 var timeouts = 0, quits = 0, biggest = 0
 for n in 0..<(part == nil || part == "online" ? 24 : 0) {
     var r = Seeded(s: 1000 + UInt64(n))

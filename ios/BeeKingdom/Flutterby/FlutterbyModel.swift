@@ -185,6 +185,7 @@ final class FlutterbyModel {
         guard let r = online, let game, !game.isOver, personToMove == nil else { return nil }
         if sending { return "Sending your turn…" }
         let p = game.turn
+        if p == r.localSeat { return "You ran out of time, so the turn went on." }
         if r.participants.indices.contains(p), r.participants[p].playerID == nil { return "Waiting for a player to join." }
         return "\(name(p))'s turn. You'll be notified."
     }
@@ -239,8 +240,9 @@ final class FlutterbyModel {
 
     /// The game whose notification was tapped.
     func openWanted() {
-        // at the TV, it waits until this player gets up from that table
-        guard tv == nil, let r = FlutterbyOnline.shared.wanted else { return }
+        // at the TV, it waits until this player gets up from that table, and while a turn is being
+        // sent, until that's done
+        guard tv == nil, !sending, let r = FlutterbyOnline.shared.wanted else { return }
         FlutterbyOnline.shared.wanted = nil
         open(r)
     }
@@ -259,6 +261,13 @@ final class FlutterbyModel {
         leaveOnlineView()
         showingSetup = false
         show(r, opening: true)
+    }
+
+    /// Opens the New game sheet on its Online side, or on this phone's.
+    func openSetup(online: Bool) {
+        setupOnline = online
+        setupTV = false
+        showingSetup = true
     }
 
     /// Whether this phone has a game of its own to go back to.
@@ -346,13 +355,14 @@ final class FlutterbyModel {
     }
 
     /// Shows the match. When this phone holds the turn it first takes out anyone who missed theirs
-    /// or left; if that ends the game or the turn isn't this player's, it's sent on.
-    private func show(_ r: MatchRecord, opening: Bool) {
+    /// or left; if that ends the game or the turn isn't this player's, it's sent on (`sendOn` false:
+    /// not now, because sending just failed; the next refresh tries again).
+    private func show(_ r: MatchRecord, opening: Bool, sendOn: Bool = true) {
         guard let seat = r.localSeat, var m = try? FlutterbyOnlineMatch.decoded(r.data) else { return }
         let g: FlutterbyGame?
         var mustSend = false
         if r.isLocalTurn, !r.isOver {
-            g = m.catchUp(localSeat: seat, left: Set(r.participants.indices.filter { r.participants[$0].status == .left }))
+            g = m.catchUp(localSeat: seat, left: FlutterbyOnline.left(r))
             if let g { mustSend = g.isOver || g.turn != seat }
         } else {
             g = m.replay()
@@ -372,7 +382,7 @@ final class FlutterbyModel {
         } else {
             refresh()
         }
-        if mustSend { send() }
+        if mustSend, sendOn { send() }
     }
 
     private func send() {
@@ -384,14 +394,16 @@ final class FlutterbyModel {
                 let sent = try await FlutterbyOnline.shared.send(m, game: g, in: r, mover: me)
                 sending = false
                 if online?.id == sent.id { online = sent }
+                openWanted()
             } catch {
                 let fresh = try? await FlutterbyOnline.shared.reload(r.id)
                 sending = false
-                guard online?.id == r.id else { return }
+                guard online?.id == r.id else { openWanted(); return }
                 onlineProblem = "Couldn't send your turn: \(error.localizedDescription)"
                 // back to how the game stands in Game Center; with no answer, to before the turn
                 putDown()
-                show(fresh ?? r, opening: true)
+                show(fresh ?? r, opening: true, sendOn: false)
+                openWanted()
             }
         }
     }
@@ -519,7 +531,7 @@ final class FlutterbyModel {
     static let lift: CGFloat = 44
 
     func dragged(_ slot: Int, to point: CGPoint) {
-        guard swapping == nil, canPick(slot) else { return }
+        guard swapping == nil, canPick(slot), drag == nil || drag?.slot == slot else { return }
         if drag == nil { selected = nil; GlassHaptics.tap() }
         let before = dropCell
         let began = drag == nil
@@ -528,8 +540,11 @@ final class FlutterbyModel {
         if hints, let now = dropCell, now != before { GlassHaptics.tick() }
     }
 
-    func dropped() {
-        guard let d = drag else { return }
+    /// The drag was cut short (a call came in, say): the tile goes back in the hand.
+    func dragCancelled(_ slot: Int) { if drag?.slot == slot { drag = nil } }
+
+    func dropped(_ slot: Int) {
+        guard let d = drag, d.slot == slot else { return }
         let target = dropCell
         drag = nil
         guard let target else { return }

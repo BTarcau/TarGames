@@ -124,7 +124,7 @@ private struct FlutterbyHeader: View {
                 Spacer()
                 if FlutterbyOnline.shared.isSignedIn, model.game != nil, model.tv == nil {
                     let waiting = FlutterbyOnline.shared.yourTurns
-                    Button { model.setupOnline = true; model.showingSetup = true } label: {
+                    Button { model.openSetup(online: true) } label: {
                         Image(systemName: "globe").font(.title3).foregroundStyle(Theme.muted)
                             .frame(width: 40, height: 44).contentShape(Rectangle())
                             .overlay(alignment: .topTrailing) {
@@ -144,7 +144,7 @@ private struct FlutterbyHeader: View {
                     if model.tv != nil {
                         Button(role: .destructive) { if model.game?.isOver == true { model.leaveTV() } else { leaving = true } } label: { Label("Leave the TV game", systemImage: "rectangle.portrait.and.arrow.right") }
                     } else if model.game != nil {
-                        Button { model.setupTV = false; model.setupOnline = model.online != nil; model.showingSetup = true } label: { Label("New game", systemImage: "plus") }
+                        Button { model.openSetup(online: model.online != nil) } label: { Label("New game", systemImage: "plus") }
                     }
                     if model.hasPhoneGame {
                         Button { model.backToPhone() } label: { Label("Back to the game on this \(Device.name)", systemImage: Device.isPad ? "ipad" : "iphone") }
@@ -260,7 +260,7 @@ private struct FlutterbySidePlayers: View {
         .overlay(shape.strokeBorder(now ? model.tint(p) : Theme.line, lineWidth: now ? 3 : 1))
         .opacity(game.isOut(p) ? 0.45 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(model.name(p)), \(game.scores[p]) points\(last?.kind == .played ? ", last scored \(last?.points ?? 0)" : "")\(now ? ", playing now" : "")")
+        .accessibilityLabel("\(model.name(p)), \(game.scores[p]) points\(last?.kind == .played ? ", last scored \(last?.points ?? 0)" : "")\(now ? ", playing now" : "")\(game.isOut(p) ? ", left the game" : "")")
     }
 }
 
@@ -322,8 +322,13 @@ private struct FlutterbyLeft: View {
 private struct FlutterbyTable: View {
     let model: FlutterbyModel
     let game: FlutterbyGame
-    @State private var panStart: CGPoint?
+    /// Where the middle was when the pan began, and how far the finger had gone by then (not zero
+    /// when a pinch turns into a pan).
+    @State private var panStart: (middle: CGPoint, gone: CGSize)?
     @State private var zoomStart: CGFloat?
+    /// These go back by themselves even when a gesture is cut short, which never says it ended.
+    @GestureState private var panning = false
+    @GestureState private var zooming = false
 
     var body: some View {
         let frame = RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -341,22 +346,26 @@ private struct FlutterbyTable: View {
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 8)
+                .updating($panning) { _, on, _ in on = true }
                 .onChanged { v in
-                    let start = panStart ?? model.middle
+                    guard zoomStart == nil else { return }
+                    let start = panStart ?? (model.middle, v.translation)
                     panStart = start
-                    if zoomStart == nil { model.pan(from: start, by: v.translation) }
+                    model.pan(from: start.middle, by: CGSize(width: v.translation.width - start.gone.width, height: v.translation.height - start.gone.height))
                 }
-                .onEnded { _ in panStart = nil }
         )
         .simultaneousGesture(
             MagnifyGesture()
+                .updating($zooming) { _, on, _ in on = true }
                 .onChanged { v in
                     let start = zoomStart ?? model.cell
                     zoomStart = start
+                    panStart = nil
                     model.zoom(from: start, by: v.magnification)
                 }
-                .onEnded { _ in zoomStart = nil; panStart = nil }
         )
+        .onChange(of: panning) { _, on in if !on { panStart = nil } }
+        .onChange(of: zooming) { _, on in if !on { zoomStart = nil } }
         .simultaneousGesture(SpatialTapGesture().onEnded { model.tap(cell: model.cell(at: $0.location)) })
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.tableFrame = $0 }
         .clipShape(frame)
@@ -656,6 +665,8 @@ private struct FlutterbyHandTile: View {
     let slot: Int
     let size: CGFloat
     let mine: Bool
+    /// True while a finger drags it; goes back by itself even when the drag is cut short.
+    @GestureState private var held = false
 
     var body: some View {
         let marked = model.swapping?.contains(slot) == true
@@ -677,9 +688,11 @@ private struct FlutterbyHandTile: View {
             .onTapGesture { if usable, !away { model.tap(slot: slot) } }
             .gesture(
                 DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                    .updating($held) { _, held, _ in held = true }
                     .onChanged { if usable { model.dragged(slot, to: $0.location) } }
-                    .onEnded { _ in model.dropped() }
+                    .onEnded { _ in model.dropped(slot) }
             )
+            .onChange(of: held) { _, now in if !now { model.dragCancelled(slot) } }
             .accessibilityAddTraits(up ? [.isButton, .isSelected] : .isButton)
             .accessibilityValue(mine && !usable ? "fits nowhere now" : "")
             .accessibilityAction { if usable { model.tap(slot: slot) } }
@@ -711,6 +724,10 @@ private struct FlutterbyResults: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+            if let problem = model.onlineProblem {
+                Text(problem).font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.expired).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 10) {
                 if let tv = model.tv {
                     if tv.host == tv.seat, tv.here.filter({ $0 }).count >= 2 {
@@ -722,10 +739,10 @@ private struct FlutterbyResults: View {
                     }
                     Button { model.leaveTV() } label: { Text("Leave") }.buttonStyle(PaperButtonStyle(kind: .outline))
                 } else if model.online != nil {
-                    Button { model.setupOnline = true; model.showingSetup = true } label: { Text("Online games").frame(maxWidth: .infinity) }
+                    Button { model.openSetup(online: true) } label: { Text("Online games").frame(maxWidth: .infinity) }
                         .buttonStyle(PaperButtonStyle(kind: .primary))
                 } else {
-                    Button { model.setupOnline = false; model.showingSetup = true } label: { Text("Change players").frame(maxWidth: .infinity) }
+                    Button { model.openSetup(online: false) } label: { Text("Change players").frame(maxWidth: .infinity) }
                         .buttonStyle(PaperButtonStyle(kind: .outline))
                     Button { model.newGame(model.setup) } label: { Text("Play again").frame(maxWidth: .infinity) }
                         .buttonStyle(PaperButtonStyle(kind: .primary))
