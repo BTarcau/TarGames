@@ -190,6 +190,22 @@ private func rejection(_ host: OnlineHost, _ m: SeatMove, from sender: Int) -> O
     now = now.addingTimeInterval(24 * 3600)
     do { let r = host.passIfLate(now: now); #expect(r) }
     #expect(host.match.state.active == 1 && host.match.timeouts == [2, 0, 0])
+    // The skips are marked, for the log; moves the players made aren't.
+    #expect(host.match.recent.map(\.skipped) == [.late, nil, nil, .late])
+    // The marks survive saving, and reach the other phones.
+    let saved = try OnlineMatch.decoded(from: host.match.encoded())
+    #expect(OnlineHost(engine: engine, match: saved).view(for: 1).recent.map(\.skipped) == [.late, nil, nil, .late])
+    // A player who left is marked as that.
+    do { let r = host.passFor(1, now: now); #expect(r) }
+    #expect(host.match.recent.last?.skipped == .left)
+}
+
+/// Games saved before skips were marked still open.
+@Test func aMoveSavedWithoutASkipMarkStillReads() throws {
+    let move = SeatMove(seat: 1, action: .endTurn, move: 7)
+    let json = try JSONEncoder().encode(move)
+    #expect(!String(decoding: json, as: UTF8.self).contains("skipped"))
+    #expect(try JSONDecoder().decode(SeatMove.self, from: json) == move)
 }
 
 // MARK: - Which copy is newer

@@ -25,7 +25,7 @@ if [[ $mode == auto ]]; then
     rules="^($core/Sources/BeeKingdomCore/(Engine|Powers|GameState|Actions|Solo|Online|SeededRandom)\.swift|$core/Package\.swift|bees/cards\.json)$"
     if print -r -- "$changed" | grep -qE "$rules"; then mode=full
     elif print -r -- "$changed" | grep -q "^$core/"; then mode=quick
-    elif print -r -- "$changed" | grep -qE "^ios/(BeeKingdom/|BeeKingdom\.xcodeproj/)"; then mode=app
+    elif print -r -- "$changed" | grep -qE "^ios/(BeeKingdom/|BeeKingdom\.xcodeproj/|FlutterbyTV/|BeeKingdom-Info)"; then mode=app
     else mode=none
     fi
     echo "Changed since ${base:0:7}:"
@@ -41,7 +41,9 @@ build_app() {
     echo "== Building the app"
     xcodebuild -project ios/BeeKingdom.xcodeproj -scheme BeeKingdom \
         -destination 'generic/platform=iOS Simulator' -quiet build
-    echo "App builds."
+    xcodebuild -project ios/BeeKingdom.xcodeproj -scheme FlutterbyTV \
+        -destination 'generic/platform=tvOS Simulator' -quiet build
+    echo "Apps build."
 }
 
 case $mode in

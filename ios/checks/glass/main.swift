@@ -107,6 +107,7 @@ do {
     var m = GlassOnlineMatch(players: 3)
     check(GlassOnlineMatch.isGlass(m.encoded()), "online: match data is marked as Glass Points")
     check(!GlassOnlineMatch.isGlass(Data("{\"version\":2}".utf8)), "online: other data isn't Glass Points")
+    check(!GlassOnlineMatch.isBeeKingdom(m.encoded()) && GlassOnlineMatch.isBeeKingdom(Data("{\"version\":2}".utf8)) && GlassOnlineMatch.isBeeKingdom(Data()), "online: Bee Kingdom leaves Glass Points alone")
     check((try? GlassOnlineMatch.decoded(m.encoded())) == m, "online: data reads back")
     var newer = m
     newer.version = 99

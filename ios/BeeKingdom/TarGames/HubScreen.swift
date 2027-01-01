@@ -244,21 +244,31 @@ private struct TileButtonStyle: ButtonStyle {
 struct TarGamesRoot: View {
     @AppStorage("tg-game") private var openGame = ""
 
+    @ViewBuilder private var games: some View {
+        switch TGGame(rawValue: openGame) {
+        case .sudoku: SudokuRoot()
+        case .trail: TrailRoot()
+        case .webs: WebsRoot()
+        case .smash: SmashRoot()
+        case .glass: GlassRoot()
+        case .flutterby: FlutterbyRoot()
+        case .bees: RootView()
+        case nil: HubScreen { openGame = $0.rawValue }
+        }
+    }
+
     var body: some View {
         Group {
-            switch TGGame(rawValue: openGame) {
-            case .sudoku: SudokuRoot()
-            case .trail: TrailRoot()
-            case .webs: WebsRoot()
-            case .smash: SmashRoot()
-            case .glass: GlassRoot()
-            case .bees: RootView()
-            case nil: HubScreen { openGame = $0.rawValue }
-            }
+            #if DEBUG
+            // the Apple TV's screen, to test it without one
+            if ProcessInfo.processInfo.arguments.contains("-flutterby-tv") { FlutterbyTVScreen() } else { games }
+            #else
+            games
+            #endif
         }
         .environment(\.tgHome, { openGame = "" })
         .onAppear {
-            // -game sudoku | trail | webs | smash | glass | bees | home opens that screen (for testing); Bee
+            // -game sudoku | trail | webs | smash | glass | flutterby | bees | home opens that screen (for testing); Bee
             // Kingdom's own -demo games open inside Bee Kingdom. Any -smash- argument opens Brick Smash.
             let args = ProcessInfo.processInfo.arguments
             if let i = args.firstIndex(of: "-game"), i + 1 < args.count {

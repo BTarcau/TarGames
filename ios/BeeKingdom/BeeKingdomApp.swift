@@ -45,6 +45,8 @@ struct TarGamesApp: App {
                     GameCenterSignIn.start()
                     await online.start()
                 }
+                // from the start, so tapping a turn notification can open the game
+                .task { await FlutterbyOnline.shared.start() }
         }
     }
 }

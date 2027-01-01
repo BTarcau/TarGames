@@ -546,6 +546,27 @@ struct Describer {
         return rest.isEmpty ? "." : ": \(rest.joined(separator: " · "))."
     }
 
+    /// The log line for a move the game made because the player ran out of time or left:
+    /// "Sam ran out of time, so their turn was skipped." Nil for a move they made themselves.
+    /// `recent`: the moves up to it, to tell a skipped turn from one they had started.
+    func skipLine(_ m: SeatMove, recent: [SeatMove]) -> String? {
+        guard let skipped = m.skipped else { return nil }
+        let why = "\(names[m.seat]) \(skipped == .late ? "ran out of time" : "left the game")"
+        switch m.action {
+        case .keepMission: return "\(why), so a mission was picked for them."
+        case .pass: return "\(why), so they didn't follow."
+        default:
+            var started = false
+            if let last = recent.last(where: { $0.move < m.move }), last.seat == m.seat {
+                switch last.action {
+                case .useDie, .reroll, .press, .grow: started = true
+                default: break
+                }
+            }
+            return "\(why), so their turn was \(started ? "ended for them" : "skipped")."
+        }
+    }
+
     /// One line for the log, as a plain sentence: "Sam grew the hive to Cell for 2 Nectar: +1 point."
     func logLine(_ action: Action, by seat: Int, before: GameState, after: GameState) -> String {
         let who = names[seat]

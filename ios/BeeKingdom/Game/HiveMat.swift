@@ -244,9 +244,9 @@ struct HiveMat: View {
         .overlay(Capsule().strokeBorder(Theme.line))
     }
 
-    /// The last thing this hive did (not the line that only says its turn began).
+    /// The last thing this hive did (not a line that only says its turn began, ended or was skipped).
     private var lastMove: GameSession.LogLine? {
-        session.visibleLog.last { $0.seat == seat && !$0.text.contains("turn (round") && !$0.text.contains("ended the turn") }
+        session.visibleLog.last { $0.seat == seat && $0.skipped != true && !$0.text.contains("turn (round") && !$0.text.contains("ended the turn") }
     }
 
     @ViewBuilder

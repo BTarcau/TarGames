@@ -12,10 +12,34 @@
 
 /* Begin PBXFileReference section */
 		B0000000000000000000F001 /* BeeKingdom.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BeeKingdom.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0000000000000000000F002 /* FlutterbyTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FlutterbyTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B0000000000000000000E003 /* Shared with FlutterbyTV */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Flutterby/FlutterbyArt.swift,
+				Flutterby/FlutterbyEngine.swift,
+				Flutterby/FlutterbyOnlineMatch.swift,
+				Flutterby/FlutterbyTV.swift,
+				Flutterby/FlutterbyTVTable.swift,
+				Flutterby/FlutterbyWire.swift,
+				Fonts/IMFeENit28P.ttf,
+				Fonts/IMFeENrm28P.ttf,
+				Fonts/IMFeENsc28P.ttf,
+				Sounds/buzz.wav,
+				Sounds/step.wav,
+				Sounds/win.wav,
+				Theme.swift,
+			);
+			target = B0000000000000000000T002 /* FlutterbyTV */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		B0000000000000000000E001 /* BeeKingdom */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BeeKingdom; sourceTree = "<group>"; };
+		B0000000000000000000E001 /* BeeKingdom */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (B0000000000000000000E003 /* Shared with FlutterbyTV */, ); path = BeeKingdom; sourceTree = "<group>"; };
+		B0000000000000000000E002 /* FlutterbyTV */ = {isa = PBXFileSystemSynchronizedRootGroup; path = FlutterbyTV; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -27,6 +51,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B0000000000000000000D012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -34,6 +65,7 @@
 			isa = PBXGroup;
 			children = (
 				B0000000000000000000E001 /* BeeKingdom */,
+				B0000000000000000000E002 /* FlutterbyTV */,
 				B0000000000000000000G002 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -42,6 +74,7 @@
 			isa = PBXGroup;
 			children = (
 				B0000000000000000000F001 /* BeeKingdom.app */,
+				B0000000000000000000F002 /* FlutterbyTV.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -73,6 +106,26 @@
 			productReference = B0000000000000000000F001 /* BeeKingdom.app */;
 			productType = "com.apple.product-type.application";
 		};
+		B0000000000000000000T002 /* FlutterbyTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0000000000000000000L003 /* Build configuration list for PBXNativeTarget "FlutterbyTV" */;
+			buildPhases = (
+				B0000000000000000000D011 /* Sources */,
+				B0000000000000000000D012 /* Frameworks */,
+				B0000000000000000000D013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B0000000000000000000E002 /* FlutterbyTV */,
+			);
+			name = FlutterbyTV;
+			productName = FlutterbyTV;
+			productReference = B0000000000000000000F002 /* FlutterbyTV.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -85,6 +138,9 @@
 				TargetAttributes = {
 					B0000000000000000000T001 = {
 						CreatedOnToolsVersion = 27.2;
+					};
+					B0000000000000000000T002 = {
+						CreatedOnToolsVersion = 27.3;
 					};
 				};
 			};
@@ -106,12 +162,20 @@
 			projectRoot = "";
 			targets = (
 				B0000000000000000000T001 /* BeeKingdom */,
+				B0000000000000000000T002 /* FlutterbyTV */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		B0000000000000000000D003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0000000000000000000D013 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -144,6 +208,13 @@
 
 /* Begin PBXSourcesBuildPhase section */
 		B0000000000000000000D001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0000000000000000000D011 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -206,9 +277,11 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = BeeKingdomMac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = T5C5GL2LW4;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 25;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BeeKingdom-Info.plist";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Finds your Apple TV, to play Flutterby on it.";
 				INFOPLIST_KEY_CFBundleDisplayName = TarGames;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSGKFriendListUsageDescription = "Shows your Game Center friends so you can invite them to a Bee Kingdom game.";
@@ -244,9 +317,11 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = BeeKingdomMac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = T5C5GL2LW4;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 25;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BeeKingdom-Info.plist";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Finds your Apple TV, to play Flutterby on it.";
 				INFOPLIST_KEY_CFBundleDisplayName = TarGames;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSGKFriendListUsageDescription = "Shows your Game Center friends so you can invite them to a Bee Kingdom game.";
@@ -274,6 +349,68 @@
 			};
 			name = Release;
 		};
+		B0000000000000000000K005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 25;
+				DEVELOPMENT_TEAM = T5C5GL2LW4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BeeKingdom-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Flutterby;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lets phones on your Wi-Fi join the game on this TV.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.targames.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Debug;
+		};
+		B0000000000000000000K006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 25;
+				DEVELOPMENT_TEAM = T5C5GL2LW4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BeeKingdom-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Flutterby;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lets phones on your Wi-Fi join the game on this TV.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.targames.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -291,6 +428,15 @@
 			buildConfigurations = (
 				B0000000000000000000K003 /* Debug */,
 				B0000000000000000000K004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B0000000000000000000L003 /* Build configuration list for PBXNativeTarget "FlutterbyTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0000000000000000000K005 /* Debug */,
+				B0000000000000000000K006 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

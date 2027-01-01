@@ -101,6 +101,8 @@ final class GameSession: Identifiable {
         var id: Int
         var seat: Int
         var text: String
+        /// The game made this move for a player who ran out of time or left.
+        var skipped: Bool? = nil
     }
 
     init(engine: Engine, names: [String], state: GameState, viewer: Int? = nil, undoState: GameState? = nil, log: [LogLine] = []) {
@@ -447,12 +449,20 @@ final class GameSession: Identifiable {
         state = after
         onlineMoves = view.moves
         undoState = nil
-        guard let oldMoves, view.moves > oldMoves else { return }
+        guard let oldMoves else {
+            // Just opened: the log starts empty, so say which of the latest turns were skipped.
+            addSkips(view.recent, in: view)
+            return
+        }
+        guard view.moves > oldMoves else { return }
         let new = view.recent.filter { $0.move >= oldMoves }
-        if new.count == 1, let m = new.first {
+        if new.count == 1, let m = new.first, m.skipped != nil {
+            addSkips(new, in: view)
+        } else if new.count == 1, let m = new.first {
             addLog(seat: m.seat, describer(for: before).logLine(m.action, by: m.seat, before: before, after: after))
         } else if !new.isEmpty {
             addLog(seat: after.active, "\(new.count) moves were made since you last looked.")
+            addSkips(new, in: view)
         }
         if after.turn != before.turn && after.result == nil {
             addLog(seat: after.active, "\(names[after.active])'s turn \(roundText(after)).")
@@ -605,8 +615,16 @@ final class GameSession: Identifiable {
 
     func roundText(_ s: GameState) -> String { "(round \((s.turn - 1) / max(1, s.players.count) + 1))" }
 
-    private func addLog(seat: Int, _ text: String) {
-        log.append(LogLine(id: (log.last?.id ?? 0) + 1, seat: seat, text: text))
+    /// A log line for each of `moves` the game made for a player who ran out of time or left.
+    private func addSkips(_ moves: [SeatMove], in view: SeatView) {
+        let d = describer(for: view.state)
+        for m in moves {
+            if let line = d.skipLine(m, recent: view.recent) { addLog(seat: m.seat, line, skipped: true) }
+        }
+    }
+
+    private func addLog(seat: Int, _ text: String, skipped: Bool? = nil) {
+        log.append(LogLine(id: (log.last?.id ?? 0) + 1, seat: seat, text: text, skipped: skipped))
         if log.count > 40 { log.removeFirst(log.count - 40) }
     }
 
