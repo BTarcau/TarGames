@@ -6,6 +6,8 @@ import SwiftUI
 struct FlutterbyRoot: View {
     @State private var model = FlutterbyModel()
     @State private var help = false
+    /// The app was in the background, where the line to the TV dies.
+    @State private var slept = false
     @AppStorage("flutterby-seen-help") private var seenHelp = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -20,7 +22,7 @@ struct FlutterbyRoot: View {
                         FlutterbyTable(model: model, game: game)
                         VStack(alignment: .leading, spacing: 12) {
                             header
-                            FlutterbySidePlayers(model: model, game: game)
+                            if model.tv == nil { FlutterbySidePlayers(model: model, game: game) }   // the TV has the scores
                             if game.isOver { Spacer(minLength: 0) } else { FlutterbyLeft(game: game) }
                             FlutterbyLower(model: model, game: game, side: side)
                         }
@@ -31,7 +33,7 @@ struct FlutterbyRoot: View {
                 } else {
                     VStack(spacing: 10) {
                         header
-                        FlutterbyPlayers(model: model, game: game)
+                        if model.tv == nil { FlutterbyPlayers(model: model, game: game) }
                         FlutterbyTable(model: model, game: game)
                         FlutterbyLower(model: model, game: game)
                     }
@@ -74,21 +76,28 @@ struct FlutterbyRoot: View {
         .sheet(isPresented: $help) { FlutterbyHelp() }
         .sheet(isPresented: Binding(get: { model.showingSetup }, set: { model.showingSetup = $0 })) {
             ScrollView {
-                FlutterbySetupView(model: model, cancel: { model.showingSetup = false })
+                FlutterbySetupView(model: model, cancel: { FlutterbySeat.shared.leave(); model.showingSetup = false })
                     .padding(18)
                     .readingWidth(560)
             }
             .scrollBounceBehavior(.basedOnSize)
             .presentationBackground(Theme.background)
             .tint(Theme.accent)
+            .interactiveDismissDisabled(FlutterbySeat.shared.code != nil)
         }
         .onAppear { model.resume() }
+        .onChange(of: model.tv != nil, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: FlutterbyOnline.shared.wanted) { _, r in if r != nil { model.openWanted() } }
         .onChange(of: model.game == nil, initial: true) { _, none in
             if !none, !seenHelp, !ProcessInfo.processInfo.arguments.contains("-flutterby-moves") { help = true }
             if !none { seenHelp = true }
         }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { model.save() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { model.save() }
+            if phase == .background { slept = true }
+            if phase == .active, slept { slept = false; FlutterbySeat.shared.wake() }
+        }
     }
 
     private var header: some View { FlutterbyHeader(model: model, help: $help) }
@@ -98,6 +107,7 @@ private struct FlutterbyHeader: View {
     let model: FlutterbyModel
     @Binding var help: Bool
     @Environment(\.tgHome) private var home
+    @State private var leaving = false
 
     var body: some View {
         ZStack {
@@ -112,7 +122,7 @@ private struct FlutterbyHeader: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back to TarGames")
                 Spacer()
-                if FlutterbyOnline.shared.isSignedIn, model.game != nil {
+                if FlutterbyOnline.shared.isSignedIn, model.game != nil, model.tv == nil {
                     let waiting = FlutterbyOnline.shared.yourTurns
                     Button { model.setupOnline = true; model.showingSetup = true } label: {
                         Image(systemName: "globe").font(.title3).foregroundStyle(Theme.muted)
@@ -131,8 +141,10 @@ private struct FlutterbyHeader: View {
                     .accessibilityValue(waiting > 0 ? "\(waiting) waiting on you" : "")
                 }
                 Menu {
-                    if model.game != nil {
-                        Button { model.setupOnline = model.online != nil; model.showingSetup = true } label: { Label("New game", systemImage: "plus") }
+                    if model.tv != nil {
+                        Button(role: .destructive) { if model.game?.isOver == true { model.leaveTV() } else { leaving = true } } label: { Label("Leave the TV game", systemImage: "rectangle.portrait.and.arrow.right") }
+                    } else if model.game != nil {
+                        Button { model.setupTV = false; model.setupOnline = model.online != nil; model.showingSetup = true } label: { Label("New game", systemImage: "plus") }
                     }
                     if model.hasPhoneGame {
                         Button { model.backToPhone() } label: { Label("Back to the game on this \(Device.name)", systemImage: Device.isPad ? "ipad" : "iphone") }
@@ -144,6 +156,10 @@ private struct FlutterbyHeader: View {
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Menu")
+                .confirmationDialog("Leave the TV game?", isPresented: $leaving, titleVisibility: .visible) {
+                    Button("Leave", role: .destructive) { model.leaveTV() }
+                    Button("Cancel", role: .cancel) {}
+                } message: { Text("The others go on without you.") }
             }
         }
     }
@@ -566,9 +582,11 @@ private struct FlutterbyLower: View {
                 Button { model.onlineProblem = nil } label: { Text("OK") }.buttonStyle(PaperButtonStyle(kind: .outline))
             }
         } else if let waiting = model.waitingFor {
-            VStack(spacing: 0) {
+            VStack(spacing: 4) {
                 Text(waiting).font(.fell(19)).foregroundStyle(Theme.ink)
-                if let news, game.last?.player != model.online?.localSeat { Text(news).font(.fellItalic(15, .footnote)).foregroundStyle(Theme.muted) }
+                if model.isHost, model.awayPlayer != nil {
+                    Button { model.goOnWithout() } label: { Text("Go on without them") }.buttonStyle(PaperButtonStyle(kind: .outline))
+                } else if let news, game.last?.player != model.localSeat { Text(news).font(.fellItalic(15, .footnote)).foregroundStyle(Theme.muted) }
             }
             .multilineTextAlignment(.center)
         } else if model.personToMove == nil {
@@ -694,7 +712,16 @@ private struct FlutterbyResults: View {
                 }
             }
             HStack(spacing: 10) {
-                if model.online != nil {
+                if let tv = model.tv {
+                    if tv.host == tv.seat, tv.here.filter({ $0 }).count >= 2 {
+                        Button { model.startAgain() } label: { Text("Play again").frame(maxWidth: .infinity) }
+                            .buttonStyle(PaperButtonStyle(kind: .primary))
+                    } else {
+                        Text(tv.host.map { $0 == tv.seat ? "Everyone else has left." : "\(tv.names[$0]) can start another game." } ?? "")
+                            .font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Button { model.leaveTV() } label: { Text("Leave") }.buttonStyle(PaperButtonStyle(kind: .outline))
+                } else if model.online != nil {
                     Button { model.setupOnline = true; model.showingSetup = true } label: { Text("Online games").frame(maxWidth: .infinity) }
                         .buttonStyle(PaperButtonStyle(kind: .primary))
                 } else {
@@ -724,7 +751,8 @@ private struct FlutterbySetupView: View {
     /// On an iPad on its side the welcome and the choices sit beside each other.
     var wide = false
     @State private var setup = FlutterbySetup()
-    @State private var online = false
+    private enum Place { case phone, online, tv }
+    @State private var place = Place.phone
 
     var body: some View {
         let across = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 48)) : AnyLayout(VStackLayout(spacing: 16))
@@ -734,7 +762,7 @@ private struct FlutterbySetupView: View {
         }
         .onAppear {
             setup = model.setup
-            online = model.setupOnline
+            place = model.setupTV || FlutterbySeat.shared.code != nil ? .tv : model.setupOnline ? .online : .phone
             if setup.seats[0].name.isEmpty { setup.seats[0].name = OwnerName.suggestion }
         }
     }
@@ -748,12 +776,20 @@ private struct FlutterbySetupView: View {
                     PaperCloseButton(action: cancel)
                 }
             }
-            Picker("Where to play", selection: $online) {
-                Text("This \(Device.name)").tag(false)
-                Text("Online").tag(true)
+            // at a table on the TV, you leave it before doing anything else
+            if FlutterbySeat.shared.code == nil {
+                Picker("Where to play", selection: $place) {
+                    Text("This \(Device.name)").tag(Place.phone)
+                    Text("Online").tag(Place.online)
+                    Text("TV").tag(Place.tv)
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
-            if online { FlutterbyOnlineSetup(model: model) } else { phone }
+            switch place {
+            case .phone: phone
+            case .online: FlutterbyOnlineSetup(model: model)
+            case .tv: FlutterbyTVSetup(model: model)
+            }
         }
     }
 
@@ -824,6 +860,105 @@ private struct FlutterbySetupView: View {
                 .frame(width: 176)
             }
         }
+    }
+}
+
+// MARK: - On the TV
+
+/// The TV side of New game: type the code on the Apple TV, then wait with the others for the host.
+private struct FlutterbyTVSetup: View {
+    let model: FlutterbyModel
+    @State private var name = ""
+    @State private var code = ""
+    private var seat: FlutterbySeat { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let v = seat.view { table(v) } else { join }
+        }
+        .onAppear { if name.isEmpty { name = OwnerName.suggestion } }
+        .onChange(of: seat.code) { _, now in if now == nil, seat.problem != nil { code = "" } }   // refused
+    }
+
+    private var join: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionLabel(title: "Play on the Apple TV")
+            Text("Open Flutterby on the TV and type the code it shows.")
+                .font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            if seat.code == nil {
+                HStack(spacing: 10) {
+                    TextField("Code", text: $code)
+                        .font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
+                        .keyboardType(.numberPad)
+                        .frame(minHeight: 50)
+                        .onChange(of: code) { _, typed in
+                            let digits = String(typed.filter { "0123456789".contains($0) }.prefix(4))
+                            if digits != typed { code = digits }
+                        }
+                    if let number = Int(code), code.count == 4 {
+                        Button {
+                            OwnerName.remember(name)
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                            seat.join(code: number, name: name)
+                        } label: { Text("Join").padding(.horizontal, 12) }
+                            .buttonStyle(PaperButtonStyle(kind: .primary))
+                    }
+                }
+                Divider().overlay(Theme.line)
+                HStack(spacing: 10) {
+                    Text("Your name").font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.muted)
+                    TextField("Player", text: $name)
+                        .font(.fell(20)).textInputAutocapitalization(.words).autocorrectionDisabled().submitLabel(.done)
+                        .frame(minHeight: 44)
+                        .accessibilityLabel("Your name")
+                }
+            } else {
+                HStack(spacing: 10) {
+                    if seat.problem == nil { ProgressView().controlSize(.small); Text("Looking for the TV…").font(.fell(19)).foregroundStyle(Theme.ink) }
+                    Spacer(minLength: 0)
+                    Button { seat.leave() } label: { Text("Cancel") }.buttonStyle(PaperButtonStyle(kind: .outline))
+                }
+            }
+            if let problem = seat.problem {
+                Text(problem).font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.expired)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .paperPanel()
+    }
+
+    private func table(_ v: FlutterbyTVTable.View) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionLabel(title: "At the TV")
+            ForEach(v.names.indices, id: \.self) { p in
+                HStack(spacing: 10) {
+                    FlutterbyBadge(color: model.tint(p), size: 30)
+                    Text(v.names[p]).font(.fell(20)).foregroundStyle(Theme.ink).lineLimit(1)
+                    if p == v.seat { Text("you").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted) }
+                    Spacer()
+                    if p == v.host { Text("host").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted) }
+                }
+                .frame(minHeight: 40)
+                .opacity(v.here[p] ? 1 : 0.45)
+                .accessibilityElement(children: .combine)
+            }
+            if !seat.connected {
+                Text(seat.problem ?? "Looking for the TV…").font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.expired)
+            } else if !seat.enoughToStart {
+                Text("Waiting for one more player.").font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.muted)
+            } else if !seat.isHost {
+                Text("\(v.host.map { v.names[$0] } ?? "The host") starts the game.").font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.muted)
+            }
+            HStack(spacing: 10) {
+                Button { seat.leave() } label: { Text("Leave") }.buttonStyle(PaperButtonStyle(kind: .outline))
+                if seat.connected, seat.isHost, seat.enoughToStart {
+                    Button { seat.send(.start) } label: { Text("Start the game").frame(maxWidth: .infinity) }
+                        .buttonStyle(PaperButtonStyle(kind: .primary))
+                }
+            }
+        }
+        .paperPanel()
     }
 }
 

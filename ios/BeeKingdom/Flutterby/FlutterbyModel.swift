@@ -73,6 +73,13 @@ final class FlutterbyModel {
     /// The New game sheet opens on its Online side.
     var setupOnline = false
 
+    // On the Apple TV (see FlutterbySeat): the table there, while its game is on this screen. The
+    // TV runs the game; this is one player's tiles, and the table to lay them on.
+    private(set) var tv: FlutterbyTVTable.View?
+    /// The New game sheet opens on its TV side.
+    var setupTV = false
+    private var seat: FlutterbySeat { .shared }
+
     private var thinking = false
     private var fast = false
 
@@ -131,6 +138,7 @@ final class FlutterbyModel {
 
     /// Online: "You", and the others by their Game Center names.
     func name(_ p: Int) -> String {
+        if let tv { return p == tv.seat ? "You" : tv.names.indices.contains(p) ? tv.names[p] : "Player \(p + 1)" }
         guard let r = online else { return setup.name(p) }
         if p == r.localSeat { return "You" }
         if r.participants.indices.contains(p), let n = r.participants[p].name, !n.isEmpty { return n }
@@ -138,6 +146,7 @@ final class FlutterbyModel {
     }
     func tint(_ p: Int) -> Color { FlutterbyColors.players[p % FlutterbyColors.players.count] }
     func isPerson(_ p: Int) -> Bool {
+        if let tv { return p == tv.seat }
         if let r = online { return p == r.localSeat }
         return setup.seats.indices.contains(p) && setup.seats[p].person
     }
@@ -146,12 +155,14 @@ final class FlutterbyModel {
     var personToMove: Int? {
         guard let game, !game.isOver, isPerson(game.turn), !handOver else { return nil }
         if let r = online, !r.isLocalTurn || sending { return nil }
+        if tv != nil, sending || !seat.connected { return nil }
         return game.turn
     }
 
     /// Whose tiles show: the one person here sees theirs all the time; people sharing the phone
     /// only see them on their own turn.
     var holder: Int? {
+        if let tv { return tv.seat }
         if let r = online { return r.localSeat }
         if let me = personToMove { return me }
         return setup.people == 1 ? (0..<setup.count).first(where: isPerson) : nil
@@ -159,10 +170,18 @@ final class FlutterbyModel {
 
     /// Against computers the table shows where a tile can go. Between people, online or sharing
     /// the phone, finding the spaces is part of the game, so nothing gives them away.
-    var hints: Bool { online == nil && setup.people <= 1 }
+    var hints: Bool { online == nil && tv == nil && setup.people <= 1 }
 
-    /// Online, while someone else has the turn: what this phone is waiting for.
+    /// The seat this phone plays from, online or on the TV.
+    var localSeat: Int? { tv?.seat ?? online?.localSeat }
+
+    /// Online or on the TV, while someone else has the turn: what this phone is waiting for.
     var waitingFor: String? {
+        if let tv, let game, !game.isOver, personToMove == nil {
+            if !seat.connected { return seat.problem ?? "Looking for the TV…" }
+            if sending { return "Sending your turn…" }
+            return awayPlayer == nil ? "\(name(game.turn))'s turn" : "\(tv.names[game.turn]) isn't connected."
+        }
         guard let r = online, let game, !game.isOver, personToMove == nil else { return nil }
         if sending { return "Sending your turn…" }
         let p = game.turn
@@ -173,7 +192,7 @@ final class FlutterbyModel {
     /// The tiles to mark as new: the last turn's, or online, everything since your own.
     var newest: Set<FlutterbyCell> {
         guard let game else { return [] }
-        if let me = online?.localSeat {
+        if let me = localSeat {
             let since = game.history.lastIndex { $0.player == me && $0.kind != .skipped }.map { $0 + 1 } ?? 0
             let new = game.history[since...].flatMap(\.placed)
             if !new.isEmpty { return Set(new.map(\.cell)) }
@@ -184,6 +203,7 @@ final class FlutterbyModel {
     // MARK: New game
 
     func newGame(_ new: FlutterbySetup) {
+        seat.leave()
         leaveOnlineView()
         setup = new
         TGStore.set("flutterby-setup", new)
@@ -200,7 +220,7 @@ final class FlutterbyModel {
     }
 
     func save() {
-        guard online == nil, let game else { return }
+        guard online == nil, tv == nil, let game else { return }
         TGStore.set("flutterby-game", Saved(game: game, setup: setup))
     }
 
@@ -209,6 +229,8 @@ final class FlutterbyModel {
     /// The screen is up: play on, and follow this player's online games.
     func resume() {
         runComputers()
+        seat.onChange = { [weak self] v in self?.atTV(v) }
+        if let v = seat.view, v.game != nil { atTV(v) }
         let hub = FlutterbyOnline.shared
         hub.onUpdate = { [weak self] r in self?.received(r) }
         openWanted()
@@ -217,7 +239,8 @@ final class FlutterbyModel {
 
     /// The game whose notification was tapped.
     func openWanted() {
-        guard let r = FlutterbyOnline.shared.wanted else { return }
+        // at the TV, it waits until this player gets up from that table
+        guard tv == nil, let r = FlutterbyOnline.shared.wanted else { return }
         FlutterbyOnline.shared.wanted = nil
         open(r)
     }
@@ -231,6 +254,7 @@ final class FlutterbyModel {
         }
         // the move on its way belongs to the game on screen
         guard !sending else { return }
+        seat.leave()
         if online == nil { save() }
         leaveOnlineView()
         showingSetup = false
@@ -252,6 +276,7 @@ final class FlutterbyModel {
     }
 
     private func leaveOnlineView() {
+        tv = nil
         online = nil
         onlineMatch = nil
         onlineProblem = nil
@@ -260,6 +285,58 @@ final class FlutterbyModel {
         moved = false
         widened = false
         putDown()
+    }
+
+    // MARK: On the TV
+
+    /// The TV sent the table, or with nil, this phone is no longer at it.
+    private func atTV(_ v: FlutterbyTVTable.View?) {
+        if tv != nil || v?.game != nil { sending = false }
+        guard let v, let g = v.game else {
+            // back to the players, waiting for the host to start the next game
+            guard tv != nil else { return }
+            backToPhone()
+            setupTV = true
+            if game != nil { showingSetup = true }
+            return
+        }
+        if tv == nil {
+            if online == nil { save() }
+            leaveOnlineView()
+            showingSetup = false
+            tv = v
+            game = g
+            refresh()
+        } else if let now = game, g.history.count < now.history.count || g.players != now.players || (now.isOver && !g.isOver) {
+            // the next game
+            leaveOnlineView()
+            tv = v
+            game = g
+            refresh()
+        } else {
+            tv = v
+            if g != game {
+                took(g)
+                if personToMove != nil { GlassHaptics.placed() }
+            } else { refresh() }
+        }
+    }
+
+    var isHost: Bool { tv.map { $0.host == $0.seat } ?? false }
+
+    /// On the TV, the player everyone is waiting for, if their phone has gone.
+    var awayPlayer: Int? {
+        guard let tv, let game, !game.isOver, game.turn != tv.seat, tv.here.indices.contains(game.turn), !tv.here[game.turn] else { return nil }
+        return game.turn
+    }
+
+    func goOnWithout() { seat.send(.goOn) }
+    func startAgain() { seat.send(.start) }
+
+    func leaveTV() {
+        seat.leave()
+        backToPhone()
+        openWanted()
     }
 
     /// A game changed in Game Center: if it's the one on screen, show the new turn.
@@ -322,7 +399,7 @@ final class FlutterbyModel {
     // MARK: Your turn
 
     var placements: [FlutterbyPlacement] {
-        guard let hand = personToMove.flatMap({ game?.hands[$0] }) else { return [] }
+        guard let hand = (tv != nil ? holder : personToMove).flatMap({ game?.hands[$0] }) else { return [] }
         return pending.map { FlutterbyPlacement(tile: hand[$0.slot], cell: $0.cell) }
     }
 
@@ -480,6 +557,13 @@ final class FlutterbyModel {
     /// Takes this player's turn, here or in the online game, which is then sent on.
     private func take(_ step: FlutterbyOnlineMatch.Step) -> Bool {
         guard var g = game else { return false }
+        if tv != nil {
+            // the TV deals the new tiles, so this phone waits to hear how the game stands
+            sending = true
+            swapping = nil
+            seat.send(.turn(step, at: g.history.count))
+            return true
+        }
         if online != nil {
             guard var m = onlineMatch, m.take(step, in: &g) else { return false }
             onlineMatch = m
@@ -518,7 +602,7 @@ final class FlutterbyModel {
         let new = g.history.dropFirst(from)
         if let e = new.last(where: { $0.flutterbys > 0 }) ?? new.first {
             if e.flutterbys > 0 {
-                Sound.buzz.play()
+                if tv == nil { Sound.buzz.play() }   // the TV makes the sounds
                 let rows = FlutterbyGame.sixes(made: e.placed, on: g.board)
                 bringIntoView(rows.flatMap { $0 })
                 let flight = lit(Cheer(event: e, rows: rows))
@@ -527,11 +611,11 @@ final class FlutterbyModel {
                     try? await Task.sleep(for: .seconds(FlutterbyFlight.whole))
                     if cheer == flight { withAnimation(.easeOut(duration: 0.3)) { cheer = nil } }
                 }
-            } else if !isPerson(e.player), e.kind == .played { Sound.step.play(volume: 0.7) }
+            } else if tv == nil, !isPerson(e.player), e.kind == .played { Sound.step.play(volume: 0.7) }
         }
         if g.isOver, g.winners.contains(where: isPerson) {
             TGToasts.shared.confetti()
-            Sound.win.play()
+            if tv == nil { Sound.win.play() }
         }
         runComputers()
     }
@@ -540,7 +624,7 @@ final class FlutterbyModel {
     private func refresh() {
         spots = [:]
         guard let game, !game.isOver, isPerson(game.turn) else { handOver = false; frameTable(); return }
-        handOver = online == nil && setup.people > 1 && seen != game.turn
+        handOver = online == nil && tv == nil && setup.people > 1 && seen != game.turn
         if !handOver {
             let hand = game.hands[game.turn], board = game.board, placed = placements
             for slot in hand.indices where !isPending(slot) {
@@ -569,7 +653,7 @@ final class FlutterbyModel {
     }
 
     func runComputers() {
-        guard online == nil, !thinking, let game, !game.isOver, !isPerson(game.turn) else { return }
+        guard online == nil, tv == nil, !thinking, let game, !game.isOver, !isPerson(game.turn) else { return }
         thinking = true
         // let a butterfly finish its flight, and the row its glow
         let level = setup.level, wait = fast ? 50 : cheer != nil ? Int(FlutterbyFlight.whole * 1000) + 200 : 1100

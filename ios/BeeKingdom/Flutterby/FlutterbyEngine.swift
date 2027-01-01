@@ -285,6 +285,15 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
         return true
     }
 
+    /// The game as one player may see it: the other hands and the bag keep only their sizes.
+    func seen(by p: Int) -> FlutterbyGame {
+        var g = self
+        let blank = FlutterbyTile(shape: 0, color: 0)
+        g.bag = bag.map { _ in blank }
+        g.hands = hands.enumerated().map { q, hand in q == p ? hand : hand.map { _ in blank } }
+        return g
+    }
+
     func isOut(_ p: Int) -> Bool { gone?.contains(p) == true }
 
     /// Takes a player out of an online game: their tiles go back in the bag, and they can't win.

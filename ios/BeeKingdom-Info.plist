@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The iPhone app and the Apple TV app find each other by this (Flutterby/FlutterbyWire.swift).
+	     Everything else in Info.plist comes from the build settings. -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_targames._tcp</string>
+	</array>
+</dict>
+</plist>

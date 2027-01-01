@@ -1,0 +1,377 @@
+#if os(tvOS) || DEBUG
+import SwiftUI
+import Network
+
+// Flutterby on the Apple TV: the code to join with, then the scores along the top and the table.
+// The TV runs the game and everyone plays from their own phone or iPad. (Debug builds of the
+// iPhone app can show this screen too, with -flutterby-tv, to test it without an Apple TV.)
+//
+//   -flutterby-tv-code <n>   the code to show, instead of a random one
+//   -flutterby-tv-port <n>   see FlutterbyWire
+//   -flutterby-tv-reset      forget a game that was going on
+
+@MainActor @Observable
+final class FlutterbyTVHost {
+    private(set) var table: FlutterbyTVTable
+    /// The game on the screen: a step behind the table while a butterfly finishes its flight.
+    private(set) var shown: FlutterbyGame?
+    struct Cheer: Equatable {
+        var event: FlutterbyGame.Event
+        var rows: [[FlutterbyCell]]
+        var start = Date()
+    }
+    private(set) var cheer: Cheer?
+    private(set) var problem: String?
+    var onSound: ((_ flutterby: Bool, _ over: Bool) -> Void)?
+
+    private var listener: NWListener?
+    private var lines: [(wire: FlutterbyWire, id: String?)] = []
+    private static let key = "flutterby-tv"
+
+    init() {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-flutterby-tv-reset") { UserDefaults.standard.removeObject(forKey: Self.key) }
+        let saved = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(FlutterbyTVTable.self, from: $0) }
+        if var saved, saved.playing {
+            for s in saved.seats { saved.lost(s.id) }
+            table = saved
+        } else if let i = args.firstIndex(of: "-flutterby-tv-code"), i + 1 < args.count, let code = Int(args[i + 1]) {
+            table = FlutterbyTVTable(code: code)
+        } else {
+            table = FlutterbyTVTable()
+        }
+        shown = table.game
+    }
+
+    // MARK: The network
+
+    func open() {
+        guard listener == nil else { return }
+        do {
+            let l = try FlutterbyNet.testPort.map { try NWListener(using: FlutterbyNet.parameters, on: $0) } ?? NWListener(using: FlutterbyNet.parameters)
+            l.service = NWListener.Service(name: FlutterbyNet.name(code: table.code), type: FlutterbyNet.service)
+            l.stateUpdateHandler = { [weak self, weak l] state in
+                MainActor.assumeIsolated {
+                    guard let self, let l, self.listener === l else { return }
+                    switch state {
+                    case .ready: self.problem = nil
+                    case .waiting, .failed:
+                        self.problem = "Phones can't reach this TV. Check its Wi-Fi."
+                        if case .failed = state {
+                            self.listener = nil
+                            Task { try? await Task.sleep(for: .seconds(3)); self.open() }
+                        }
+                    default: break
+                    }
+                }
+            }
+            l.newConnectionHandler = { [weak self] c in MainActor.assumeIsolated { self?.answer(c) } }
+            listener = l
+            l.start(queue: .main)
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
+    /// The app is put away: tvOS stops the network, so let everyone go. They come back by themselves.
+    func close() {
+        listener?.cancel()
+        listener = nil
+        for l in lines { l.wire.close(); if let id = l.id { table.lost(id) } }
+        lines = []
+        save()
+    }
+
+    /// A fresh table with a new code.
+    func startOver() {
+        for l in lines { l.wire.send(FlutterbyTVTable.Answer.no("The TV started a new table. Join with its new code.")) }
+        let old = lines
+        lines = []
+        Task { try? await Task.sleep(for: .seconds(1)); old.forEach { $0.wire.close() } }
+        listener?.cancel()
+        listener = nil
+        table = FlutterbyTVTable()
+        shown = nil
+        cheer = nil
+        save()
+        open()
+    }
+
+    private func answer(_ c: NWConnection) {
+        let w = FlutterbyWire(c)
+        lines.append((wire: w, id: nil))
+        w.onMessage = { [weak self, weak w] data in if let w { self?.got(data, from: w) } }
+        w.onEnd = { [weak self, weak w] in
+            guard let self, let w, let i = self.lines.firstIndex(where: { $0.wire === w }) else { return }
+            let id = self.lines.remove(at: i).id
+            if let id { self.table.lost(id); self.changed() }
+        }
+        w.open()
+    }
+
+    private func got(_ data: Data, from w: FlutterbyWire) {
+        guard let i = lines.firstIndex(where: { $0.wire === w }),
+              let ask = try? JSONDecoder().decode(FlutterbyTVTable.Ask.self, from: data) else { return }
+        if case .join(let id, let name, let code, let version) = ask {
+            if let why = table.join(id: id, name: name, code: code, version: version) {
+                w.send(FlutterbyTVTable.Answer.no(why))
+                return
+            }
+            lines[i].id = id
+            // the phone came back on a new line before the old one was missed
+            for old in lines where old.id == id && old.wire !== w { old.wire.close() }
+            lines.removeAll { $0.id == id && $0.wire !== w }
+        } else if let id = lines[i].id {
+            table.take(ask, from: id)
+            if case .leave = ask { lines.remove(at: i).wire.close() }
+        }
+        changed()
+    }
+
+    /// Everyone gets the table as they may see it, and the TV shows it.
+    private func changed() {
+        for l in lines { if let id = l.id, let v = table.view(for: id) { l.wire.send(FlutterbyTVTable.Answer.table(v)) } }
+        save()
+        show()
+    }
+
+    private func save() { UserDefaults.standard.set(try? JSONEncoder().encode(table), forKey: Self.key) }
+
+    // MARK: The screen
+
+    private func show() {
+        guard cheer == nil, table.game != shown else { return }
+        let before = shown, now = table.game
+        withAnimation(.spring(duration: 0.5)) { shown = now }
+        guard let before, let now, now.history.count > before.history.count else { return }
+        let new = now.history[before.history.count...]
+        let six = new.last { $0.flutterbys > 0 }
+        if new.contains(where: { $0.kind == .played }) { onSound?(six != nil, now.isOver) }
+        guard let six else { return }
+        let c = Cheer(event: six, rows: FlutterbyGame.sixes(made: six.placed, on: now.board))
+        withAnimation(.spring(duration: 0.4, bounce: 0.3)) { cheer = c }
+        Task {
+            try? await Task.sleep(for: .seconds(FlutterbyFlight.whole))
+            guard cheer == c else { return }
+            withAnimation(.easeOut(duration: 0.3)) { cheer = nil }
+            show()
+        }
+    }
+}
+
+struct FlutterbyTVScreen: View {
+    @State private var host = FlutterbyTVHost()
+    @State private var asking = false
+    var onSound: ((Bool, Bool) -> Void)?
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        GeometryReader { box in
+            // laid out for a 1920 by 1080 TV, less its edges
+            let s = box.size.width / 1760
+            Group {
+                if let game = host.shown { playing(game, s) } else { lobby(s) }
+            }
+            .frame(width: box.size.width, height: box.size.height)
+        }
+        #if !os(tvOS)
+        .padding(40)   // a TV keeps its own edges clear
+        #endif
+        .background(Theme.background.ignoresSafeArea())
+        .onAppear { host.onSound = onSound; host.open(); UIApplication.shared.isIdleTimerDisabled = true }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { host.open() } else if phase == .background { host.close() }
+        }
+        #if os(tvOS)
+        // the one thing the remote does: Play/Pause clears the table
+        .focusable()
+        .focusEffectDisabled()
+        .onPlayPauseCommand { asking = true }
+        #endif
+        .confirmationDialog("Start a new table?", isPresented: $asking, titleVisibility: .visible) {
+            Button("New table", role: .destructive) { host.startOver() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("This ends the game here. Everyone joins again with a new code.") }
+    }
+
+    // MARK: Before the game
+
+    private func lobby(_ s: CGFloat) -> some View {
+        HStack(spacing: 90 * s) {
+            VStack(spacing: 20 * s) {
+                FlutterbyFlutter(color: FlutterbyColors.fills[1], size: 430 * s)
+                Text("Flutterby").font(.custom(Fell.smallCaps, fixedSize: 110 * s)).foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 30 * s) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Join with this code").font(.custom(Fell.italic, fixedSize: 44 * s)).foregroundStyle(Theme.muted)
+                    Text(String(host.table.code)).font(.system(size: 210 * s, weight: .bold, design: .rounded)).monospacedDigit()
+                        .tracking(14 * s).foregroundStyle(Theme.accent)
+                        .accessibilityLabel(String(host.table.code).map(String.init).joined(separator: " "))
+                    Text("On each phone: TarGames, Flutterby, then TV.").font(.custom(Fell.roman, fixedSize: 38 * s)).foregroundStyle(Theme.ink)
+                }
+                VStack(spacing: 14 * s) {
+                    ForEach(0..<FlutterbyTVTable.most, id: \.self) { seat($0, s) }
+                }
+                Text(host.problem ?? call).font(.custom(Fell.italic, fixedSize: 38 * s))
+                    .foregroundStyle(host.problem == nil ? Theme.muted : Theme.expired)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(width: 860 * s, alignment: .leading)
+        }
+    }
+
+    private func seat(_ p: Int, _ s: CGFloat) -> some View {
+        let who = host.table.seats.indices.contains(p) ? host.table.seats[p] : nil
+        let shape = RoundedRectangle(cornerRadius: 22 * s, style: .continuous)
+        return HStack(spacing: 20 * s) {
+            if let who {
+                FlutterbyBadge(color: FlutterbyColors.players[p], size: 62 * s)
+                Text(who.name).font(.custom(Fell.roman, fixedSize: 46 * s)).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer()
+                if p == host.table.host { Text("host").font(.custom(Fell.italic, fixedSize: 36 * s)).foregroundStyle(Theme.muted) }
+            } else { Spacer() }
+        }
+        .padding(.horizontal, 22 * s)
+        .frame(height: 86 * s)
+        .background(Theme.panel.opacity(who == nil ? 0.4 : 1), in: shape)
+        .overlay(shape.strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 2 * s, dash: who == nil ? [10 * s, 8 * s] : [])))
+        .opacity(who?.here == false ? 0.45 : 1)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var call: String {
+        guard let h = host.table.host else { return "The first to join is the host." }
+        let name = host.table.seats[h].name
+        return host.table.canStart ? "\(name) starts the game when everyone is in." : "Waiting for one more player."
+    }
+
+    // MARK: The game
+
+    private func playing(_ game: FlutterbyGame, _ s: CGFloat) -> some View {
+        VStack(spacing: 22 * s) {
+            HStack(spacing: 20 * s) {
+                ForEach(0..<game.players, id: \.self) { score($0, game, s) }
+                VStack(spacing: -4 * s) {
+                    Text("\(game.bag.count)").font(.system(size: 46 * s, weight: .medium, design: .serif)).monospacedDigit().foregroundStyle(Theme.ink)
+                        .contentTransition(.numericText(value: Double(game.bag.count)))
+                    Text("in bag").font(.custom(Fell.italic, fixedSize: 30 * s)).foregroundStyle(Theme.muted)
+                }
+                .fixedSize()
+                .padding(.horizontal, 10 * s)
+                .accessibilityElement(children: .combine)
+            }
+            .frame(height: 124 * s)
+            GeometryReader { box in board(game, box.size, s) }
+        }
+    }
+
+    private func name(_ p: Int) -> String { host.table.seats.indices.contains(p) ? host.table.seats[p].name : "Player \(p + 1)" }
+
+    private func score(_ p: Int, _ game: FlutterbyGame, _ s: CGFloat) -> some View {
+        let now = !game.isOver && game.turn == p, won = game.winners.contains(p)
+        let tint = FlutterbyColors.players[p % 4]
+        let shape = RoundedRectangle(cornerRadius: 26 * s, style: .continuous)
+        let away = !game.isOver && !game.isOut(p) && host.table.seats.indices.contains(p) && !host.table.seats[p].here
+        return HStack(spacing: 16 * s) {
+            FlutterbyBadge(color: tint, size: 74 * s)
+            VStack(alignment: .leading, spacing: -4 * s) {
+                Text(name(p)).font(.custom(Fell.roman, fixedSize: 40 * s)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
+                if away || game.isOut(p) {
+                    Text(away ? "Not connected" : "Left").font(.custom(Fell.italic, fixedSize: 28 * s)).foregroundStyle(away ? Theme.expired : Theme.muted).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            // plain numerals: the old type's 0 reads as an o across a room
+            Text("\(game.scores[p])").font(.system(size: 74 * s, weight: .semibold, design: .serif)).monospacedDigit().foregroundStyle(Theme.ink).fixedSize()
+                .contentTransition(.numericText(value: Double(game.scores[p])))
+        }
+        .padding(.horizontal, 20 * s)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(won ? Theme.honey.opacity(0.55) : Theme.panel, in: shape)
+        .overlay(shape.strokeBorder(now || won ? tint : Theme.line, lineWidth: (now || won ? 7 : 2) * s))
+        .opacity(game.isOut(p) ? 0.45 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name(p)), \(game.scores[p]) points\(now ? ", playing now" : "")\(away ? ", not connected" : "")")
+    }
+
+    /// The whole table, as big as fits.
+    private func board(_ game: FlutterbyGame, _ size: CGSize, _ s: CGFloat) -> some View {
+        let xs = game.table.map(\.cell.x), ys = game.table.map(\.cell.y)
+        let (x0, x1, y0, y1) = (xs.min() ?? 0, xs.max() ?? 0, ys.min() ?? 0, ys.max() ?? 0)
+        // at the end the table makes room for who won, under it
+        let high = size.height - (game.isOver && host.cheer == nil ? 190 * s : 0)
+        let cell = min(116 * s, size.width / (CGFloat(x1 - x0) + 2), high / (CGFloat(y1 - y0) + 2))
+        func spot(_ c: FlutterbyCell) -> CGPoint {
+            CGPoint(x: size.width / 2 + (CGFloat(c.x) - CGFloat(x0 + x1) / 2) * cell, y: high / 2 + (CGFloat(c.y) - CGFloat(y0 + y1) / 2) * cell)
+        }
+        let newest = Set((game.history.last { $0.kind == .played }?.placed ?? []).map(\.cell))
+        let paths = (host.cheer?.rows ?? []).map { (row: $0, path: FlutterbyFlight.path(over: $0.map(spot), in: size)) }
+        func lights(_ c: FlutterbyCell) -> Date? {
+            guard let start = host.cheer?.start else { return nil }
+            return paths.filter { $0.row.contains(c) }.map { start.addingTimeInterval($0.path.reaches(spot(c))) }.min()
+        }
+        let frame = RoundedRectangle(cornerRadius: 30 * s, style: .continuous)
+        return ZStack {
+            Theme.panel
+            if game.table.isEmpty {
+                FlutterbyFlutter(color: FlutterbyColors.fills[1], size: 420 * s, beats: 0.35)
+            }
+            ForEach(game.table, id: \.cell) { p in
+                let at = lights(p.cell)
+                FlutterbyTableTile(tile: p.tile, size: cell * 0.95, mark: newest.contains(p.cell) ? .newest : .none, lights: at)
+                    .position(spot(p.cell))
+                    .zIndex(at == nil ? 0 : 1)
+                    .transition(.scale(scale: 1.5).combined(with: .opacity))
+            }
+            if let c = host.cheer {
+                ForEach(paths.indices, id: \.self) { k in
+                    FlutterbyFlight(color: FlutterbyColors.players[c.event.player % 4], start: c.start, path: paths[k].path, size: max(150 * s, cell * 1.5))
+                }
+            }
+        }
+        .clipShape(frame)
+        .overlay(frame.strokeBorder(Theme.line, lineWidth: 2 * s))
+        .overlay(alignment: bannerAtBottom(spot, size) ? .bottom : .top) { banner(game, s).padding(26 * s) }
+    }
+
+    /// The banner keeps off the finished row.
+    private func bannerAtBottom(_ spot: (FlutterbyCell) -> CGPoint, _ size: CGSize) -> Bool {
+        let ys = (host.cheer?.rows ?? []).flatMap { $0 }.map { spot($0).y }
+        guard let top = ys.min(), let bottom = ys.max() else { return true }
+        return top < size.height - bottom
+    }
+
+    @ViewBuilder private func banner(_ game: FlutterbyGame, _ s: CGFloat) -> some View {
+        if let e = host.cheer?.event {
+            words(e.flutterbys > 1 ? "\(e.flutterbys) flutterbys!" : "Flutterby!", "\(name(e.player)): \(e.points) points", s)
+        } else if game.isOver {
+            let w = game.winners.map(name)
+            words(w.count > 1 ? "A tie: " + ListFormatter.localizedString(byJoining: w) : "\(w.first ?? "Nobody") wins!",
+                  host.table.host.map { host.table.canStart ? "\(name($0)) can start another game." : "Join with \(String(host.table.code)) to play again." } ?? "Join with \(String(host.table.code)) to play again.", s)
+        } else if let gone = host.table.seats.indices.first(where: { !host.table.seats[$0].here && $0 < game.players && !game.isOut($0) }) {
+            (Text("\(name(gone))'s device isn't connected. The code is  ").font(.custom(Fell.italic, fixedSize: 36 * s))
+                + Text(String(host.table.code)).font(.system(size: 36 * s, weight: .bold, design: .rounded)))
+                .foregroundStyle(Theme.Card.ink)
+                .padding(.horizontal, 30 * s).padding(.vertical, 12 * s)
+                .background(Theme.Card.honey, in: Capsule())
+        }
+    }
+
+    private func words(_ title: String, _ text: String, _ s: CGFloat) -> some View {
+        VStack(spacing: 2 * s) {
+            Text(title).font(.custom(Fell.smallCaps, fixedSize: 76 * s))
+            Text(text).font(.custom(Fell.italic, fixedSize: 40 * s))
+        }
+        .foregroundStyle(Theme.Card.ink)
+        .padding(.horizontal, 50 * s).padding(.vertical, 20 * s)
+        .background(Theme.Card.honey, in: RoundedRectangle(cornerRadius: 36 * s, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 36 * s, style: .continuous).strokeBorder(Theme.Card.honeyLine, lineWidth: 4 * s))
+        .shadow(color: .black.opacity(0.25), radius: 20 * s, y: 8 * s)
+        .transition(.scale(scale: 0.6).combined(with: .opacity))
+        .accessibilityElement(children: .combine)
+    }
+}
+#endif

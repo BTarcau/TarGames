@@ -190,4 +190,65 @@ for n in 0..<(part == nil || part == "online" ? 24 : 0) {
 check(biggest < 60_000, "online: a whole game fits in a Game Center match")
 if part == nil || part == "online" { print("24 online games: \(timeouts) turns ran out, \(quits) players left; the biggest match \(biggest / 1000) KB") }
 
+// On the TV: who may sit, start and play, and what each phone gets to see
+if part == nil || part == "online" {
+    typealias Table = FlutterbyTVTable
+    func seated(_ names: [String]) -> Table {
+        var t = Table(code: 4321)
+        for n in names { check(t.join(id: n, name: n, code: 4321, version: Table.version) == nil, "tv: \(n) sits down") }
+        return t
+    }
+    var t = seated(["A"])
+    check(t.join(id: "x", name: "x", code: 1111, version: Table.version) != nil, "tv: the wrong code is refused")
+    check(t.join(id: "x", name: "x", code: 4321, version: Table.version + 1) != nil, "tv: another version is refused")
+    check(!t.take(.start, from: "A"), "tv: nobody plays alone")
+    t = seated(["A", "B", "C", "D"])
+    check(t.join(id: "E", name: "E", code: 4321, version: Table.version) != nil, "tv: a fifth is refused")
+    check(t.host == 0 && !t.take(.start, from: "B") && t.take(.start, from: "A") && t.game?.players == 4, "tv: only the host starts")
+    check(t.join(id: "E", name: "E", code: 4321, version: Table.version) != nil, "tv: nobody new joins a game going on")
+    // a phone sees its own hand and nothing else it shouldn't
+    let real = t.game!, mine = t.view(for: "B")!.game!
+    check(mine.hands[1] == real.hands[1] && mine.bag.count == real.bag.count, "tv: you see your hand")
+    check(Set(mine.bag).count == 1 && [0, 2, 3].allSatisfy { Set(mine.hands[$0]).count == 1 && mine.hands[$0].count == real.hands[$0].count }, "tv: the other hands and the bag are blank")
+    check(t.view(for: "nobody") == nil, "tv: a stranger sees nothing")
+    // dropping off and coming back
+    t.lost("A")
+    check(t.host == 1, "tv: the next player hosts while the host is gone")
+    check(t.join(id: "A", name: "New", code: 4321, version: Table.version) == nil && t.host == 0 && t.seats[0].name == "A", "tv: a seat is kept")
+    check(!t.take(.goOn, from: "A") && !t.take(.goOn, from: "B"), "tv: nobody who's here is put out")
+    // whole games, from what each phone sees, with players dropping off, leaving and playing again
+    for n in 0..<12 {
+        var r = Seeded(s: 5000 + UInt64(n))
+        let ids = Array(["A", "B", "C", "D"].prefix(2 + n % 3))
+        var t = seated(ids)
+        check(t.take(.start, from: "A"), "tv \(n): starts")
+        var turns = 0
+        while t.playing, turns < 400 {
+            turns += 1
+            let id = ids[t.game!.turn], other = ids[(t.game!.turn + 1) % ids.count]
+            guard let g = t.view(for: id)?.game, let move = FlutterbyBot.choose(in: g, level: .easy, using: &r) else { check(false, "tv \(n): has a move"); break }
+            let step: FlutterbyOnlineMatch.Step = switch move { case .play(let p): .play(p); case .swap(let s): .swap(s) }
+            check(!t.take(.turn(step, at: g.history.count), from: other), "tv \(n): not out of turn")
+            if turns == 9, ids.count > 2 {
+                t.lost(id)
+                check(t.take(.goOn, from: ids[t.host!]) && t.game!.isOut(ids.firstIndex(of: id)!), "tv \(n): goes on without a lost player")
+            } else if turns == 14, ids.count > 3 {
+                check(t.take(.leave, from: id), "tv \(n): leaves")
+            } else {
+                check(t.take(.turn(step, at: g.history.count), from: id), "tv \(n): a legal turn")
+                check(!t.take(.turn(step, at: g.history.count), from: id), "tv \(n): a turn sent twice counts once")
+            }
+            check(t.game!.table.count + t.game!.bag.count + t.game!.hands.joined().count == 108, "tv \(n): no tile lost")
+            check((try? JSONDecoder().decode(Table.self, from: JSONEncoder().encode(t))) == t, "tv \(n): saves")
+        }
+        check(t.game!.isOver, "tv \(n): ends")
+        if n % 2 == 0 {
+            check(t.take(.start, from: ids[t.host!]) && t.playing && t.game!.players == t.seats.count, "tv \(n): plays again")
+        } else if t.seats.count < 4 {
+            check(t.join(id: "New", name: "", code: 4321, version: Table.version) == nil && t.game == nil && t.view(for: "New")!.seat == t.seats.count - 1, "tv \(n): someone new after the game waits with the rest")
+        }
+    }
+    print("12 games on the TV")
+}
+
 if failures > 0 { print("\(failures) FAILED"); exit(1) }
