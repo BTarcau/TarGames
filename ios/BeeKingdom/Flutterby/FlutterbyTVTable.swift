@@ -36,7 +36,14 @@ struct FlutterbyTVTable: Codable, Equatable, Sendable {
         var laid: [FlutterbyPlacement] = []
         /// It was just let go where it doesn't fit.
         var refused = false
+        /// How far the player has zoomed in, 1 being the whole table, and the place in the middle.
+        /// Nil when they haven't, and from phones that can't.
+        var zoom: Double?
+        var midX: Double?, midY: Double?
     }
+
+    /// As far as a player can zoom in.
+    static let closest = 4.0
 
     /// What the TV sends back.
     enum Answer: Codable, Sendable {
@@ -113,7 +120,8 @@ struct FlutterbyTVTable: Codable, Equatable, Sendable {
     /// Whether the TV should show this: it's from the player whose turn it is, with their own tiles.
     func shows(_ m: Moving, from id: String) -> Bool {
         guard playing, let game, let me = seat(of: id), game.turn == me, seats[me].here, game.history.count == m.at,
-              abs(m.x) < 1000, abs(m.y) < 1000 else { return false }
+              abs(m.x) < 1000, abs(m.y) < 1000,
+              (1...Self.closest).contains(m.zoom ?? 1), abs(m.midX ?? 0) < 1000, abs(m.midY ?? 0) < 1000 else { return false }
         var hand = game.hands[me]
         for t in m.laid.map(\.tile) + (m.tile.map { [$0] } ?? []) {
             guard let i = hand.firstIndex(of: t) else { return false }

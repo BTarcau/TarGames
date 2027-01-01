@@ -140,7 +140,7 @@ final class FlutterbyTVHost {
     /// Everyone gets the table as they may see it, and the TV shows it.
     private func changed() {
         // the turn is over, or its player's phone has gone
-        if let l = live, let g = table.game, l.at != g.history.count || g.isOver || !table.seats[g.turn].here { live = nil }
+        if let l = live, let g = table.game, l.at != g.history.count || g.isOver || !table.seats[g.turn].here { withAnimation(.spring(duration: 0.5)) { live = nil } }
         if table.game == nil { live = nil }
         for l in lines { if let id = l.id, let v = table.view(for: id) { l.wire.send(FlutterbyTVTable.Answer.table(v)) } }
         save()
@@ -360,7 +360,7 @@ struct FlutterbyTVScreen: View {
         .accessibilityLabel("\(name(p)), \(game.scores[p]) points\(now ? ", playing now" : "")\(away ? ", not connected" : "")")
     }
 
-    /// The whole table, as big as fits.
+    /// The whole table, as big as fits, or closer if the player whose turn it is has zoomed in.
     private func board(_ game: FlutterbyGame, _ size: CGSize, _ s: CGFloat) -> some View {
         // (the table can be a step behind while a butterfly flies)
         let live = host.live.flatMap { $0.at == game.history.count ? $0 : nil }
@@ -369,9 +369,21 @@ struct FlutterbyTVScreen: View {
         let (x0, x1, y0, y1) = (xs.min() ?? 0, xs.max() ?? 0, ys.min() ?? 0, ys.max() ?? 0)
         let high = size.height
         // one empty cell all round, to move a tile into
-        let cell = min(116 * s, size.width / (CGFloat(x1 - x0) + 3.2), high / (CGFloat(y1 - y0) + 3.2))
+        let whole = min(116 * s, size.width / (CGFloat(x1 - x0) + 3.2), high / (CGFloat(y1 - y0) + 3.2))
+        let cell = min(whole * (live?.zoom ?? 1), max(whole, 260 * s))
+        /// The middle of the picture: where the player looks, without needless empty space, and
+        /// always with the tile they're moving in it (a phone's pad isn't the shape of a TV).
+        func middle(_ want: Double?, _ low: Int, _ high: Int, _ tile: Double?, _ room: CGFloat) -> CGFloat {
+            let half = room / cell / 2, lo = CGFloat(low) - 1.6 + half, hi = CGFloat(high) + 1.6 - half
+            guard let want, lo < hi else { return CGFloat(low + high) / 2 }
+            let m = min(hi, max(lo, want))
+            guard let tile, half > 0.6 else { return m }
+            return min(tile + half - 0.6, max(tile - half + 0.6, m))
+        }
+        let moving = live?.tile == nil ? nil : live
+        let midX = middle(live?.midX, x0, x1, moving?.x, size.width), midY = middle(live?.midY, y0, y1, moving?.y, high)
         func place(_ x: Double, _ y: Double) -> CGPoint {
-            CGPoint(x: size.width / 2 + (x - CGFloat(x0 + x1) / 2) * cell, y: high / 2 + (y - CGFloat(y0 + y1) / 2) * cell)
+            CGPoint(x: size.width / 2 + (x - midX) * cell, y: high / 2 + (y - midY) * cell)
         }
         func spot(_ c: FlutterbyCell) -> CGPoint { place(Double(c.x), Double(c.y)) }
         // the space the moving tile would land on; the first tile of all always goes in the middle
@@ -440,12 +452,6 @@ struct FlutterbyTVScreen: View {
         } else if host.live?.refused == true {
             Text("It doesn't fit there").font(.custom(Fell.italic, fixedSize: 44 * s)).foregroundStyle(Theme.Card.ink)
                 .padding(.horizontal, 34 * s).padding(.vertical, 12 * s)
-                .background(Theme.Card.honey, in: Capsule())
-        } else if !game.isOver, let gone = host.table.seats.indices.first(where: { !host.table.seats[$0].here && $0 < game.players && !game.isOut($0) }) {
-            (Text("\(name(gone))'s device isn't connected. The code is  ").font(.custom(Fell.italic, fixedSize: 36 * s))
-                + Text(String(host.table.code)).font(.system(size: 36 * s, weight: .bold, design: .rounded)))
-                .foregroundStyle(Theme.Card.ink)
-                .padding(.horizontal, 30 * s).padding(.vertical, 12 * s)
                 .background(Theme.Card.honey, in: Capsule())
         }
     }

@@ -259,6 +259,11 @@ if part == nil || part == "online" {
         check(!t.shows(Moving(at: 0, tile: hand[0]), from: other) || real.hands[(real.turn + 1) % 4].isEmpty, "tv: not out of turn")
         check(!t.shows(Moving(at: 1, tile: hand[0]), from: who), "tv: not from another turn")
         check(!t.shows(Moving(at: 0, tile: hand[0], x: .infinity), from: who), "tv: not off the end of the world")
+        check(t.shows(Moving(at: 0, zoom: 2.5, midX: 3, midY: -1), from: who), "tv: zoomed in, with no tile in hand")
+        check(!t.shows(Moving(at: 0, zoom: 2.5, midX: 3, midY: -1), from: other), "tv: only the player whose turn it is zooms")
+        check(!t.shows(Moving(at: 0, zoom: 40), from: who) && !t.shows(Moving(at: 0, zoom: 0), from: who) && !t.shows(Moving(at: 0, zoom: 2, midX: 5000), from: who), "tv: not too close or far away")
+        // phones on build 27 don't say how far they've zoomed
+        check((try? JSONDecoder().decode(Moving.self, from: Data(#"{"at":0,"x":1,"y":2,"laid":[],"refused":false}"#.utf8))) == Moving(at: 0, x: 1, y: 2), "tv: a phone that can't zoom is understood")
         let held = FlutterbyTile.full.first { !hand.contains($0) }!
         check(!t.shows(Moving(at: 0, tile: held), from: who), "tv: not a tile they don't hold")
         check(!t.shows(Moving(at: 0, laid: [first, FlutterbyPlacement(tile: hand[1], cell: FlutterbyCell(5, 5))]), from: who), "tv: not tiles laid against the rules")

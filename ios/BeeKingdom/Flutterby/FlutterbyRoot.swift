@@ -519,6 +519,11 @@ private struct FlutterbyTable: View {
 private struct FlutterbyPad: View {
     let model: FlutterbyModel
     @GestureState private var held = false
+    @GestureState private var zooming = false
+    @State private var zoomStart: (zoom: CGFloat, middle: CGPoint)?
+    @State private var panStart: (middle: CGPoint, gone: CGSize)?
+    /// Two fingers have been down: the one left behind doesn't move anything.
+    @State private var pinched = false
     @State private var bright = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -546,10 +551,38 @@ private struct FlutterbyPad: View {
         .gesture(
             DragGesture(minimumDistance: 6, coordinateSpace: .global)
                 .updating($held) { _, held, _ in held = true }
-                .onChanged { model.padDragged(to: $0.location) }
-                .onEnded { _ in model.padDropped() }
+                .onChanged { v in
+                    guard !pinched else { return }
+                    guard panStart != nil || model.padPans else { model.padDragged(to: v.location); return }
+                    let start = panStart ?? (model.middle, v.translation)
+                    panStart = start
+                    model.padPanned(from: start.middle, by: CGSize(width: v.translation.width - start.gone.width, height: v.translation.height - start.gone.height))
+                }
+                .onEnded { _ in if !pinched { model.padDropped() } }
         )
-        .onChange(of: held) { _, now in if !now { model.padCancelled() } }
+        .simultaneousGesture(
+            MagnifyGesture()
+                .updating($zooming) { _, on, _ in on = true }
+                .onChanged { v in
+                    if zoomStart == nil { model.padPinched() }
+                    pinched = true
+                    let start = zoomStart ?? (model.padZoom, model.middle)
+                    zoomStart = start
+                    model.padZoomed(from: start, by: v.magnification, at: v.startLocation)
+                }
+        )
+        .simultaneousGesture(SpatialTapGesture().onEnded { model.padTapped(at: $0.location) })
+        .onChange(of: held) { _, now in
+            guard !now else { return }
+            model.padCancelled()
+            panStart = nil
+            if !zooming { pinched = false }
+        }
+        .onChange(of: zooming) { _, now in
+            guard !now else { return }
+            zoomStart = nil
+            if !held { pinched = false }
+        }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.tableFrame = $0 }
         .clipShape(frame)
         .overlay(frame.strokeBorder(mine ? tint : Theme.line, lineWidth: mine ? 3 : 1))
@@ -1238,7 +1271,7 @@ private struct FlutterbyHelp: View {
                 rule("Who goes first", "Whoever was dealt the most tiles of one color. If that's more than one of you, it's picked at random. Online, whoever started the game goes first.")
                 rule("Your turn", "Lay as many tiles as you like in one straight line, touching what's there. Tap a tile and then a space, or drag it. Or swap tiles instead.")
                 rule("Where a tile fits", "Against the computers, the spaces it can go glow. With other people, you find them yourself.")
-                rule("On the TV", "The table is on the TV and your tiles are here. Drag a tile up onto the blank space, watch it move on the TV, and let go where it fits. Tap a faded tile to take it back.")
+                rule("On the TV", "The table is on the TV and your tiles are here. Drag a tile up onto the blank space, watch it move on the TV, and let go where it fits. Or pick a tile and tap the space. Pinch to zoom the TV in, and with no tile picked, drag to look around. It goes back when your turn is done. Tap a faded tile to take it back.")
                 rule("Points", "Every line you make or add to scores one point a tile. A tile in two lines counts in both.")
                 rule("Flutterby", "Six in a row scores 12. Then you can go on: lay more tiles right beside that row, and the lines they make score too.") {
                     FlutterbyRow(tiles: FlutterbyShape.allCases.map { T($0, 1) })

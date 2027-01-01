@@ -94,6 +94,13 @@ final class FlutterbyModel {
     private var thinking = false
     private var fast = false
 
+    /// How far the player has zoomed the TV in from the pad, and the turn they did it on: it goes
+    /// back to the whole table when the turn is over.
+    private(set) var padZoom: CGFloat = 1
+    private var padTurn = 0
+    /// Where a tap on the pad put a tile that doesn't fit, so the TV can show it there.
+    private var missed: (slot: Int, at: CGPoint)?
+
     // The view of the table: the cell in the middle, and how big a cell is.
     private(set) var middle = CGPoint.zero
     private(set) var cell: CGFloat = 52
@@ -307,6 +314,7 @@ final class FlutterbyModel {
         cheer = nil
         moved = false
         widened = false
+        padZoom = 1
         putDown()
     }
 
@@ -363,9 +371,16 @@ final class FlutterbyModel {
     /// space outside the tiles, where the TV's picture ends too.
     private var hover: CGPoint? {
         guard tv != nil, let d = drag, tableFrame.contains(d.at) else { return nil }
+        return onTable(CGPoint(x: d.at.x - tableFrame.minX, y: d.at.y - tableFrame.minY))
+    }
+
+    /// The place on the table, counted in cells, that a point on the pad stands for.
+    private func onTable(_ p: CGPoint) -> CGPoint {
+        inBounds(CGPoint(x: (p.x - tableFrame.width / 2) / cell + middle.x, y: (p.y - tableFrame.height / 2) / cell + middle.y))
+    }
+    private func inBounds(_ p: CGPoint) -> CGPoint {
         let b = bounds
-        return CGPoint(x: min(b.maxX, max(b.minX, (d.at.x - tableFrame.midX) / cell + middle.x)),
-                       y: min(b.maxY, max(b.minY, (d.at.y - tableFrame.midY) / cell + middle.y)))
+        return CGPoint(x: min(b.maxX, max(b.minX, p.x)), y: min(b.maxY, max(b.minY, p.y)))
     }
 
     /// The tile is on the pad, so it's the TV that shows it.
@@ -374,9 +389,12 @@ final class FlutterbyModel {
     /// What the TV should show of this player's turn.
     var moving: FlutterbyTVTable.Moving? {
         guard tv != nil, let me = personToMove, let game else { return nil }
-        let at = hover
-        return FlutterbyTVTable.Moving(at: game.history.count, tile: at == nil ? nil : drag.map { game.hands[me][$0.slot] },
-                                       x: Double(at?.x ?? 0), y: Double(at?.y ?? 0), laid: placements, refused: refused)
+        let miss = refused && drag == nil && missed?.slot == selected ? missed : nil
+        let at = hover ?? miss?.at, slot = drag?.slot ?? miss?.slot
+        let near = padZoom > 1
+        return FlutterbyTVTable.Moving(at: game.history.count, tile: at == nil ? nil : slot.map { game.hands[me][$0] },
+                                       x: Double(at?.x ?? 0), y: Double(at?.y ?? 0), laid: placements, refused: refused,
+                                       zoom: near ? Double(padZoom) : nil, midX: near ? Double(middle.x) : nil, midY: near ? Double(middle.y) : nil)
     }
     private var told: FlutterbyTVTable.Moving?
     private var telling = false
@@ -401,6 +419,41 @@ final class FlutterbyModel {
     }
     func padDropped() { if let d = drag { dropped(d.slot) } }
     func padCancelled() { if let d = drag { dragCancelled(d.slot) } }
+
+    /// A tap on the pad: lays the tile that's picked up there, or takes back one laid this turn.
+    func padTapped(at point: CGPoint) {
+        guard personToMove != nil, swapping == nil else { return }
+        let at = onTable(point), c = FlutterbyCell(Int(at.x.rounded()), Int(at.y.rounded()))
+        if let slot = selected, !bare, spots[slot]?.contains(c) != true {
+            missed = (slot, at)
+            doesNotFit()
+        } else { tap(cell: c) }
+    }
+
+    /// A second finger came down: the tile the first one was moving stays picked up.
+    func padPinched() {
+        if let d = drag { drag = nil; selected = d.slot }
+    }
+
+    /// Zooms the TV, keeping the place between the fingers (`point`, on the pad) where it is.
+    func padZoomed(from start: (zoom: CGFloat, middle: CGPoint), by scale: CGFloat, at point: CGPoint) {
+        guard personToMove != nil, let game else { return }
+        let whole = cell / padZoom
+        let zoom = min(FlutterbyTVTable.closest, max(1, start.zoom * scale))
+        padZoom = zoom < 1.03 ? 1 : zoom
+        padTurn = game.history.count
+        guard padZoom > 1 else { frameTable(); return }
+        cell = whole * padZoom
+        let off = CGPoint(x: point.x - tableFrame.width / 2, y: point.y - tableFrame.height / 2)
+        let before = whole * start.zoom
+        middle = inBounds(CGPoint(x: start.middle.x + off.x / before - off.x / cell, y: start.middle.y + off.y / before - off.y / cell))
+    }
+
+    /// Zoomed in with no tile picked up, one finger moves the TV's view.
+    var padPans: Bool { padZoom > 1 && drag == nil && selected == nil && personToMove != nil }
+    func padPanned(from start: CGPoint, by d: CGSize) {
+        middle = inBounds(CGPoint(x: start.x - d.width / cell, y: start.y - d.height / cell))
+    }
 
     func goOnWithout() { seat.send(.goOn) }
     func startAgain() { seat.send(.start) }
@@ -806,8 +859,9 @@ final class FlutterbyModel {
             // the pad holds the whole table, and keeps still under a moving finger
             guard tableFrame.width > 0, drag == nil else { return }
             let b = bounds
-            cell = min(biggest * 0.85, fitting(b))
-            middle = CGPoint(x: b.midX, y: b.midY)
+            if personToMove == nil || padTurn != game?.history.count { padZoom = 1 }
+            cell = min(biggest * 0.85, fitting(b)) * padZoom
+            middle = padZoom > 1 ? inBounds(middle) : CGPoint(x: b.midX, y: b.midY)
             return
         }
         guard tableFrame.width > 0, !moved else { return }
