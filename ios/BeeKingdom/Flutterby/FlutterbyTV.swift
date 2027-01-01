@@ -272,8 +272,56 @@ struct FlutterbyTVScreen: View {
                 FlutterbyBag(count: game.bag.count, size: 128 * s)
             }
             .frame(height: 124 * s)
-            GeometryReader { box in board(game, box.size, s) }
+            // at the end, once the last butterfly has flown, the scores come in beside the table
+            let over = game.isOver && host.cheer == nil
+            HStack(spacing: 22 * s) {
+                GeometryReader { box in board(game, box.size, s) }
+                if over { results(game, s).frame(width: 720 * s).transition(.move(edge: .trailing).combined(with: .opacity)) }
+            }
+            .animation(.spring(duration: 0.6), value: over)
         }
+    }
+
+    /// Who won, and everyone's points and flutterbys, best first.
+    private func results(_ game: FlutterbyGame, _ s: CGFloat) -> some View {
+        let w = game.winners.map(name)
+        let again = host.table.host.map { host.table.canStart ? "\(name($0)) can start another game." : "Join with \(String(host.table.code)) to play again." }
+            ?? "Join with \(String(host.table.code)) to play again."
+        let shape = RoundedRectangle(cornerRadius: 30 * s, style: .continuous)
+        return VStack(spacing: 24 * s) {
+            Text(w.count > 1 ? "A tie: " + ListFormatter.localizedString(byJoining: w) : "\(w.first ?? "Nobody") wins!")
+                .font(.custom(Fell.smallCaps, fixedSize: 76 * s)).foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 10 * s) {
+                ForEach(game.standings, id: \.player) { place in
+                    let p = place.player, won = game.winners.contains(p)
+                    let six = game.history.filter { $0.player == p }.reduce(0) { $0 + $1.flutterbys }
+                    HStack(spacing: 18 * s) {
+                        FlutterbyBadge(color: FlutterbyColors.players[p % FlutterbyColors.players.count], size: 64 * s)
+                        VStack(alignment: .leading, spacing: -4 * s) {
+                            Text(name(p)).font(.custom(Fell.roman, fixedSize: 46 * s)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
+                            if six > 0 || game.isOut(p) {
+                                Text([game.isOut(p) ? "left" : nil, six > 0 ? "\(six) flutterby\(six == 1 ? "" : "s")" : nil].compactMap { $0 }.joined(separator: ", "))
+                                    .font(.custom(Fell.italic, fixedSize: 32 * s)).foregroundStyle(Theme.muted).lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Text("\(game.scores[p])").font(.system(size: 62 * s, weight: .semibold, design: .serif)).monospacedDigit().foregroundStyle(Theme.ink).fixedSize()
+                    }
+                    .padding(.horizontal, 20 * s)
+                    .frame(height: 94 * s)
+                    .background(won ? Theme.honey.opacity(0.55) : .clear, in: RoundedRectangle(cornerRadius: 22 * s, style: .continuous))
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            Text(again).font(.custom(Fell.italic, fixedSize: 38 * s)).foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+        }
+        .padding(28 * s)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.panel, in: shape)
+        .overlay(shape.strokeBorder(Theme.line, lineWidth: 2 * s))
     }
 
     private func name(_ p: Int) -> String { host.table.seats.indices.contains(p) ? host.table.seats[p].name : "Player \(p + 1)" }
@@ -283,8 +331,8 @@ struct FlutterbyTVScreen: View {
         let tint = FlutterbyColors.players[p % FlutterbyColors.players.count]
         let shape = RoundedRectangle(cornerRadius: 26 * s, style: .continuous)
         let away = !game.isOver && !game.isOut(p) && host.table.seats.indices.contains(p) && !host.table.seats[p].here
-        // five or six are narrow, with the score under the name
-        let narrow = game.players > 4
+        // four or more are narrow, with the score under the name
+        let narrow = game.players > 3
         let called = Text(name(p)).font(.custom(Fell.roman, fixedSize: 40 * s)).foregroundStyle(Theme.ink)
         // plain numerals: the old type's 0 reads as an o across a room
         let points = Text("\(game.scores[p])").font(.system(size: (narrow ? 62 : 74) * s, weight: .semibold, design: .serif)).monospacedDigit().foregroundStyle(Theme.ink)
@@ -319,8 +367,7 @@ struct FlutterbyTVScreen: View {
         let cells = game.table.map(\.cell) + (live?.laid.map(\.cell) ?? [])
         let xs = cells.map(\.x), ys = cells.map(\.y)
         let (x0, x1, y0, y1) = (xs.min() ?? 0, xs.max() ?? 0, ys.min() ?? 0, ys.max() ?? 0)
-        // at the end the table makes room for who won, under it
-        let high = size.height - (game.isOver && host.cheer == nil ? 190 * s : 0)
+        let high = size.height
         // one empty cell all round, to move a tile into
         let cell = min(116 * s, size.width / (CGFloat(x1 - x0) + 3.2), high / (CGFloat(y1 - y0) + 3.2))
         func place(_ x: Double, _ y: Double) -> CGPoint {
@@ -394,11 +441,7 @@ struct FlutterbyTVScreen: View {
             Text("It doesn't fit there").font(.custom(Fell.italic, fixedSize: 44 * s)).foregroundStyle(Theme.Card.ink)
                 .padding(.horizontal, 34 * s).padding(.vertical, 12 * s)
                 .background(Theme.Card.honey, in: Capsule())
-        } else if game.isOver {
-            let w = game.winners.map(name)
-            words(w.count > 1 ? "A tie: " + ListFormatter.localizedString(byJoining: w) : "\(w.first ?? "Nobody") wins!",
-                  host.table.host.map { host.table.canStart ? "\(name($0)) can start another game." : "Join with \(String(host.table.code)) to play again." } ?? "Join with \(String(host.table.code)) to play again.", s)
-        } else if let gone = host.table.seats.indices.first(where: { !host.table.seats[$0].here && $0 < game.players && !game.isOut($0) }) {
+        } else if !game.isOver, let gone = host.table.seats.indices.first(where: { !host.table.seats[$0].here && $0 < game.players && !game.isOut($0) }) {
             (Text("\(name(gone))'s device isn't connected. The code is  ").font(.custom(Fell.italic, fixedSize: 36 * s))
                 + Text(String(host.table.code)).font(.system(size: 36 * s, weight: .bold, design: .rounded)))
                 .foregroundStyle(Theme.Card.ink)
