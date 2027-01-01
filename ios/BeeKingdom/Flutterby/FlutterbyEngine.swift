@@ -6,6 +6,8 @@ import Foundation
 // in one straight line, touching what's there. Every line on the table must share a color (all
 // different shapes) or share a shape (all different colors), so no line is longer than six.
 // Each line you make or add to scores its length; a line of six, a flutterby, scores six more.
+// A turn that finishes a six can go on: more tiles may be laid right beside that row, in any
+// direction, and every line they make scores too.
 // Or swap tiles instead of playing. When the bag is empty, the first to run out of tiles gets six
 // more points and the game ends; the most points wins.
 
@@ -49,7 +51,7 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
 
     /// What happened on a turn, for the line of news and the glow on the newest tiles.
     struct Event: Codable, Equatable, Sendable {
-        enum Kind: Codable, Equatable, Sendable { case played, swapped, skipped }
+        enum Kind: Codable, Equatable, Sendable { case played, swapped, skipped, left }
         var player: Int
         var kind: Kind
         var placed: [FlutterbyPlacement] = []
@@ -68,14 +70,18 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
     private(set) var isOver = false
     private(set) var history: [Event] = []
     private var swapsInARow = 0
+    /// Players who left an online game or let their time run out. (Optional: games saved before
+    /// online play don't have it.)
+    private var gone: Set<Int>?
 
     init(players: Int) {
         var g = SystemRandomNumberGenerator()
         self.init(players: players, using: &g)
     }
 
-    init<G: RandomNumberGenerator>(players: Int, using g: inout G) {
-        var bag = FlutterbyTile.full.shuffled(using: &g)
+    /// `first`: who starts, or nil for whoever holds the most tiles that go together.
+    init<G: RandomNumberGenerator>(players: Int, first: Int? = nil, using g: inout G) {
+        var bag = Self.mixed(FlutterbyTile.full, using: &g)
         hands = (0..<players).map { _ in
             defer { bag.removeLast(Self.handSize) }
             return Array(bag.suffix(Self.handSize))
@@ -83,9 +89,16 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
         self.players = players
         self.bag = bag
         scores = Array(repeating: 0, count: players)
-        // whoever holds the most tiles that go together starts
         let sets = hands.map { Self.bestSet(in: $0).count }
-        turn = sets.firstIndex(of: sets.max()!)!
+        turn = first ?? sets.firstIndex(of: sets.max()!)!
+    }
+
+    /// Shuffled by our own steps, not Swift's `shuffled`, whose order may change between iOS
+    /// versions: online, every phone has to deal the same tiles from the same numbers.
+    private static func mixed<G: RandomNumberGenerator>(_ tiles: [FlutterbyTile], using g: inout G) -> [FlutterbyTile] {
+        var t = tiles
+        for i in stride(from: t.count - 1, to: 0, by: -1) { t.swapAt(i, Int(g.next() % UInt64(i + 1))) }
+        return t
     }
 
     /// For checks: a game set up by hand.
@@ -126,60 +139,68 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
         return Set(line.map(\.color)).count == 1 || Set(line.map(\.shape)).count == 1
     }
 
-    /// Whether these tiles can all go down in one turn (who holds them isn't checked here).
+    /// Whether these tiles can all go down in one turn (who holds them isn't checked here): in one
+    /// straight line with no gaps, or, once that finishes a six, beside the six as well.
     static func isLegal(_ placed: [FlutterbyPlacement], on board: [FlutterbyCell: FlutterbyTile]) -> Bool {
-        guard let first = placed.first, Set(placed.map(\.cell)).count == placed.count else { return false }
-        guard placed.allSatisfy({ board[$0.cell] == nil }) else { return false }
-        if !board.isEmpty, !placed.contains(where: { $0.cell.neighbors.contains { board[$0] != nil } }) { return false }
+        guard !placed.isEmpty, Set(placed.map(\.cell)).count == placed.count,
+              placed.allSatisfy({ board[$0.cell] == nil }) else { return false }
         var after = board
         for p in placed { after[p.cell] = p.tile }
-        // one straight line with no gaps
-        if placed.count > 1 {
-            let xs = placed.map(\.cell.x), ys = placed.map(\.cell.y)
-            if Set(ys).count == 1 {
-                guard (xs.min()!...xs.max()!).allSatisfy({ after[FlutterbyCell($0, first.cell.y)] != nil }) else { return false }
-            } else if Set(xs).count == 1 {
-                guard (ys.min()!...ys.max()!).allSatisfy({ after[FlutterbyCell(first.cell.x, $0)] != nil }) else { return false }
-            } else {
-                return false
+        guard placed.allSatisfy({ p in
+            isValid(line: line(through: p.cell, across: true, on: after)) && isValid(line: line(through: p.cell, across: false, on: after))
+        }) else { return false }
+        // Each straight run of new tiles could be the one the turn began with.
+        for p in placed {
+            for across in [true, false] {
+                let run = Set(cells(through: p.cell, across: across, on: after))
+                var laid = placed.filter { run.contains($0.cell) }
+                guard board.isEmpty || laid.contains(where: { $0.cell.neighbors.contains { board[$0] != nil } }) else { continue }
+                while laid.count < placed.count {
+                    let six = Set(sixes(made: laid, on: board).joined())
+                    let beside = placed.filter { n in !laid.contains(n) && n.cell.neighbors.contains(where: six.contains) }
+                    if beside.isEmpty { break }
+                    laid += beside
+                }
+                if laid.count == placed.count { return true }
             }
         }
-        return placed.allSatisfy { p in
-            isValid(line: line(through: p.cell, across: true, on: after)) && isValid(line: line(through: p.cell, across: false, on: after))
+        return false
+    }
+
+    /// The cells of the unbroken run through a tile, left to right or top to bottom.
+    private static func cells(through c: FlutterbyCell, across: Bool, on board: [FlutterbyCell: FlutterbyTile]) -> [FlutterbyCell] {
+        let (dx, dy) = across ? (1, 0) : (0, 1)
+        var at = c
+        while board[at.moved(-dx, -dy)] != nil { at = at.moved(-dx, -dy) }
+        var run: [FlutterbyCell] = []
+        while board[at] != nil { run.append(at); at = at.moved(dx, dy) }
+        return run
+    }
+
+    /// The cells of every line of two or more these tiles make or add to, each line once.
+    private static func runs(made placed: [FlutterbyPlacement], on after: [FlutterbyCell: FlutterbyTile]) -> [[FlutterbyCell]] {
+        var found: [[FlutterbyCell]] = []
+        for p in placed {
+            for across in [true, false] {
+                let run = cells(through: p.cell, across: across, on: after)
+                if run.count > 1, !found.contains(run) { found.append(run) }
+            }
         }
+        return found
     }
 
     /// Every line of two or more these tiles make or add to, each once.
     static func lines(made placed: [FlutterbyPlacement], on board: [FlutterbyCell: FlutterbyTile]) -> [[FlutterbyTile]] {
-        guard let first = placed.first else { return [] }
         var after = board
         for p in placed { after[p.cell] = p.tile }
-        let found: [[FlutterbyTile]]
-        if placed.count == 1 {
-            found = [true, false].map { line(through: first.cell, across: $0, on: after) }
-        } else {
-            let across = first.cell.y == placed[1].cell.y
-            found = [line(through: first.cell, across: across, on: after)]
-                + placed.map { line(through: $0.cell, across: !across, on: after) }
-        }
-        return found.filter { $0.count > 1 }
+        return runs(made: placed, on: after).map { $0.compactMap { after[$0] } }
     }
 
     /// The cells of each line of six these tiles finish, left to right or top to bottom.
     static func sixes(made placed: [FlutterbyPlacement], on board: [FlutterbyCell: FlutterbyTile]) -> [[FlutterbyCell]] {
         var after = board
         for p in placed { after[p.cell] = p.tile }
-        var found: [[FlutterbyCell]] = []
-        for p in placed {
-            for (dx, dy) in [(1, 0), (0, 1)] {
-                var at = p.cell
-                while after[at.moved(-dx, -dy)] != nil { at = at.moved(-dx, -dy) }
-                var run: [FlutterbyCell] = []
-                while after[at] != nil { run.append(at); at = at.moved(dx, dy) }
-                if run.count == longest, !found.contains(run) { found.append(run) }
-            }
-        }
-        return found
+        return runs(made: placed, on: after).filter { $0.count == longest }
     }
 
     static func score(_ placed: [FlutterbyPlacement], on board: [FlutterbyCell: FlutterbyTile]) -> FlutterbyScore {
@@ -200,7 +221,11 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
     static func spots(for tile: FlutterbyTile, with placed: [FlutterbyPlacement], on board: [FlutterbyCell: FlutterbyTile]) -> Set<FlutterbyCell> {
         var after = board
         for p in placed { after[p.cell] = p.tile }
-        return openCells(on: after).filter { isLegal(placed + [FlutterbyPlacement(tile: tile, cell: $0)], on: board) }
+        return openCells(on: after).filter { c in
+            // most spaces fail on the tile next door, which is quick to see
+            c.neighbors.allSatisfy { after[$0]?.goes(with: tile) != false }
+                && isLegal(placed + [FlutterbyPlacement(tile: tile, cell: c)], on: board)
+        }
     }
 
     func canPlay(_ player: Int) -> Bool {
@@ -252,12 +277,24 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
         hands[turn] = left
         draw(for: turn)
         // the old ones go back only after the new ones are drawn
-        bag = (bag + tiles).shuffled(using: &g)
+        bag = Self.mixed(bag + tiles, using: &g)
         history.append(Event(player: turn, kind: .swapped, swapped: tiles.count))
         swapsInARow += 1
         // nobody has played for a long while: nothing fits any more
         if swapsInARow >= players * 6 { isOver = true } else { advance() }
         return true
+    }
+
+    func isOut(_ p: Int) -> Bool { gone?.contains(p) == true }
+
+    /// Takes a player out of an online game: their tiles go back in the bag, and they can't win.
+    mutating func resign<G: RandomNumberGenerator>(_ p: Int, using g: inout G) {
+        guard !isOver, hands.indices.contains(p), !isOut(p) else { return }
+        gone = (gone ?? []).union([p])
+        bag = Self.mixed(bag + hands[p], using: &g)
+        hands[p] = []
+        history.append(Event(player: p, kind: .left))
+        if hands.indices.filter({ !isOut($0) }).count < 2 { isOver = true } else if turn == p { advance() }
     }
 
     private mutating func draw(for p: Int) {
@@ -269,6 +306,7 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
     private mutating func advance() {
         for _ in 0..<players {
             turn = (turn + 1) % players
+            if isOut(turn) { continue }
             if !bag.isEmpty || canPlay(turn) { return }
             history.append(Event(player: turn, kind: .skipped))
         }
@@ -287,14 +325,16 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
     // MARK: The end
 
     var winners: [Int] {
-        guard isOver, let best = scores.max() else { return [] }
-        return scores.indices.filter { scores[$0] == best }
+        let still = scores.indices.filter { !isOut($0) }
+        guard isOver, let best = still.map({ scores[$0] }).max() else { return [] }
+        return still.filter { scores[$0] == best }
     }
 
-    /// Everyone, best first; ties share a place.
+    /// Everyone, best first, and players who left at the end; ties share a place.
     var standings: [(player: Int, place: Int)] {
-        scores.indices.sorted { (scores[$1], $0) < (scores[$0], $1) }
-            .map { p in (player: p, place: 1 + scores.filter { $0 > scores[p] }.count) }
+        func rank(_ p: Int) -> Int { isOut(p) ? scores[p] - 100_000 : scores[p] }
+        return scores.indices.sorted { (rank($1), $0) < (rank($0), $1) }
+            .map { p in (player: p, place: 1 + scores.indices.filter { rank($0) > rank(p) }.count) }
     }
 }
 
@@ -316,7 +356,11 @@ enum FlutterbyBot {
         var seen = Set<Set<FlutterbyPlacement>>()
         var all: [[FlutterbyPlacement]] = []
         func extend(_ placed: [FlutterbyPlacement], _ left: [FlutterbyTile]) {
-            for t in Set(left) where placed.allSatisfy({ $0.tile.goes(with: t) }) {
+            // once a six is finished, tiles that don't go with its row can still go beside it
+            let any = !FlutterbyGame.sixes(made: placed, on: board).isEmpty
+            // (there can be thousands of ways to go on, so it stops looking after plenty)
+            if any, all.count > 3000 { return }
+            for t in Set(left) where any || placed.allSatisfy({ $0.tile.goes(with: t) }) {
                 for c in FlutterbyGame.spots(for: t, with: placed, on: board) {
                     let next = placed + [FlutterbyPlacement(tile: t, cell: c)]
                     guard seen.insert(Set(next)).inserted else { continue }

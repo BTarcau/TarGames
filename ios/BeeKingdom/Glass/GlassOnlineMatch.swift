@@ -30,7 +30,12 @@ struct GlassOnlineMatch: Codable, Equatable, Sendable {
         colors = Array(repeating: nil, count: players)
     }
 
-    static func isGlass(_ data: Data) -> Bool { data.starts(with: magic) }
+    /// Glass Points' own data goes straight on to its JSON; Flutterby's starts with the same mark
+    /// and then its own name (see FlutterbyOnlineMatch).
+    static func isGlass(_ data: Data) -> Bool { data.starts(with: magic + Data("{".utf8)) }
+
+    /// Bee Kingdom's matches have no mark; every other game's start with this one.
+    static func isBeeKingdom(_ data: Data) -> Bool { !data.starts(with: magic) }
 
     func encoded() -> Data {
         Self.magic + ((try? JSONEncoder().encode(self)) ?? Data())

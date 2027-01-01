@@ -63,6 +63,16 @@ final class FlutterbyModel {
     }
     private(set) var cheer: Cheer?
     private var seen: Int?
+
+    // Online (see FlutterbyOnline): the Game Center game open on screen, if one is.
+    private(set) var online: MatchRecord?
+    private var onlineMatch: FlutterbyOnlineMatch?
+    /// This phone's turn is on its way to Game Center.
+    private(set) var sending = false
+    var onlineProblem: String?
+    /// The New game sheet opens on its Online side.
+    var setupOnline = false
+
     private var thinking = false
     private var fast = false
 
@@ -119,19 +129,62 @@ final class FlutterbyModel {
 
     // MARK: Who's who
 
-    func name(_ p: Int) -> String { setup.name(p) }
+    /// Online: "You", and the others by their Game Center names.
+    func name(_ p: Int) -> String {
+        guard let r = online else { return setup.name(p) }
+        if p == r.localSeat { return "You" }
+        if r.participants.indices.contains(p), let n = r.participants[p].name, !n.isEmpty { return n }
+        return "Player \(p + 1)"
+    }
     func tint(_ p: Int) -> Color { FlutterbyColors.players[p % FlutterbyColors.players.count] }
-    func isPerson(_ p: Int) -> Bool { setup.seats.indices.contains(p) && setup.seats[p].person }
+    func isPerson(_ p: Int) -> Bool {
+        if let r = online { return p == r.localSeat }
+        return setup.seats.indices.contains(p) && setup.seats[p].person
+    }
 
     /// The person whose turn it is, once they have the phone.
     var personToMove: Int? {
         guard let game, !game.isOver, isPerson(game.turn), !handOver else { return nil }
+        if let r = online, !r.isLocalTurn || sending { return nil }
         return game.turn
+    }
+
+    /// Whose tiles show: the one person here sees theirs all the time; people sharing the phone
+    /// only see them on their own turn.
+    var holder: Int? {
+        if let r = online { return r.localSeat }
+        if let me = personToMove { return me }
+        return setup.people == 1 ? (0..<setup.count).first(where: isPerson) : nil
+    }
+
+    /// Against computers the table shows where a tile can go. Between people, online or sharing
+    /// the phone, finding the spaces is part of the game, so nothing gives them away.
+    var hints: Bool { online == nil && setup.people <= 1 }
+
+    /// Online, while someone else has the turn: what this phone is waiting for.
+    var waitingFor: String? {
+        guard let r = online, let game, !game.isOver, personToMove == nil else { return nil }
+        if sending { return "Sending your turn…" }
+        let p = game.turn
+        if r.participants.indices.contains(p), r.participants[p].playerID == nil { return "Waiting for a player to join." }
+        return "\(name(p))'s turn. You'll be notified."
+    }
+
+    /// The tiles to mark as new: the last turn's, or online, everything since your own.
+    var newest: Set<FlutterbyCell> {
+        guard let game else { return [] }
+        if let me = online?.localSeat {
+            let since = game.history.lastIndex { $0.player == me && $0.kind != .skipped }.map { $0 + 1 } ?? 0
+            let new = game.history[since...].flatMap(\.placed)
+            if !new.isEmpty { return Set(new.map(\.cell)) }
+        }
+        return Set((game.history.last { $0.kind == .played }?.placed ?? []).map(\.cell))
     }
 
     // MARK: New game
 
     func newGame(_ new: FlutterbySetup) {
+        leaveOnlineView()
         setup = new
         TGStore.set("flutterby-setup", new)
         game = FlutterbyGame(players: new.count)
@@ -147,8 +200,123 @@ final class FlutterbyModel {
     }
 
     func save() {
-        guard let game else { return }
+        guard online == nil, let game else { return }
         TGStore.set("flutterby-game", Saved(game: game, setup: setup))
+    }
+
+    // MARK: Online
+
+    /// The screen is up: play on, and follow this player's online games.
+    func resume() {
+        runComputers()
+        let hub = FlutterbyOnline.shared
+        hub.onUpdate = { [weak self] r in self?.received(r) }
+        openWanted()
+        Task { await hub.start(); await hub.refresh() }
+    }
+
+    /// The game whose notification was tapped.
+    func openWanted() {
+        guard let r = FlutterbyOnline.shared.wanted else { return }
+        FlutterbyOnline.shared.wanted = nil
+        open(r)
+    }
+
+    /// Opens an online game on the table (this phone's own game is saved and waits).
+    func open(_ r: MatchRecord) {
+        guard r.localSeat != nil, (try? FlutterbyOnlineMatch.decoded(r.data)) != nil else {
+            onlineProblem = "This game needs a newer version of TarGames."
+            showingSetup = false
+            return
+        }
+        // the move on its way belongs to the game on screen
+        guard !sending else { return }
+        if online == nil { save() }
+        leaveOnlineView()
+        showingSetup = false
+        show(r, opening: true)
+    }
+
+    /// Whether this phone has a game of its own to go back to.
+    var hasPhoneGame: Bool { online != nil && (TGStore.get("flutterby-game") as Saved?) != nil }
+
+    /// Back to the game on this phone, or to the start screen.
+    func backToPhone() {
+        leaveOnlineView()
+        let saved: Saved? = TGStore.get("flutterby-game")
+        game = saved?.game
+        if let saved { setup = saved.setup }
+        showingSetup = false
+        refresh()
+        runComputers()
+    }
+
+    private func leaveOnlineView() {
+        online = nil
+        onlineMatch = nil
+        onlineProblem = nil
+        seen = nil
+        cheer = nil
+        moved = false
+        widened = false
+        putDown()
+    }
+
+    /// A game changed in Game Center: if it's the one on screen, show the new turn.
+    private func received(_ r: MatchRecord) {
+        guard let open = online, open.id == r.id, !sending else { return }
+        show(r, opening: false)
+    }
+
+    /// Shows the match. When this phone holds the turn it first takes out anyone who missed theirs
+    /// or left; if that ends the game or the turn isn't this player's, it's sent on.
+    private func show(_ r: MatchRecord, opening: Bool) {
+        guard let seat = r.localSeat, var m = try? FlutterbyOnlineMatch.decoded(r.data) else { return }
+        let g: FlutterbyGame?
+        var mustSend = false
+        if r.isLocalTurn, !r.isOver {
+            g = m.catchUp(localSeat: seat, left: Set(r.participants.indices.filter { r.participants[$0].status == .left }))
+            if let g { mustSend = g.isOver || g.turn != seat }
+        } else {
+            g = m.replay()
+        }
+        guard let g else {
+            onlineProblem = "This game's moves don't add up, so it can't go on."
+            return
+        }
+        online = r
+        onlineMatch = m
+        if opening {
+            game = g
+            refresh()
+        } else if g != game {
+            took(g)
+            if personToMove != nil { GlassHaptics.placed() }
+        } else {
+            refresh()
+        }
+        if mustSend { send() }
+    }
+
+    private func send() {
+        guard let r = online, let m = onlineMatch, let g = game else { return }
+        sending = true
+        let me = r.localSeat.flatMap { r.participants.indices.contains($0) ? r.participants[$0].name : nil } ?? "Your friend"
+        Task {
+            do {
+                let sent = try await FlutterbyOnline.shared.send(m, game: g, in: r, mover: me)
+                sending = false
+                if online?.id == sent.id { online = sent }
+            } catch {
+                let fresh = try? await FlutterbyOnline.shared.reload(r.id)
+                sending = false
+                guard online?.id == r.id else { return }
+                onlineProblem = "Couldn't send your turn: \(error.localizedDescription)"
+                // back to how the game stands in Game Center; with no answer, to before the turn
+                putDown()
+                show(fresh ?? r, opening: true)
+            }
+        }
     }
 
     // MARK: Your turn
@@ -167,9 +335,23 @@ final class FlutterbyModel {
     func isPending(_ slot: Int) -> Bool { pending.contains { $0.slot == slot } }
 
     /// The cells to light up: where the tile in hand, or under the finger, can go.
-    var litCells: Set<FlutterbyCell> { (drag?.slot ?? selected).flatMap { spots[$0] } ?? [] }
+    var litCells: Set<FlutterbyCell> { !hints ? [] : (drag?.slot ?? selected).flatMap { spots[$0] } ?? [] }
 
-    var nothingFits: Bool { personToMove != nil && pending.isEmpty && spots.isEmpty }
+    /// Without hints, every empty space by a tile, for VoiceOver to choose from.
+    var openCells: Set<FlutterbyCell> {
+        guard !hints, selected != nil, let game else { return [] }
+        var board = game.board
+        for p in placements { board[p.cell] = p.tile }
+        return FlutterbyGame.openCells(on: board)
+    }
+
+    /// Whether a tile in hand can be picked up. Without hints any can, even one that fits nowhere.
+    func canPick(_ slot: Int) -> Bool { personToMove != nil && !isPending(slot) && (!hints || spots[slot] != nil) }
+
+    /// A six is finished and there are tiles that can still go beside it.
+    var canGoOn: Bool { hints && !spots.isEmpty && (pendingScore?.flutterbys ?? 0) > 0 }
+
+    var nothingFits: Bool { hints && personToMove != nil && pending.isEmpty && spots.isEmpty }
 
     var canSwap: Bool { personToMove != nil && pending.isEmpty && !(game?.bag.isEmpty ?? true) }
 
@@ -184,7 +366,7 @@ final class FlutterbyModel {
             GlassHaptics.tap()
             return
         }
-        guard spots[slot] != nil else { return }
+        guard canPick(slot) else { return }
         selected = selected == slot ? nil : slot
         showLit()
         GlassHaptics.tap()
@@ -192,13 +374,39 @@ final class FlutterbyModel {
 
     /// A tap on the table: lay the tile in hand, or take back one laid this turn.
     func tap(cell c: FlutterbyCell) {
-        if let slot = selected, spots[slot]?.contains(c) == true { lay(slot, at: c) }
+        if let slot = selected, bare { lay(slot, at: FlutterbyCell(0, 0)) }
+        else if let slot = selected, spots[slot]?.contains(c) == true { lay(slot, at: c) }
         else if let p = pending.first(where: { $0.cell == c }) { takeBack(p.slot) }
+        else if selected != nil, !hints, isEmpty(c) { doesNotFit() }
+    }
+
+    private func isEmpty(_ c: FlutterbyCell) -> Bool {
+        !pending.contains { $0.cell == c } && game?.table.contains { $0.cell == c } == false
+    }
+
+    /// "It doesn't fit there", for a moment.
+    private(set) var refused = false
+    private var refusals = 0
+
+    /// The first tile of all can go down anywhere: that spot becomes the middle of the table.
+    private var bare: Bool { pending.isEmpty && game?.table.isEmpty == true }
+
+    private func doesNotFit() {
+        GlassHaptics.no()
+        refusals += 1
+        let this = refusals
+        withAnimation(.snappy(duration: 0.15)) { refused = true }
+        AccessibilityNotification.Announcement("It doesn't fit there").post()
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            if refusals == this { withAnimation(.easeOut(duration: 0.25)) { refused = false } }
+        }
     }
 
     private func lay(_ slot: Int, at c: FlutterbyCell) {
         withAnimation(.snappy(duration: 0.2)) {
             pending.append((slot: slot, cell: c))
+            refused = false
             selected = nil
             refresh()
         }
@@ -234,26 +442,29 @@ final class FlutterbyModel {
     static let lift: CGFloat = 44
 
     func dragged(_ slot: Int, to point: CGPoint) {
-        guard swapping == nil, spots[slot] != nil, !isPending(slot) else { return }
+        guard swapping == nil, canPick(slot) else { return }
         if drag == nil { selected = nil; GlassHaptics.tap() }
         let before = dropCell
         let began = drag == nil
         drag = (slot: slot, at: CGPoint(x: point.x, y: point.y - Self.lift))
         if began { showLit() }
-        if let now = dropCell, now != before { GlassHaptics.tick() }
+        if hints, let now = dropCell, now != before { GlassHaptics.tick() }
     }
 
     func dropped() {
         guard let d = drag else { return }
         let target = dropCell
         drag = nil
-        if let target { lay(d.slot, at: target) }
+        guard let target else { return }
+        if spots[d.slot]?.contains(target) == true { lay(d.slot, at: target) } else { doesNotFit() }
     }
 
-    /// The lit cell the dragged tile would land on: the nearest within about a cell.
+    /// The cell the dragged tile would land on: the nearest lit one within about a cell, or
+    /// without hints, just the empty one it's over.
     var dropCell: FlutterbyCell? {
         guard let d = drag, tableFrame.contains(d.at) else { return nil }
         let p = CGPoint(x: d.at.x - tableFrame.minX, y: d.at.y - tableFrame.minY)
+        if !hints { let c = bare ? FlutterbyCell(0, 0) : self.cell(at: p); return isEmpty(c) ? c : nil }
         func off(_ c: FlutterbyCell) -> CGFloat { let q = spot(c); return hypot(q.x - p.x, q.y - p.y) }
         guard let best = (spots[d.slot] ?? []).min(by: { off($0) < off($1) }), off(best) < max(36, cell * 1.1) else { return nil }
         return best
@@ -262,19 +473,35 @@ final class FlutterbyModel {
     // MARK: Ending the turn
 
     func play() {
-        guard var g = game, personToMove != nil, !pending.isEmpty else { return }
-        let placed = placements
-        guard g.play(placed) else { GlassHaptics.no(); return }
+        guard personToMove != nil, !pending.isEmpty else { return }
+        if !take(.play(placements)) { GlassHaptics.no() }
+    }
+
+    /// Takes this player's turn, here or in the online game, which is then sent on.
+    private func take(_ step: FlutterbyOnlineMatch.Step) -> Bool {
+        guard var g = game else { return false }
+        if online != nil {
+            guard var m = onlineMatch, m.take(step, in: &g) else { return false }
+            onlineMatch = m
+            took(g)
+            send()
+            return true
+        }
+        switch step {
+        case .play(let placed): guard g.play(placed) else { return false }
+        case .swap(let tiles): guard g.swap(tiles) else { return false }
+        case .out: return false
+        }
         took(g)
+        return true
     }
 
     func startSwap() { swapping = []; selected = nil; GlassHaptics.tap() }
     func cancelSwap() { swapping = nil }
 
     func swap() {
-        guard var g = game, let me = personToMove, let marked = swapping, !marked.isEmpty else { return }
-        guard g.swap(marked.map { g.hands[me][$0] }) else { return }
-        took(g)
+        guard let game, let me = personToMove, let marked = swapping, !marked.isEmpty else { return }
+        _ = take(.swap(marked.map { game.hands[me][$0] }))
     }
 
     /// A turn is done: show it, and go on.
@@ -287,16 +514,18 @@ final class FlutterbyModel {
             refresh()
         }
         save()
-        if let e = g.history.dropFirst(from).first {
+        // online, several turns can arrive at once: a flutterby is the one to show
+        let new = g.history.dropFirst(from)
+        if let e = new.last(where: { $0.flutterbys > 0 }) ?? new.first {
             if e.flutterbys > 0 {
                 Sound.buzz.play()
                 let rows = FlutterbyGame.sixes(made: e.placed, on: g.board)
                 bringIntoView(rows.flatMap { $0 })
-                let new = lit(Cheer(event: e, rows: rows))
-                withAnimation(.spring(duration: 0.4, bounce: 0.3)) { cheer = new }
+                let flight = lit(Cheer(event: e, rows: rows))
+                withAnimation(.spring(duration: 0.4, bounce: 0.3)) { cheer = flight }
                 Task {
                     try? await Task.sleep(for: .seconds(FlutterbyFlight.whole))
-                    if cheer == new { withAnimation(.easeOut(duration: 0.3)) { cheer = nil } }
+                    if cheer == flight { withAnimation(.easeOut(duration: 0.3)) { cheer = nil } }
                 }
             } else if !isPerson(e.player), e.kind == .played { Sound.step.play(volume: 0.7) }
         }
@@ -311,7 +540,7 @@ final class FlutterbyModel {
     private func refresh() {
         spots = [:]
         guard let game, !game.isOver, isPerson(game.turn) else { handOver = false; frameTable(); return }
-        handOver = setup.people > 1 && seen != game.turn
+        handOver = online == nil && setup.people > 1 && seen != game.turn
         if !handOver {
             let hand = game.hands[game.turn], board = game.board, placed = placements
             for slot in hand.indices where !isPending(slot) {
@@ -340,7 +569,7 @@ final class FlutterbyModel {
     }
 
     func runComputers() {
-        guard !thinking, let game, !game.isOver, !isPerson(game.turn) else { return }
+        guard online == nil, !thinking, let game, !game.isOver, !isPerson(game.turn) else { return }
         thinking = true
         // let a butterfly finish its flight, and the row its glow
         let level = setup.level, wait = fast ? 50 : cheer != nil ? Int(FlutterbyFlight.whole * 1000) + 200 : 1100

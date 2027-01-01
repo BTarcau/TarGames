@@ -63,6 +63,22 @@ let cross = (0..<5).map { P($0, 0, $0, 0) } + (1..<6).map { P(5, $0, 5, $0) }
 check(FlutterbyGame.sixes(made: [P(5, 0, 5, 0)], on: board(cross)) == [(0..<6).map { FlutterbyCell($0, 0) }, (0..<6).map { FlutterbyCell(5, $0) }], "one tile can finish a row and a column")
 check(points([P(0, 1, 0, 1)], row) == 2, "one tile under a line is only the new line")
 
+// Going on after a six
+let five = (0..<5).map { P($0, 0, $0, 0) }
+let close = P(5, 0, 5, 0)
+check(legal([close, P(5, 1, 5, 1), P(2, 3, 2, 1)], five), "after a six, more tiles beside the row")
+check(points([close, P(5, 1, 5, 1), P(2, 3, 2, 1)], five) == 16, "the six (12), then two lines of two")
+check(legal([close, P(1, 1, 1, 1), P(2, 1, 2, 1)], five) && points([close, P(1, 1, 1, 1), P(2, 1, 2, 1)], five) == 18, "two beside the row and each other: 12 + 2 + 2 + 2")
+check(legal([P(1, 1, 1, 1), close], five), "the order they're listed in doesn't matter")
+check(legal([P(1, 1, 1, 1), P(4, 0, 4, 0), close], Array(five.prefix(4))), "a six finished with two tiles can go on")
+check(!legal([P(4, 0, 4, 0), P(1, 1, 1, 1)], Array(five.prefix(4))), "a line of five can't")
+check(!legal([close, P(2, 3, 2, 2)], five), "a tile that doesn't touch the six can't go")
+check(!legal([close, P(1, 1, 1, 1), P(1, 2, 1, 2)], five), "nor one that only touches a tile beside it")
+check(!legal([close, P(1, 1, 2, 1)], five), "it must still match")
+check(!legal([close, P(0, 1, 6, 0)], five), "a seventh in the row can't go")
+check(FlutterbyGame.spots(for: T(1, 1), with: [close], on: board(five)) == [FlutterbyCell(1, 1), FlutterbyCell(1, -1)], "the spaces beside a six light up")
+check(FlutterbyBot.plays(hand: [T(5, 0), T(1, 1)], on: board(five)).contains { $0.count == 2 && Set($0.map(\.cell)) == [FlutterbyCell(5, 0), FlutterbyCell(1, 1)] }, "the computer goes on too")
+
 // Going out, and being skipped
 var g = FlutterbyGame(table: row, hands: [[T(3, 0)], [T(5, 5)]], bag: [])
 check(g.play([P(3, 0, 3, 0)]) && g.isOver && g.scores == [10, 0] && g.winners == [0], "the last tile: 4 + 6, and the game ends")
@@ -77,8 +93,11 @@ check(!g.play([P(3, 0, 3, 0)]), "you can't play a tile you don't hold")
 
 // Whole games between computers, every move checked
 let count = Int(ProcessInfo.processInfo.environment["FLUTTERBY_GAMES"] ?? "") ?? 60
+// FLUTTERBY_PART: 0 to 3 for a quarter of the games, "online" for the online ones, or all of it
+let part = ProcessInfo.processInfo.environment["FLUTTERBY_PART"]
+let mine = (0..<count).filter { part == nil || Int(part!) == $0 / 15 % 4 }
 var turns = 0, flutterbys = 0, total = 0, widest = 0, hardWins = 0.0, duels = 0, slowest = 0.0, firstWins = 0.0
-for n in 0..<count {
+for n in mine {
     var r = Seeded(s: UInt64(n))
     let players = 2 + n % 3
     let duel = players == 2
@@ -113,6 +132,62 @@ for n in 0..<count {
         hardWins += game.winners.count > 1 ? 0.5 : levels[game.winners[0]] == .hard ? 1 : 0
     } else if game.winners.contains(first) { firstWins += 1 / Double(game.winners.count) }
 }
-print("\(count) games: \(turns / max(1, count)) turns, \(flutterbys / max(1, count)) flutterbys and \(total / max(1, count)) points a player in an average one; widest table \(widest); Clever beat Easy \(Int(100 * hardWins / Double(max(1, duels))))% of \(duels); slowest move \(Int(slowest * 1000)) ms")
+if !mine.isEmpty { print("\(mine.count) games: \(turns / mine.count) turns, \(flutterbys / mine.count) flutterbys and \(total / mine.count) points a player in an average one; widest table \(widest); Clever beat Easy \(Int(100 * hardWins / Double(max(1, duels))))% of \(duels); slowest move \(Int(slowest * 1000)) ms") }
+// Online: phones taking turns through a pretend Game Center
+do {
+    let m = FlutterbyOnlineMatch(players: 3, seed: 7)
+    check(FlutterbyOnlineMatch.isFlutterby(m.encoded()) && (try? FlutterbyOnlineMatch.decoded(m.encoded())) == m, "online: data reads back")
+    check(!GlassOnlineMatch.isGlass(m.encoded()) && !GlassOnlineMatch.isBeeKingdom(m.encoded()), "online: the other games leave it alone")
+    check(!FlutterbyOnlineMatch.isFlutterby(GlassOnlineMatch(players: 2).encoded()) && !FlutterbyOnlineMatch.isFlutterby(Data()), "online: Glass Points' data isn't Flutterby's")
+    // the magic that builds 16 to 24 look for before they quit a match
+    check(m.encoded().starts(with: Data("GLASSPOINTS\n".utf8)), "online: older builds leave it alone")
+    var newer = m
+    newer.version = 99
+    do { _ = try FlutterbyOnlineMatch.decoded(newer.encoded()); check(false, "online: a newer version is refused") }
+    catch { check((error as? FlutterbyOnlineMatch.ReadError) == .newerVersion, "online: a newer version says so") }
+    // the deal must never change, or phones on different builds would hold different tiles
+    let deal = m.replay()!
+    check(deal.turn == 0 && deal.hands[0].map { $0.shape * 6 + $0.color } == [30, 10, 3, 24, 20, 3], "online: the same deal as ever: \(deal.hands[0].map { $0.shape * 6 + $0.color })")
+    var g = deal, bad = m
+    check(!bad.take(.play([P(0, 0, 0, 0), P(1, 1, 1, 0)]), in: &g) && bad == m && g == deal, "online: a move against the rules is refused")
+}
+var timeouts = 0, quits = 0, biggest = 0
+for n in 0..<(part == nil || part == "online" ? 24 : 0) {
+    var r = Seeded(s: 1000 + UInt64(n))
+    let players = 2 + n % 3
+    var data = FlutterbyOnlineMatch(players: players, seed: UInt64(n + 1)).encoded()
+    var current = 0, left = Set<Int>(), late = Set<Int>(), ended = false
+    for _ in 0..<500 {
+        // the phone holding the turn sometimes lets it run out, or quits: Game Center passes it on
+        let roll = Int.random(in: 0..<200, using: &r)
+        if roll < 3, left.count < players - 1 {
+            if roll == 0 { left.insert(current); quits += 1 } else { late.insert(current); timeouts += 1 }
+            current = (1...players).map { (current + $0) % players }.first { !left.contains($0) }!
+            continue
+        }
+        guard var m = try? FlutterbyOnlineMatch.decoded(data), var g = m.catchUp(localSeat: current, left: left) else { check(false, "online \(n): replays"); break }
+        check(left.allSatisfy { g.isOver || g.isOut($0) }, "online \(n): players who left are out")
+        if !g.isOver, g.turn == current, let move = FlutterbyBot.choose(in: g, level: .easy, using: &r) {
+            switch move {
+            case .play(let p): check(m.take(.play(p), in: &g), "online \(n): a legal play")
+            case .swap(let t): check(m.take(.swap(t), in: &g), "online \(n): a legal swap")
+            }
+        }
+        check(m.replay() == g, "online \(n): every phone gets the same game")
+        check(g.table.count + g.bag.count + g.hands.joined().count == 108, "online \(n): no tile lost")
+        data = m.encoded()
+        biggest = max(biggest, data.count)
+        if g.isOver {
+            ended = true
+            check(!g.winners.isEmpty && !g.winners.contains(where: g.isOut), "online \(n): someone still in it wins")
+            break
+        }
+        check(!g.isOut(g.turn), "online \(n): the turn never goes to a player who's out")
+        current = g.turn
+    }
+    check(ended, "online \(n) ends")
+}
+check(biggest < 60_000, "online: a whole game fits in a Game Center match")
+if part == nil || part == "online" { print("24 online games: \(timeouts) turns ran out, \(quits) players left; the biggest match \(biggest / 1000) KB") }
+
 if failures > 0 { print("\(failures) FAILED"); exit(1) }
-print("Flutterby's rules check out.")

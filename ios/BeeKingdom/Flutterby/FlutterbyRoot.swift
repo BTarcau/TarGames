@@ -82,7 +82,8 @@ struct FlutterbyRoot: View {
             .presentationBackground(Theme.background)
             .tint(Theme.accent)
         }
-        .onAppear { model.runComputers() }
+        .onAppear { model.resume() }
+        .onChange(of: FlutterbyOnline.shared.wanted) { _, r in if r != nil { model.openWanted() } }
         .onChange(of: model.game == nil, initial: true) { _, none in
             if !none, !seenHelp, !ProcessInfo.processInfo.arguments.contains("-flutterby-moves") { help = true }
             if !none { seenHelp = true }
@@ -111,9 +112,30 @@ private struct FlutterbyHeader: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back to TarGames")
                 Spacer()
+                if FlutterbyOnline.shared.isSignedIn, model.game != nil {
+                    let waiting = FlutterbyOnline.shared.yourTurns
+                    Button { model.setupOnline = true; model.showingSetup = true } label: {
+                        Image(systemName: "globe").font(.title3).foregroundStyle(Theme.muted)
+                            .frame(width: 40, height: 44).contentShape(Rectangle())
+                            .overlay(alignment: .topTrailing) {
+                                if waiting > 0 {
+                                    Text("\(waiting)").font(.caption2.weight(.bold)).foregroundStyle(Theme.Card.paper)
+                                        .frame(minWidth: 17, minHeight: 17)
+                                        .background(Theme.Card.dance, in: Circle())
+                                        .offset(x: 1, y: 3)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Online games")
+                    .accessibilityValue(waiting > 0 ? "\(waiting) waiting on you" : "")
+                }
                 Menu {
                     if model.game != nil {
-                        Button { model.showingSetup = true } label: { Label("New game", systemImage: "plus") }
+                        Button { model.setupOnline = model.online != nil; model.showingSetup = true } label: { Label("New game", systemImage: "plus") }
+                    }
+                    if model.hasPhoneGame {
+                        Button { model.backToPhone() } label: { Label("Back to the game on this \(Device.name)", systemImage: Device.isPad ? "ipad" : "iphone") }
                     }
                     Button { help = true } label: { Label("How to play", systemImage: "book") }
                     SoundToggle()
@@ -167,8 +189,9 @@ private struct FlutterbyPlayers: View {
         .frame(maxWidth: .infinity)
         .background(Theme.panel, in: shape)
         .overlay(shape.strokeBorder(now ? model.tint(p) : Theme.line, lineWidth: now ? 2.5 : 1))
+        .opacity(game.isOut(p) ? 0.45 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(model.name(p)), \(game.scores[p]) points\(now ? ", playing now" : "")")
+        .accessibilityLabel("\(model.name(p)), \(game.scores[p]) points\(now ? ", playing now" : "")\(game.isOut(p) ? ", left the game" : "")")
     }
 }
 
@@ -207,6 +230,7 @@ private struct FlutterbySidePlayers: View {
                     Text("+\(last?.points ?? 0)")
                 case .swapped: Text("Swapped \(last?.swapped ?? 0)")
                 case .skipped: Text("Nothing to play")
+                case .left: Text("Left the game")
                 case nil: Text(" ")
                 }
             }
@@ -218,6 +242,7 @@ private struct FlutterbySidePlayers: View {
         .frame(maxWidth: .infinity)
         .background(Theme.panel, in: shape)
         .overlay(shape.strokeBorder(now ? model.tint(p) : Theme.line, lineWidth: now ? 3 : 1))
+        .opacity(game.isOut(p) ? 0.45 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(model.name(p)), \(game.scores[p]) points\(last?.kind == .played ? ", last scored \(last?.points ?? 0)" : "")\(now ? ", playing now" : "")")
     }
@@ -321,6 +346,7 @@ private struct FlutterbyTable: View {
         .clipShape(frame)
         .overlay(frame.strokeBorder(Theme.line, lineWidth: 1))
         .overlay(alignment: .bottomTrailing) { viewButton }
+        .overlay(alignment: .bottom) { note }
         .overlay(alignment: cheerAtBottom ? .bottom : .top) { cheer.padding(.vertical, 14) }
         .overlay {
             if let c = model.cheer {
@@ -338,7 +364,7 @@ private struct FlutterbyTable: View {
     }
 
     @ViewBuilder private var tiles: some View {
-        let newest = Set((game.history.last { $0.kind == .played }?.placed ?? []).map(\.cell))
+        let newest = model.newest
         let size = model.cell * 0.95
         ForEach(game.table, id: \.cell) { p in
             let lights = model.cheer?.lights[p.cell]
@@ -357,12 +383,41 @@ private struct FlutterbyTable: View {
         }
     }
 
-    /// Where the tile in hand can go.
-    private var lit: some View {
+    /// That a tile doesn't fit, or after a six, that there's more to lay.
+    @ViewBuilder private var note: some View {
+        if model.refused || model.canGoOn {
+            Text(model.refused ? "It doesn't fit there" : "You can go on, beside the row").font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.Card.ink)
+                .padding(.horizontal, 14).padding(.vertical, 6)
+                .background(Theme.Card.honey, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.Card.honeyLine, lineWidth: 1))
+                .padding(.bottom, 12)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+        }
+    }
+
+    /// Where the tile in hand can go. Without hints, only the space under a dragged tile; VoiceOver
+    /// still gets every empty space by a tile, so there's something to tap.
+    @ViewBuilder private var lit: some View {
+        if model.hints { spaces(model.litCells) } else {
+            if let c = model.dropCell { spaces([c]) }
+            ForEach(Array(model.openCells), id: \.self) { c in
+                Color.clear.frame(width: model.cell * 0.88, height: model.cell * 0.88)
+                    .accessibilityElement()
+                    .accessibilityLabel(beside(c))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { model.tap(cell: c) }
+                    .position(model.spot(c))
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func spaces(_ cells: Set<FlutterbyCell>) -> some View {
         let target = model.dropCell
         let size = model.cell * 0.88
         let shape = RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
-        return ForEach(Array(model.litCells), id: \.self) { c in
+        return ForEach(Array(cells), id: \.self) { c in
             shape.fill(Theme.honey.opacity(c == target ? 0.95 : 0.4))
                 .overlay(shape.strokeBorder(Theme.Card.honeyLine, style: StrokeStyle(lineWidth: c == target ? 3 : 1.5, dash: c == target ? [] : [4, 3])))
                 .frame(width: size, height: size)
@@ -467,12 +522,7 @@ private struct FlutterbyLower: View {
         .paperPanel(padding: 10)
     }
 
-    /// The one person playing computers sees their tiles all the time; people sharing the phone
-    /// only see them on their own turn.
-    private var holder: Int? {
-        if let me = model.personToMove { return me }
-        return model.setup.people == 1 ? (0..<game.players).first(where: model.isPerson) : nil
-    }
+    private var holder: Int? { model.holder }
 
     @ViewBuilder private var hand: some View {
         if side == nil { handRow } else {
@@ -508,7 +558,20 @@ private struct FlutterbyLower: View {
     }
 
     @ViewBuilder private var bar: some View {
-        if model.personToMove == nil {
+        if let problem = model.onlineProblem {
+            HStack(spacing: 10) {
+                Text(problem).font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.expired)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button { model.onlineProblem = nil } label: { Text("OK") }.buttonStyle(PaperButtonStyle(kind: .outline))
+            }
+        } else if let waiting = model.waitingFor {
+            VStack(spacing: 0) {
+                Text(waiting).font(.fell(19)).foregroundStyle(Theme.ink)
+                if let news, game.last?.player != model.online?.localSeat { Text(news).font(.fellItalic(15, .footnote)).foregroundStyle(Theme.muted) }
+            }
+            .multilineTextAlignment(.center)
+        } else if model.personToMove == nil {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text("\(model.name(game.turn)) is choosing…").font(.fellItalic(18)).foregroundStyle(Theme.muted)
@@ -550,7 +613,8 @@ private struct FlutterbyLower: View {
 
     private var prompt: String {
         if model.nothingFits { return "Nothing fits. Swap some tiles." }
-        return model.selected == nil ? "Your turn. Pick a tile." : "Tap a glowing space."
+        if model.selected == nil { return "Your turn. Pick a tile." }
+        return model.hints ? "Tap a glowing space." : "Tap where it goes."
     }
 
     /// What the last player did.
@@ -561,11 +625,13 @@ private struct FlutterbyLower: View {
         case .played: return "\(who) scored \(e.points)."
         case .swapped: return "\(who) swapped \(e.swapped) tile\(e.swapped == 1 ? "" : "s")."
         case .skipped: return "\(who) had nothing to play."
+        case .left: return "\(who) left the game."
         }
     }
 }
 
-/// A tile in your hand: tap it, or drag it onto the table. One that fits nowhere now is faded.
+/// A tile in your hand: tap it, or drag it onto the table. Against computers, one that fits
+/// nowhere now is faded.
 private struct FlutterbyHandTile: View {
     let model: FlutterbyModel
     let tile: FlutterbyTile
@@ -577,7 +643,7 @@ private struct FlutterbyHandTile: View {
         let marked = model.swapping?.contains(slot) == true
         let up = mine && (model.selected == slot || marked)
         let away = mine && (model.isPending(slot) || model.drag?.slot == slot)
-        let usable = mine && (model.swapping != nil || model.spots[slot] != nil)
+        let usable = mine && (model.swapping != nil || model.canPick(slot))
         FlutterbyTileView(tile: tile, size: size, mark: up ? .selected : .none)
             .overlay(alignment: .topTrailing) {
                 if marked {
@@ -619,6 +685,7 @@ private struct FlutterbyResults: View {
                     HStack(spacing: 10) {
                         FlutterbyBadge(color: model.tint(s.player), size: 24)
                         Text(model.name(s.player)).font(.fell(19)).foregroundStyle(Theme.ink)
+                        if game.isOut(s.player) { Text("left").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted) }
                         Spacer()
                         if six > 0 { Text("\(six) flutterby\(six == 1 ? "" : "s")").font(.fellItalic(16, .subheadline)).foregroundStyle(Theme.muted) }
                         Text("\(game.scores[s.player])").font(.fell(22)).foregroundStyle(Theme.ink).frame(minWidth: 40, alignment: .trailing)
@@ -627,10 +694,15 @@ private struct FlutterbyResults: View {
                 }
             }
             HStack(spacing: 10) {
-                Button { model.showingSetup = true } label: { Text("Change players").frame(maxWidth: .infinity) }
-                    .buttonStyle(PaperButtonStyle(kind: .outline))
-                Button { model.newGame(model.setup) } label: { Text("Play again").frame(maxWidth: .infinity) }
-                    .buttonStyle(PaperButtonStyle(kind: .primary))
+                if model.online != nil {
+                    Button { model.setupOnline = true; model.showingSetup = true } label: { Text("Online games").frame(maxWidth: .infinity) }
+                        .buttonStyle(PaperButtonStyle(kind: .primary))
+                } else {
+                    Button { model.setupOnline = false; model.showingSetup = true } label: { Text("Change players").frame(maxWidth: .infinity) }
+                        .buttonStyle(PaperButtonStyle(kind: .outline))
+                    Button { model.newGame(model.setup) } label: { Text("Play again").frame(maxWidth: .infinity) }
+                        .buttonStyle(PaperButtonStyle(kind: .primary))
+                }
             }
         }
         .padding(4)
@@ -652,6 +724,7 @@ private struct FlutterbySetupView: View {
     /// On an iPad on its side the welcome and the choices sit beside each other.
     var wide = false
     @State private var setup = FlutterbySetup()
+    @State private var online = false
 
     var body: some View {
         let across = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 48)) : AnyLayout(VStackLayout(spacing: 16))
@@ -661,6 +734,7 @@ private struct FlutterbySetupView: View {
         }
         .onAppear {
             setup = model.setup
+            online = model.setupOnline
             if setup.seats[0].name.isEmpty { setup.seats[0].name = OwnerName.suggestion }
         }
     }
@@ -674,6 +748,17 @@ private struct FlutterbySetupView: View {
                     PaperCloseButton(action: cancel)
                 }
             }
+            Picker("Where to play", selection: $online) {
+                Text("This \(Device.name)").tag(false)
+                Text("Online").tag(true)
+            }
+            .pickerStyle(.segmented)
+            if online { FlutterbyOnlineSetup(model: model) } else { phone }
+        }
+    }
+
+    private var phone: some View {
+        VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 SectionLabel(title: "Players")
                 Picker("Players", selection: $setup.count) {
@@ -752,6 +837,157 @@ private struct FlutterbyRow: View {
     }
 }
 
+// MARK: - Online
+
+/// The Online side of New game: start a game through Game Center (it finds players, or you invite
+/// friends), and your games there.
+private struct FlutterbyOnlineSetup: View {
+    let model: FlutterbyModel
+    @State private var players = 2
+    @State private var busy = false
+    @State private var problem: String?
+    private var hub: FlutterbyOnline { FlutterbyOnline.shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if !hub.isSignedIn {
+                Text("Sign in to Game Center in Settings to play online.")
+                    .font(.fell(19)).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .paperPanel()
+            } else {
+                if !hub.games.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        SectionLabel(title: "Your online games")
+                        ForEach(hub.games) { r in
+                            if r.id != hub.games.first?.id { Divider().overlay(Theme.line) }
+                            row(r)
+                        }
+                    }
+                    .paperPanel()
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionLabel(title: "Start an online game")
+                    Picker("Players", selection: $players) {
+                        ForEach(2...4, id: \.self) { Text("\($0) players").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Text("Whoever starts the game plays first. You have 48 hours for a turn, or you're out.")
+                        .font(.fellItalic(16, .footnote)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        if hub.canInvite {
+                            Button { invite() } label: { Text("Invite friends").frame(maxWidth: .infinity) }
+                                .buttonStyle(PaperButtonStyle(kind: .outline))
+                        }
+                        Button { find() } label: {
+                            HStack(spacing: 6) {
+                                if busy { ProgressView().controlSize(.small) }
+                                Text("Find players")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(PaperButtonStyle(kind: .primary))
+                    }
+                    .disabled(busy)
+                    if let problem = problem ?? hub.problem {
+                        Text(problem).font(.fellItalic(16, .footnote)).foregroundStyle(Theme.expired)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .paperPanel()
+            }
+        }
+        .task { await hub.refresh() }
+    }
+
+    private func row(_ r: MatchRecord) -> some View {
+        let game = (try? FlutterbyOnlineMatch.decoded(r.data))?.replay()
+        let mine = r.isLocalTurn && !r.isOver
+        return HStack(spacing: 4) {
+            Button { model.open(r) } label: {
+                HStack(spacing: 10) {
+                    FlutterbyBadge(color: model.tint(r.localSeat ?? 0), size: 28)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(names(r)).font(.fell(19)).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(status(r, game)).font(.fellItalic(16, .footnote)).foregroundStyle(mine ? Theme.accent : Theme.muted)
+                    }
+                    Spacer(minLength: 0)
+                    if let game { Text(game.scores.map(String.init).joined(separator: " – ")).font(.fell(18)).foregroundStyle(Theme.muted).fixedSize() }
+                }
+                .frame(minHeight: 50)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the game")
+            Menu {
+                if r.isOver {
+                    Button(role: .destructive) { drop(r) { try await hub.remove(r) } } label: { Label("Remove from list", systemImage: "trash") }
+                } else {
+                    Button(role: .destructive) { drop(r) { try await hub.leave(r) } } label: { Label("Leave game", systemImage: "rectangle.portrait.and.arrow.right") }
+                }
+            } label: {
+                Image(systemName: "ellipsis").foregroundStyle(Theme.muted).frame(width: 40, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("More for \(names(r))")
+        }
+    }
+
+    private func drop(_ r: MatchRecord, _ work: @escaping () async throws -> Void) {
+        problem = nil
+        Task {
+            do {
+                try await work()
+                if model.online?.id == r.id { model.backToPhone() }
+            } catch { problem = error.localizedDescription }
+        }
+    }
+
+    private func names(_ r: MatchRecord) -> String {
+        ListFormatter.localizedString(byJoining: ["You"] + r.participants.filter { !$0.isLocal }.map { $0.name ?? "an open seat" })
+    }
+
+    private func status(_ r: MatchRecord, _ game: FlutterbyGame?) -> String {
+        guard let game else { return "Needs a newer TarGames" }
+        if r.isOver || game.isOver {
+            guard let me = r.localSeat, game.winners.contains(me) else { return "Finished" }
+            return game.winners.count > 1 ? "Finished: a tie" : "Finished: you won"
+        }
+        if r.isLocalTurn { return "Your turn" }
+        guard let s = r.currentSeat, r.participants.indices.contains(s) else { return "Waiting" }
+        if r.participants[s].playerID == nil { return "Waiting for a player to join" }
+        return r.participants[s].name.map { "\($0)'s turn" } ?? "Their turn"
+    }
+
+    private func find() {
+        busy = true
+        problem = nil
+        Task {
+            do { model.open(try await hub.findPlayers(players)) } catch { problem = error.localizedDescription }
+            busy = false
+        }
+    }
+
+    private func invite() {
+        problem = nil
+        guard let vc = hub.inviteScreen(players: players, onMatch: { r in
+            Self.top?.dismiss(animated: true)
+            Task {
+                do { model.open(try await hub.invited(r, players: players)) } catch { problem = error.localizedDescription }
+            }
+        }, onCancel: { Self.top?.dismiss(animated: true) }) else { return }
+        Self.top?.present(vc, animated: true)
+    }
+
+    private static var top: UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        var top = scene?.keyWindow?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        return top
+    }
+}
+
 // MARK: - How to play
 
 private struct FlutterbyHelp: View {
@@ -777,9 +1013,10 @@ private struct FlutterbyHelp: View {
                                 .frame(width: 40)
                         }
                 }
-                rule("Your turn", "Lay as many tiles as you like in one straight line, touching what's there. Tap a tile and then a glowing space, or drag it. Or swap tiles instead.")
+                rule("Your turn", "Lay as many tiles as you like in one straight line, touching what's there. Tap a tile and then a space, or drag it. Or swap tiles instead.")
+                rule("Where a tile fits", "Against the computers, the spaces it can go glow. With other people, you find them yourself.")
                 rule("Points", "Every line you make or add to scores one point a tile. A tile in two lines counts in both.")
-                rule("Flutterby", "Six in a row scores 12.") {
+                rule("Flutterby", "Six in a row scores 12. Then you can go on: lay more tiles right beside that row, and the lines they make score too.") {
                     FlutterbyRow(tiles: FlutterbyShape.allCases.map { T($0, 1) })
                 }
                 rule("The end", "When the bag is empty, the first to use every tile gets 6 more points and the game is over. The most points wins.")
