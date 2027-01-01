@@ -91,6 +91,20 @@ check(!g.swap([T(3, 0), T(3, 0)]) && !g.swap([T(2, 2)]), "only your own tiles ca
 check(g.swap([T(3, 0)]) && g.hands[0] == [T(1, 1)] && g.bag == [T(3, 0)] && g.turn == 1, "a swap is the whole turn")
 check(!g.play([P(3, 0, 3, 0)]), "you can't play a tile you don't hold")
 
+// Who goes first: the most tiles of one color, and every tied player gets their share of starts
+check(FlutterbyGame.mostOfOneColor([T(0, 1), T(0, 1), T(3, 1), T(2, 2), T(2, 3), T(2, 4)]) == 3, "the same tile twice counts twice, and shapes don't count")
+do {
+    var r = Seeded(s: 99), ties = 0, place = [0, 0]
+    for n in 0..<6000 {
+        let g = FlutterbyGame(players: 2 + n % 5, using: &r)
+        let most = g.hands.map { h in Dictionary(grouping: h, by: \.color).values.map(\.count).max()! }
+        check(most[g.turn] == most.max()!, "deal \(n): the most of one color goes first")
+        let tied = most.indices.filter { most[$0] == most.max()! }
+        if tied.count == 2 { ties += 1; place[tied.firstIndex(of: g.turn)!] += 1 }
+    }
+    check(ties > 500 && place.allSatisfy { abs(Double($0) / Double(ties) - 0.5) < 0.06 }, "ties are picked evenly: \(place)")
+}
+
 // Whole games between computers, every move checked
 let count = Int(ProcessInfo.processInfo.environment["FLUTTERBY_GAMES"] ?? "") ?? 60
 // FLUTTERBY_PART: 0 to 3 for a quarter of the games, "online" for the online ones, or all of it

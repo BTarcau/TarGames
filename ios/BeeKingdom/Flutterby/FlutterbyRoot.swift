@@ -1235,6 +1235,7 @@ private struct FlutterbyHelp: View {
                                 .frame(width: 40)
                         }
                 }
+                rule("Who goes first", "Whoever was dealt the most tiles of one color. If that's more than one of you, it's picked at random. Online, whoever started the game goes first.")
                 rule("Your turn", "Lay as many tiles as you like in one straight line, touching what's there. Tap a tile and then a space, or drag it. Or swap tiles instead.")
                 rule("Where a tile fits", "Against the computers, the spaces it can go glow. With other people, you find them yourself.")
                 rule("On the TV", "The table is on the TV and your tiles are here. Drag a tile up onto the blank space, watch it move on the TV, and let go where it fits. Tap a faded tile to take it back.")
