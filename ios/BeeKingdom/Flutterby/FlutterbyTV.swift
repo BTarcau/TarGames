@@ -190,6 +190,7 @@ struct FlutterbyTVScreen: View {
         .padding(40)   // a TV keeps its own edges clear
         #endif
         .background(Theme.background.ignoresSafeArea())
+        .preferredColorScheme(.light)   // always, whatever the TV is set to
         .onAppear { host.onSound = onSound; host.open(); UIApplication.shared.isIdleTimerDisabled = true }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { host.open() } else if phase == .background { host.close() }
