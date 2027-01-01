@@ -394,9 +394,10 @@ private struct FlutterbyTable: View {
         let size = model.cell * 0.95
         ForEach(game.table, id: \.cell) { p in
             let lights = model.cheer?.lights[p.cell]
-            FlutterbyTableTile(tile: p.tile, size: size, mark: newest.contains(p.cell) && model.pending.isEmpty ? .newest : .none, lights: lights)
+            let by = model.pending.isEmpty ? newest[p.cell] : nil
+            FlutterbyTableTile(tile: p.tile, size: size, mark: by == nil ? .none : .newest, lights: lights, ring: by.map(model.tint))
                 .position(model.spot(p.cell))
-                .zIndex(lights == nil ? 0 : 1)   // its glow falls on the tiles beside it
+                .zIndex(lights != nil ? 1 : by != nil ? 0.5 : 0)   // its glow falls on the tiles beside it
                 .transition(.scale(scale: 1.5).combined(with: .opacity))
         }
         ForEach(model.placements, id: \.cell) { p in

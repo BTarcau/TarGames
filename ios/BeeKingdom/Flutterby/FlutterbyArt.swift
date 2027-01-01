@@ -277,10 +277,12 @@ struct FlutterbyTableTile: View {
     var mark: FlutterbyTileView.Mark
     /// When the dust lands, or nil.
     var lights: Date?
+    /// Whose tile it is, by color, when it's one of the newest.
+    var ring: Color?
     @State private var glow = 0.0
 
     var body: some View {
-        FlutterbyTileView(tile: tile, size: size, mark: mark, glow: glow)
+        FlutterbyTileView(tile: tile, size: size, mark: mark, glow: glow, ring: ring)
             .task(id: lights) {
                 guard let lights else { glow = 0; return }
                 try? await Task.sleep(for: .seconds(max(0, lights.timeIntervalSinceNow)))
@@ -319,22 +321,25 @@ struct FlutterbyTileView: View {
     var mark: Mark = .none
     /// 0 is a plain tile, 1 is lit up by pixie dust.
     var glow = 0.0
-    /// The edge of a marked tile, when it's a player's color (on the TV).
+    /// The color of the player whose marked tile it is. The newest tiles glow in it.
     var ring: Color?
 
     var body: some View {
         let corner = RoundedRectangle(cornerRadius: size * 0.16, style: .continuous)
         corner
             .fill(LinearGradient(colors: [Theme.Card.paperMid, Theme.Card.paperEdge], startPoint: .top, endPoint: .bottom))
+            .overlay { if let played { corner.fill(played.opacity(0.2)) } }
             .overlay {
                 corner.fill(RadialGradient(colors: [Color(hex: 0xfffbe0), Color(hex: 0xffd84a)], center: .center, startRadius: size * 0.1, endRadius: size * 0.7)).opacity(glow)
             }
             .overlay {
                 FlutterbyShapeView(shape: tile.art, color: FlutterbyColors.fills[tile.color], size: size * 0.8)
             }
-            .overlay { corner.strokeBorder(edge, lineWidth: mark == .none ? max(0.8, size * 0.02) : max(2, size * 0.07)) }
+            .overlay { corner.strokeBorder(edge, lineWidth: mark == .none ? max(0.8, size * 0.02) : max(2, size * (played == nil ? 0.07 : 0.09))) }
             .frame(width: size, height: size)
             .shadow(color: .black.opacity(0.22), radius: size * 0.04, y: size * 0.03)
+            .shadow(color: played ?? .clear, radius: size * 0.1)
+            .shadow(color: played?.opacity(0.7) ?? .clear, radius: size * 0.22)
             .shadow(color: Color(hex: 0xffc31f).opacity(glow), radius: size * 0.12)
             .shadow(color: Color(hex: 0xffc31f).opacity(glow * 0.9), radius: size * 0.3)
             .scaleEffect(1 + 0.07 * glow)
@@ -342,10 +347,12 @@ struct FlutterbyTileView: View {
             .accessibilityLabel(tile.name)
     }
 
+    private var played: Color? { mark == .newest ? ring : nil }
+
     private var edge: Color {
         switch mark {
         case .none: Theme.Card.rule
-        case .newest: Theme.Card.honeyLine
+        case .newest: ring ?? Theme.Card.honeyLine
         case .pending, .selected: ring ?? Theme.Card.dance
         }
     }

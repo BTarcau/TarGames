@@ -326,7 +326,10 @@ struct FlutterbyTVScreen: View {
         func spot(_ c: FlutterbyCell) -> CGPoint { place(Double(c.x), Double(c.y)) }
         // the space the moving tile would land on; the first tile of all always goes in the middle
         let under = live.flatMap { l in l.tile == nil ? nil : cells.isEmpty ? FlutterbyCell(0, 0) : FlutterbyCell(Int(l.x.rounded()), Int(l.y.rounded())) }
-        let newest = Set((game.history.last { $0.kind == .played }?.placed ?? []).map(\.cell))
+        // what was played last glows in its player's color until the next tiles are played
+        let last = game.history.last { $0.kind == .played }
+        let newest = Set((last?.placed ?? []).map(\.cell))
+        let lastColor = FlutterbyColors.players[(last?.player ?? 0) % FlutterbyColors.players.count]
         let paths = (host.cheer?.rows ?? []).map { (row: $0, path: FlutterbyFlight.path(over: $0.map(spot), in: size)) }
         func lights(_ c: FlutterbyCell) -> Date? {
             guard let start = host.cheer?.start else { return nil }
@@ -340,9 +343,9 @@ struct FlutterbyTVScreen: View {
             }
             ForEach(game.table, id: \.cell) { p in
                 let at = lights(p.cell)
-                FlutterbyTableTile(tile: p.tile, size: cell * 0.95, mark: newest.contains(p.cell) ? .newest : .none, lights: at)
+                FlutterbyTableTile(tile: p.tile, size: cell * 0.95, mark: newest.contains(p.cell) ? .newest : .none, lights: at, ring: lastColor)
                     .position(spot(p.cell))
-                    .zIndex(at == nil ? 0 : 1)
+                    .zIndex(at != nil ? 1 : newest.contains(p.cell) ? 0.5 : 0)   // the glow lies over the tiles around it
                     .transition(.scale(scale: 1.5).combined(with: .opacity))
             }
             let ring = FlutterbyColors.players[game.turn % FlutterbyColors.players.count]

@@ -190,15 +190,18 @@ final class FlutterbyModel {
         return "\(name(p))'s turn. You'll be notified."
     }
 
-    /// The tiles to mark as new: the last turn's, or online, everything since your own.
-    var newest: Set<FlutterbyCell> {
-        guard let game else { return [] }
+    /// The tiles to mark as new, and who played each: the last turn's, or online, everything since your own.
+    var newest: [FlutterbyCell: Int] {
+        guard let game else { return [:] }
+        func cells(_ events: some Sequence<FlutterbyGame.Event>) -> [FlutterbyCell: Int] {
+            Dictionary(events.flatMap { e in e.placed.map { ($0.cell, e.player) } }, uniquingKeysWith: { $1 })
+        }
         if let me = localSeat {
             let since = game.history.lastIndex { $0.player == me && $0.kind != .skipped }.map { $0 + 1 } ?? 0
-            let new = game.history[since...].flatMap(\.placed)
-            if !new.isEmpty { return Set(new.map(\.cell)) }
+            let new = cells(game.history[since...])
+            if !new.isEmpty { return new }
         }
-        return Set((game.history.last { $0.kind == .played }?.placed ?? []).map(\.cell))
+        return cells(game.history.last { $0.kind == .played }.map { [$0] } ?? [])
     }
 
     // MARK: New game
