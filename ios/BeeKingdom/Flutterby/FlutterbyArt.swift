@@ -207,7 +207,7 @@ struct FlutterbyFlight: View {
     let path: Path
     var size: CGFloat = 84
     /// Seconds for the last tile to land first, to cross, that a grain of dust lasts, and that a tile glows.
-    static let rest = 0.3, crossing = 2.0, dust = 1.1, glow = 1.0
+    nonisolated static let rest = 0.3, crossing = 2.0, dust = 1.1, glow = 1.0
     /// From the tiles landing until every one has stopped glowing.
     static let whole = rest + crossing + dust
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

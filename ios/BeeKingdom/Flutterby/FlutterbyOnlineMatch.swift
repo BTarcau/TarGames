@@ -107,4 +107,12 @@ struct FlutterbyOnlineMatch: Codable, Equatable, Sendable {
         }
         return game
     }
+
+    /// The player holding the turn leaves the game. Whoever left or missed their turn before them is
+    /// taken out first, as when they play. Returns the game now, which may be over.
+    mutating func leave(localSeat: Int, left: Set<Int>) -> FlutterbyGame? {
+        guard var game = catchUp(localSeat: localSeat, left: left) else { return nil }
+        take(.out(localSeat), in: &game)
+        return game
+    }
 }

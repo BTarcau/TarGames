@@ -48,6 +48,7 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
     static let longest = 6
     static let flutterbyBonus = 6
     static let lastTileBonus = 6
+    private static let edge = 1000
 
     /// What happened on a turn, for the line of news and the glow on the newest tiles.
     struct Event: Codable, Equatable, Sendable {
@@ -142,7 +143,9 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
     /// Whether these tiles can all go down in one turn (who holds them isn't checked here): in one
     /// straight line with no gaps, or, once that finishes a six, beside the six as well.
     static func isLegal(_ placed: [FlutterbyPlacement], on board: [FlutterbyCell: FlutterbyTile]) -> Bool {
+        // (108 tiles can't reach past `edge`; a forged move that far out would overflow)
         guard !placed.isEmpty, Set(placed.map(\.cell)).count == placed.count,
+              placed.allSatisfy({ (-edge...edge).contains($0.cell.x) && (-edge...edge).contains($0.cell.y) }),
               placed.allSatisfy({ board[$0.cell] == nil }) else { return false }
         var after = board
         for p in placed { after[p.cell] = p.tile }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Flutterby online, through Game Center's turn-based matches: the same transport as Bee Kingdom's
-// and Flutterby's, with a player group of its own so the games never match players together.
+// and Glass Points', with a player group of its own so the games never match players together.
 // People only, 2 to 4. The phone holding the turn replays the match, plays, and passes the turn
 // on; Game Center keeps the game between turns, sends the notifications, and passes a turn on
 // after 48 hours (that player is then out). See FlutterbyOnlineMatch for what's saved.
@@ -168,15 +168,22 @@ final class FlutterbyOnline {
         return r
     }
 
+    /// The seats of players who have left the match.
+    static func left(_ r: MatchRecord) -> Set<Int> { Set(r.participants.indices.filter { r.participants[$0].status == .left }) }
+
     /// Leaves a game still going: if this phone holds the turn, it's out and the turn goes on.
     func leave(_ r: MatchRecord) async throws {
-        if r.isLocalTurn, let seat = r.localSeat, var m = try? FlutterbyOnlineMatch.decoded(r.data), var game = m.replay() {
-            m.take(.out(seat), in: &game)
-            if game.isOver {
-                // only one player is left, so that's the end of it, and they win
-                try await transport.end(m.encoded(), in: r.id, winners: game.winners)
+        if r.isLocalTurn, let seat = r.localSeat {
+            if var m = try? FlutterbyOnlineMatch.decoded(r.data), let game = m.leave(localSeat: seat, left: Self.left(r)) {
+                if game.isOver {
+                    // only one player is left, so that's the end of it, and they win
+                    try await transport.end(m.encoded(), in: r.id, winners: game.winners)
+                } else {
+                    try await transport.quit(r.id, data: m.encoded(), nextSeat: game.turn)
+                }
             } else {
-                try await transport.quit(r.id, data: m.encoded(), nextSeat: game.turn)
+                // a game this version can't read: pass it on as it is (Game Center wants a next player)
+                try await transport.quit(r.id, data: r.data, nextSeat: (seat + 1) % max(1, r.participants.count))
             }
         } else {
             try await transport.quit(r.id, data: nil, nextSeat: nil)
