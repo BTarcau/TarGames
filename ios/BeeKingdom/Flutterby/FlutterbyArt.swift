@@ -37,12 +37,15 @@ enum FlutterbyShape: Int, CaseIterable {
             p.addEllipse(in: CGRect(x: 24, y: 37, width: 52, height: 56))
             p.addEllipse(in: CGRect(x: 35, y: 16, width: 30, height: 29))
         case .sun:
-            for k in 0..<16 {
-                let a = Double(k) * .pi / 8 - .pi / 2, r = k % 2 == 0 ? 48.0 : 23.0
-                let at = CGPoint(x: 50 + r * cos(a), y: 50 + r * sin(a))
-                if k == 0 { p.move(to: at) } else { p.addLine(to: at) }
+            // a round face with eight separate rays
+            p.addEllipse(in: CGRect(x: 26, y: 26, width: 48, height: 48))
+            for k in 0..<8 {
+                let a = Double(k) * .pi / 4
+                func at(_ out: Double, _ across: Double) -> CGPoint {
+                    CGPoint(x: 50 + out * cos(a) - across * sin(a), y: 50 + out * sin(a) + across * cos(a))
+                }
+                p.move(to: at(49, 0)); p.addLine(to: at(33.5, 8)); p.addLine(to: at(33.5, -8)); p.closeSubpath()
             }
-            p.closeSubpath()
         case .butterfly:
             for side in [1.0, -1.0] {
                 func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: 50 + side * x, y: y) }

@@ -26,7 +26,9 @@ def parts(shape):
     if shape == "comb": return [[(50 + 44 * cos(k * pi / 3 - pi / 2), 50 + 44 * sin(k * pi / 3 - pi / 2)) for k in range(6)]]
     if shape == "bee": return [[(48 + 40 * cos(k * pi / 36), 63 + 25 * sin(k * pi / 36)) for k in range(72)]]
     if shape == "spider": return [[(50 + 26 * cos(k * pi / 36), 65 + 28 * sin(k * pi / 36)) for k in range(72)], circle(50, 30.5, 15)]
-    if shape == "sun": return [[(50 + (48, 23)[k % 2] * cos(k * pi / 8 - pi / 2), 50 + (48, 23)[k % 2] * sin(k * pi / 8 - pi / 2)) for k in range(16)]]
+    if shape == "sun":
+        ray = lambda a: [(50 + o * cos(a) - w * sin(a), 50 + o * sin(a) + w * cos(a)) for o, w in ((49, 0), (33.5, 8), (33.5, -8))]
+        return [circle(50, 50, 24)] + [ray(k * pi / 4) for k in range(8)]
     if shape == "butterfly":
         out = []
         for s in (1, -1):
