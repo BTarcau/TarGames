@@ -139,11 +139,22 @@ public struct SeatMove: Codable, Hashable, Sendable {
     public var seat: Int
     public var action: Action
     public var move: Int
+    /// Why the game made this move for the player (nil: they made it themselves, or it was
+    /// saved by an app from before skips were marked).
+    public var skipped: Skip?
 
-    public init(seat: Int, action: Action, move: Int) {
+    public enum Skip: String, Codable, Hashable, Sendable {
+        /// Their time ran out.
+        case late
+        /// They left the game.
+        case left
+    }
+
+    public init(seat: Int, action: Action, move: Int, skipped: Skip? = nil) {
         self.seat = seat
         self.action = action
         self.move = move
+        self.skipped = skipped
     }
 }
 
@@ -345,7 +356,7 @@ public struct OnlineHost: Sendable {
         guard !match.isFinished, let deadline = match.deadline, now >= deadline,
               let seat = match.state.decider, let action = engine.defaultAction(in: match.state) else { return false }
         match.timeouts[seat] += 1
-        _ = try? apply(SeatMove(seat: seat, action: action, move: match.moves), now: now, watches: match.state.watches)
+        _ = try? apply(SeatMove(seat: seat, action: action, move: match.moves, skipped: .late), now: now, watches: match.state.watches)
         return true
     }
 
@@ -353,7 +364,7 @@ public struct OnlineHost: Sendable {
     @discardableResult
     public mutating func passFor(_ seat: Int, now: Date) -> Bool {
         guard !match.isFinished, match.state.decider == seat, let action = engine.defaultAction(in: match.state) else { return false }
-        _ = try? apply(SeatMove(seat: seat, action: action, move: match.moves), now: now, watches: match.state.watches)
+        _ = try? apply(SeatMove(seat: seat, action: action, move: match.moves, skipped: .left), now: now, watches: match.state.watches)
         return true
     }
 
