@@ -89,7 +89,7 @@ struct FlutterbyRoot: View {
             .interactiveDismissDisabled(FlutterbySeat.shared.code != nil)
         }
         .onAppear { model.resume() }
-        .onChange(of: model.moving) { model.tellTV() }
+        .background { FlutterbyTeller(model: model) }
         .onChange(of: model.tv != nil, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: FlutterbyOnline.shared.wanted) { _, r in if r != nil { model.openWanted() } }
@@ -516,6 +516,12 @@ private struct FlutterbyTable: View {
 
 /// In a game on the TV, the phone has no table: a blank pad to move a tile on while you watch the TV.
 /// Drag a tile up from your hand, or tap one and then slide a finger here.
+/// Tells the TV where the tile is. On its own, so a moving finger doesn't redraw the whole screen.
+private struct FlutterbyTeller: View {
+    let model: FlutterbyModel
+    var body: some View { Color.clear.onChange(of: model.moving) { model.tellTV() } }
+}
+
 private struct FlutterbyPad: View {
     let model: FlutterbyModel
     @GestureState private var held = false

@@ -377,6 +377,10 @@ extension FlutterbyTile {
     var name: String { "\(FlutterbyColors.names[color]) \(art.name)" }
 }
 
+private extension View {
+    @ViewBuilder func flat(_ on: Bool) -> some View { if on { compositingGroup() } else { self } }
+}
+
 /// One tile, `size` points square.
 struct FlutterbyTileView: View {
     enum Mark { case none, newest, pending, selected }
@@ -387,6 +391,8 @@ struct FlutterbyTileView: View {
     var glow = 0.0
     /// The color of the player whose marked tile it is. The newest tiles glow in it.
     var ring: Color?
+    /// Only the paper, without its shape.
+    var bare = false
 
     var body: some View {
         let corner = RoundedRectangle(cornerRadius: size * 0.16, style: .continuous)
@@ -397,10 +403,11 @@ struct FlutterbyTileView: View {
                 corner.fill(RadialGradient(colors: [Color(hex: 0xfffbe0), Color(hex: 0xffd84a)], center: .center, startRadius: size * 0.1, endRadius: size * 0.7)).opacity(glow)
             }
             .overlay {
-                FlutterbyShapeView(shape: tile.art, color: FlutterbyColors.fills[tile.color], size: size * 0.8)
+                if !bare { FlutterbyShapeView(shape: tile.art, color: FlutterbyColors.fills[tile.color], size: size * 0.8) }
             }
             .overlay { corner.strokeBorder(edge, lineWidth: mark == .none ? max(0.8, size * 0.02) : max(2, size * (played == nil ? 0.07 : 0.09))) }
             .frame(width: size, height: size)
+            .flat(bare)   // in a picture each part would cast a shadow on the ones under it
             .shadow(color: .black.opacity(0.22), radius: size * 0.04, y: size * 0.03)
             .shadow(color: played ?? .clear, radius: size * 0.1)
             .shadow(color: played?.opacity(0.7) ?? .clear, radius: size * 0.22)
