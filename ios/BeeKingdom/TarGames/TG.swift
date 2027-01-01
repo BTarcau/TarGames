@@ -256,7 +256,7 @@ enum TGLeaderboard {
 /// The games in the app. The hub remembers the one that's open (as "tg-game", like the web menu),
 /// so opening TarGames goes straight back into it until the player goes home.
 enum TGGame: String, CaseIterable, Identifiable {
-    case sudoku, trail, smash, glass, webs, beeline, bees
+    case sudoku, trail, smash, glass, webs, flutterby, bees
 
     var id: String { rawValue }
 
@@ -267,7 +267,7 @@ enum TGGame: String, CaseIterable, Identifiable {
         case .webs: "Webs"
         case .smash: "Brick Smash"
         case .glass: "Glass Points"
-        case .beeline: "Beeline"
+        case .flutterby: "Flutterby"
         case .bees: "Bee Kingdom"
         }
     }
@@ -279,7 +279,7 @@ enum TGGame: String, CaseIterable, Identifiable {
         case .webs: "TileWebs"
         case .smash: "TileSmash"
         case .glass: "TileGlass"
-        case .beeline: "TileBeeline"
+        case .flutterby: "TileFlutterby"
         case .bees: "TileBees"
         }
     }
@@ -290,7 +290,7 @@ enum TGGame: String, CaseIterable, Identifiable {
         case .sudoku: "sudoku-g-daily"
         case .trail: "trail-g-daily"
         case .smash: "smash-g-daily"
-        case .webs, .glass, .beeline, .bees: nil
+        case .webs, .glass, .flutterby, .bees: nil
         }
     }
 

@@ -1,17 +1,17 @@
 import SwiftUI
 
-// Beeline: the game on this phone. Saved as "beeline-game" (the game in progress) and
-// "beeline-setup" (who played last time), so the app comes back to the same game.
+// Flutterby: the game on this phone. Saved as "flutterby-game" (the game in progress) and
+// "flutterby-setup" (who played last time), so the app comes back to the same game.
 //
 // Launch arguments for testing:
-//   -beeline-reset         forget the saved game and setup first
-//   -beeline-moves <n>     start a new game and let the computers play the first n turns
-//   -beeline-players <n>   with -beeline-moves, 2, 3 or 4 players (2 if not given)
-//   -beeline-people <n>    with -beeline-moves, how many of them are people (1 if not given)
-//   -beeline-stage         a line of five on the table and its sixth tile in your hand
-//   -beeline-fast          the computers play without waiting
+//   -flutterby-reset         forget the saved game and setup first
+//   -flutterby-moves <n>     start a new game and let the computers play the first n turns
+//   -flutterby-players <n>   with -flutterby-moves, 2, 3 or 4 players (2 if not given)
+//   -flutterby-people <n>    with -flutterby-moves, how many of them are people (1 if not given)
+//   -flutterby-stage         a line of five on the table and its sixth tile in your hand
+//   -flutterby-fast          the computers play without waiting
 
-struct BeelineSetup: Codable, Equatable, Sendable {
+struct FlutterbySetup: Codable, Equatable, Sendable {
     struct Seat: Codable, Equatable, Sendable {
         var person: Bool
         var name = ""
@@ -19,7 +19,7 @@ struct BeelineSetup: Codable, Equatable, Sendable {
     /// All four seats are kept, so names come back when a player is added again.
     var seats: [Seat] = [Seat(person: true), Seat(person: false), Seat(person: false), Seat(person: false)]
     var count = 2
-    var level: BeelineBot.Level = .hard
+    var level: FlutterbyBot.Level = .hard
 
     static let computers = ["Bumble", "Mason", "Carder", "Digger"]
 
@@ -35,25 +35,25 @@ struct BeelineSetup: Codable, Equatable, Sendable {
 }
 
 @MainActor @Observable
-final class BeelineModel {
-    private(set) var setup: BeelineSetup
-    private(set) var game: BeelineGame?
+final class FlutterbyModel {
+    private(set) var setup: FlutterbySetup
+    private(set) var game: FlutterbyGame?
     var showingSetup = false
 
     /// Tiles laid this turn but not yet scored: which one in the hand, and where.
-    private(set) var pending: [(slot: Int, cell: BeelineCell)] = []
+    private(set) var pending: [(slot: Int, cell: FlutterbyCell)] = []
     /// The tile in hand that's picked up.
     private(set) var selected: Int?
     /// Where each tile in hand can go now; a tile that fits nowhere isn't here.
-    private(set) var spots: [Int: Set<BeelineCell>] = [:]
+    private(set) var spots: [Int: Set<FlutterbyCell>] = [:]
     /// The tiles marked to swap, while swapping.
     private(set) var swapping: Set<Int>?
     /// The tile under a finger, dragged out of the hand.
     private(set) var drag: (slot: Int, at: CGPoint)?
     /// Two or more people share the phone: the hand stays hidden until this player says it's them.
     private(set) var handOver = false
-    /// "Beeline!" over the table, for a moment.
-    private(set) var cheer: BeelineGame.Event?
+    /// "Flutterby!" over the table, for a moment.
+    private(set) var cheer: FlutterbyGame.Event?
     private var seen: Int?
     private var thinking = false
     private var fast = false
@@ -70,8 +70,8 @@ final class BeelineModel {
     }
 
     private struct Saved: Codable {
-        var game: BeelineGame
-        var setup: BeelineSetup
+        var game: FlutterbyGame
+        var setup: FlutterbySetup
     }
 
     init() {
@@ -79,31 +79,31 @@ final class BeelineModel {
         func number(_ key: String) -> Int? {
             args.firstIndex(of: key).flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil }
         }
-        if args.contains("-beeline-reset") {
-            TGStore.remove("beeline-game")
-            TGStore.remove("beeline-setup")
+        if args.contains("-flutterby-reset") {
+            TGStore.remove("flutterby-game")
+            TGStore.remove("flutterby-setup")
         }
-        fast = args.contains("-beeline-fast")
-        setup = TGStore.get("beeline-setup") ?? BeelineSetup()
-        if let saved: Saved = TGStore.get("beeline-game") {
+        fast = args.contains("-flutterby-fast")
+        setup = TGStore.get("flutterby-setup") ?? FlutterbySetup()
+        if let saved: Saved = TGStore.get("flutterby-game") {
             setup = saved.setup
             game = saved.game
         }
-        if let n = number("-beeline-moves") {
-            setup = BeelineSetup()
-            setup.count = min(4, max(2, number("-beeline-players") ?? 2))
-            let people = min(setup.count, max(1, number("-beeline-people") ?? 1))
+        if let n = number("-flutterby-moves") {
+            setup = FlutterbySetup()
+            setup.count = min(4, max(2, number("-flutterby-players") ?? 2))
+            let people = min(setup.count, max(1, number("-flutterby-people") ?? 1))
             for p in 0..<4 { setup.seats[p].person = p < people }
-            var g = BeelineGame(players: setup.count)
+            var g = FlutterbyGame(players: setup.count)
             for _ in 0..<n { Self.playComputer(&g, level: .hard) }
             game = g
         }
-        if args.contains("-beeline-stage") {
-            setup = BeelineSetup()
-            let five = (0..<5).map { BeelinePlacement(tile: BeelineTile(shape: $0, color: 4), cell: BeelineCell($0, 0)) }
-            let yours = [(5, 4), (1, 0), (2, 3), (2, 5), (0, 1), (3, 2)].map { BeelineTile(shape: $0.0, color: $0.1) }
-            let theirs = (0..<6).map { BeelineTile(shape: $0, color: 0) }
-            game = BeelineGame(table: five, hands: [yours, theirs], bag: BeelineTile.full.suffix(30).shuffled())
+        if args.contains("-flutterby-stage") {
+            setup = FlutterbySetup()
+            let five = (0..<5).map { FlutterbyPlacement(tile: FlutterbyTile(shape: $0, color: 4), cell: FlutterbyCell($0, 0)) }
+            let yours = [(5, 4), (1, 0), (2, 3), (2, 5), (0, 1), (3, 2)].map { FlutterbyTile(shape: $0.0, color: $0.1) }
+            let theirs = (0..<6).map { FlutterbyTile(shape: $0, color: 0) }
+            game = FlutterbyGame(table: five, hands: [yours, theirs], bag: FlutterbyTile.full.suffix(30).shuffled())
         }
         refresh()
     }
@@ -111,7 +111,7 @@ final class BeelineModel {
     // MARK: Who's who
 
     func name(_ p: Int) -> String { setup.name(p) }
-    func bee(_ p: Int) -> Color { BeelineColors.bees[p % BeelineColors.bees.count] }
+    func tint(_ p: Int) -> Color { FlutterbyColors.players[p % FlutterbyColors.players.count] }
     func isPerson(_ p: Int) -> Bool { setup.seats.indices.contains(p) && setup.seats[p].person }
 
     /// The person whose turn it is, once they have the phone.
@@ -122,10 +122,10 @@ final class BeelineModel {
 
     // MARK: New game
 
-    func newGame(_ new: BeelineSetup) {
+    func newGame(_ new: FlutterbySetup) {
         setup = new
-        TGStore.set("beeline-setup", new)
-        game = BeelineGame(players: new.count)
+        TGStore.set("flutterby-setup", new)
+        game = FlutterbyGame(players: new.count)
         seen = nil
         cheer = nil
         moved = false
@@ -139,26 +139,26 @@ final class BeelineModel {
 
     func save() {
         guard let game else { return }
-        TGStore.set("beeline-game", Saved(game: game, setup: setup))
+        TGStore.set("flutterby-game", Saved(game: game, setup: setup))
     }
 
     // MARK: Your turn
 
-    var placements: [BeelinePlacement] {
+    var placements: [FlutterbyPlacement] {
         guard let hand = personToMove.flatMap({ game?.hands[$0] }) else { return [] }
-        return pending.map { BeelinePlacement(tile: hand[$0.slot], cell: $0.cell) }
+        return pending.map { FlutterbyPlacement(tile: hand[$0.slot], cell: $0.cell) }
     }
 
     /// What the tiles laid so far would score.
-    var pendingScore: BeelineScore? {
+    var pendingScore: FlutterbyScore? {
         guard let game, !pending.isEmpty else { return nil }
-        return BeelineGame.score(placements, on: game.board)
+        return FlutterbyGame.score(placements, on: game.board)
     }
 
     func isPending(_ slot: Int) -> Bool { pending.contains { $0.slot == slot } }
 
     /// The cells to light up: where the tile in hand, or under the finger, can go.
-    var litCells: Set<BeelineCell> { (drag?.slot ?? selected).flatMap { spots[$0] } ?? [] }
+    var litCells: Set<FlutterbyCell> { (drag?.slot ?? selected).flatMap { spots[$0] } ?? [] }
 
     var nothingFits: Bool { personToMove != nil && pending.isEmpty && spots.isEmpty }
 
@@ -182,12 +182,12 @@ final class BeelineModel {
     }
 
     /// A tap on the table: lay the tile in hand, or take back one laid this turn.
-    func tap(cell c: BeelineCell) {
+    func tap(cell c: FlutterbyCell) {
         if let slot = selected, spots[slot]?.contains(c) == true { lay(slot, at: c) }
         else if let p = pending.first(where: { $0.cell == c }) { takeBack(p.slot) }
     }
 
-    private func lay(_ slot: Int, at c: BeelineCell) {
+    private func lay(_ slot: Int, at c: FlutterbyCell) {
         withAnimation(.snappy(duration: 0.2)) {
             pending.append((slot: slot, cell: c))
             selected = nil
@@ -201,7 +201,7 @@ final class BeelineModel {
     private func takeBack(_ slot: Int) {
         withAnimation(.snappy(duration: 0.2)) {
             pending.removeAll { $0.slot == slot }
-            if let game, !pending.isEmpty, !BeelineGame.isLegal(placements, on: game.board) { pending = [] }
+            if let game, !pending.isEmpty, !FlutterbyGame.isLegal(placements, on: game.board) { pending = [] }
             refresh()
         }
         GlassHaptics.tap()
@@ -242,10 +242,10 @@ final class BeelineModel {
     }
 
     /// The lit cell the dragged tile would land on: the nearest within about a cell.
-    var dropCell: BeelineCell? {
+    var dropCell: FlutterbyCell? {
         guard let d = drag, tableFrame.contains(d.at) else { return nil }
         let p = CGPoint(x: d.at.x - tableFrame.minX, y: d.at.y - tableFrame.minY)
-        func off(_ c: BeelineCell) -> CGFloat { let q = spot(c); return hypot(q.x - p.x, q.y - p.y) }
+        func off(_ c: FlutterbyCell) -> CGFloat { let q = spot(c); return hypot(q.x - p.x, q.y - p.y) }
         guard let best = (spots[d.slot] ?? []).min(by: { off($0) < off($1) }), off(best) < max(36, cell * 1.1) else { return nil }
         return best
     }
@@ -269,7 +269,7 @@ final class BeelineModel {
     }
 
     /// A turn is done: show it, and go on.
-    private func took(_ g: BeelineGame) {
+    private func took(_ g: FlutterbyGame) {
         let from = game?.history.count ?? 0
         withAnimation(.spring(duration: 0.4)) {
             game = g
@@ -279,11 +279,12 @@ final class BeelineModel {
         }
         save()
         if let e = g.history.dropFirst(from).first {
-            if e.beelines > 0 {
+            if e.flutterbys > 0 {
                 Sound.buzz.play()
                 withAnimation(.spring(duration: 0.4, bounce: 0.3)) { cheer = e }
                 Task {
-                    try? await Task.sleep(for: .seconds(2))
+                    // long enough for the last of the dust to settle
+                    try? await Task.sleep(for: .seconds(FlutterbyFlight.crossing + FlutterbyFlight.dust))
                     if cheer == e { withAnimation(.easeOut(duration: 0.3)) { cheer = nil } }
                 }
             } else if !isPerson(e.player), e.kind == .played { Sound.step.play(volume: 0.7) }
@@ -303,7 +304,7 @@ final class BeelineModel {
         if !handOver {
             let hand = game.hands[game.turn], board = game.board, placed = placements
             for slot in hand.indices where !isPending(slot) {
-                let s = BeelineGame.spots(for: hand[slot], with: placed, on: board)
+                let s = FlutterbyGame.spots(for: hand[slot], with: placed, on: board)
                 if !s.isEmpty { spots[slot] = s }
             }
         }
@@ -319,8 +320,8 @@ final class BeelineModel {
 
     // MARK: Computers
 
-    nonisolated private static func playComputer(_ g: inout BeelineGame, level: BeelineBot.Level) {
-        switch BeelineBot.choose(in: g, level: level) {
+    nonisolated private static func playComputer(_ g: inout FlutterbyGame, level: FlutterbyBot.Level) {
+        switch FlutterbyBot.choose(in: g, level: level) {
         case .play(let p): g.play(p)
         case .swap(let t): g.swap(t)
         case nil: break
@@ -330,7 +331,7 @@ final class BeelineModel {
     func runComputers() {
         guard !thinking, let game, !game.isOver, !isPerson(game.turn) else { return }
         thinking = true
-        let level = setup.level, wait = fast ? 50 : 1100
+        let level = setup.level, wait = fast ? 50 : cheer != nil ? 2400 : 1100   // let a butterfly finish its flight
         Task {
             async let pause: Void? = try? Task.sleep(for: .milliseconds(wait))
             let after = await Task.detached(priority: .userInitiated) {
@@ -352,12 +353,12 @@ final class BeelineModel {
     static let smallest: CGFloat = 16, readable: CGFloat = 30, biggest: CGFloat = 64
 
     /// Where a cell's middle is, in the table's own frame.
-    func spot(_ c: BeelineCell) -> CGPoint {
+    func spot(_ c: FlutterbyCell) -> CGPoint {
         CGPoint(x: tableFrame.width / 2 + (CGFloat(c.x) - middle.x) * cell, y: tableFrame.height / 2 + (CGFloat(c.y) - middle.y) * cell)
     }
 
-    func cell(at p: CGPoint) -> BeelineCell {
-        BeelineCell(Int(((p.x - tableFrame.width / 2) / cell + middle.x).rounded()), Int(((p.y - tableFrame.height / 2) / cell + middle.y).rounded()))
+    func cell(at p: CGPoint) -> FlutterbyCell {
+        FlutterbyCell(Int(((p.x - tableFrame.width / 2) / cell + middle.x).rounded()), Int(((p.y - tableFrame.height / 2) / cell + middle.y).rounded()))
     }
 
     private var bounds: CGRect {
