@@ -19,7 +19,7 @@ struct FlutterbyRoot: View {
                     // players, what's left to play, and your tiles, big
                     let side = min(470, max(380, box.size.width * 0.36))
                     HStack(alignment: .top, spacing: 20) {
-                        FlutterbyTable(model: model, game: game)
+                        if model.tv == nil { FlutterbyTable(model: model, game: game) } else { FlutterbyPad(model: model) }
                         VStack(alignment: .leading, spacing: 12) {
                             header
                             if model.tv == nil { FlutterbySidePlayers(model: model, game: game) }   // the TV has the scores
@@ -34,7 +34,7 @@ struct FlutterbyRoot: View {
                     VStack(spacing: 10) {
                         header
                         if model.tv == nil { FlutterbyPlayers(model: model, game: game) }
-                        FlutterbyTable(model: model, game: game)
+                        if model.tv == nil { FlutterbyTable(model: model, game: game) } else { FlutterbyPad(model: model) }
                         FlutterbyLower(model: model, game: game)
                     }
                     .padding(.horizontal, 10)
@@ -61,7 +61,7 @@ struct FlutterbyRoot: View {
         // the tile under the finger, over everything
         .overlay {
             GeometryReader { box in
-                if let d = model.drag, let game = model.game {
+                if let d = model.drag, !model.onPad, let game = model.game {
                     let origin = box.frame(in: .global).origin
                     FlutterbyTileView(tile: game.hands[game.turn][d.slot], size: max(52, model.cell), mark: .selected)
                         .position(x: d.at.x - origin.x, y: d.at.y - origin.y)
@@ -86,6 +86,7 @@ struct FlutterbyRoot: View {
             .interactiveDismissDisabled(FlutterbySeat.shared.code != nil)
         }
         .onAppear { model.resume() }
+        .onChange(of: model.moving) { model.tellTV() }
         .onChange(of: model.tv != nil, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: FlutterbyOnline.shared.wanted) { _, r in if r != nil { model.openWanted() } }
@@ -429,7 +430,7 @@ private struct FlutterbyTable: View {
             ForEach(Array(model.openCells), id: \.self) { c in
                 Color.clear.frame(width: model.cell * 0.88, height: model.cell * 0.88)
                     .accessibilityElement()
-                    .accessibilityLabel(beside(c))
+                    .accessibilityLabel(model.beside(c))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { model.tap(cell: c) }
                     .position(model.spot(c))
@@ -447,20 +448,11 @@ private struct FlutterbyTable: View {
                 .overlay(shape.strokeBorder(Theme.Card.honeyLine, style: StrokeStyle(lineWidth: c == target ? 3 : 1.5, dash: c == target ? [] : [4, 3])))
                 .frame(width: size, height: size)
                 .accessibilityElement()
-                .accessibilityLabel(beside(c))
+                .accessibilityLabel(model.beside(c))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { model.tap(cell: c) }
                 .position(model.spot(c))
         }
-    }
-
-    /// An empty cell, told by the tiles around it.
-    private func beside(_ c: FlutterbyCell) -> String {
-        var board = game.board
-        for p in model.placements { board[p.cell] = p.tile }
-        let around = [("right of", c.moved(-1, 0)), ("left of", c.moved(1, 0)), ("under", c.moved(0, -1)), ("above", c.moved(0, 1))]
-            .compactMap { side, at in board[at].map { "\(side) the \($0.name)" } }
-        return around.isEmpty ? "Middle of the table" : "Space " + around.joined(separator: ", ")
     }
 
     @ViewBuilder private var viewButton: some View {
@@ -505,6 +497,62 @@ private struct FlutterbyTable: View {
             .allowsHitTesting(false)
             .accessibilityElement(children: .combine)
         }
+    }
+}
+
+/// In a game on the TV, the phone has no table: a blank pad to move a tile on while you watch the TV.
+/// Drag a tile up from your hand, or tap one and then slide a finger here.
+private struct FlutterbyPad: View {
+    let model: FlutterbyModel
+    @GestureState private var held = false
+    @State private var bright = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let frame = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        // on your turn it glows in your color, the one you have on the TV, slowly brighter and dimmer
+        let mine = model.personToMove != nil
+        let tint = model.tint(model.localSeat ?? 0)
+        let glow = !mine ? 0 : reduceMotion || bright ? 1 : 0.55
+        ZStack {
+            Theme.panel
+            RadialGradient(colors: [tint.opacity(0.1), tint.opacity(0.42)], center: .center, startRadius: 40, endRadius: 420).opacity(glow)
+            // for VoiceOver, every empty space by a tile, as on the phone's own table
+            ForEach(Array(model.openCells), id: \.self) { c in
+                Color.clear.frame(width: 44, height: 44)
+                    .accessibilityElement()
+                    .accessibilityLabel(model.beside(c))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { model.tap(cell: c) }
+                    .position(model.spot(c))
+            }
+            .allowsHitTesting(false)
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                .updating($held) { _, held, _ in held = true }
+                .onChanged { model.padDragged(to: $0.location) }
+                .onEnded { _ in model.padDropped() }
+        )
+        .onChange(of: held) { _, now in if !now { model.padCancelled() } }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.tableFrame = $0 }
+        .clipShape(frame)
+        .overlay(frame.strokeBorder(mine ? tint : Theme.line, lineWidth: mine ? 3 : 1))
+        .shadow(color: tint.opacity(0.75 * glow), radius: 9)
+        .opacity(mine ? 1 : 0.5)
+        .animation(.easeInOut(duration: 0.4), value: mine)
+        .task(id: mine) {
+            bright = false
+            guard mine, !reduceMotion else { return }
+            while !Task.isCancelled {
+                withAnimation(.easeInOut(duration: 1.4)) { bright.toggle() }
+                try? await Task.sleep(for: .seconds(1.4))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Pad for moving tiles on the TV")
     }
 }
 
@@ -640,6 +688,10 @@ private struct FlutterbyLower: View {
 
     private var prompt: String {
         if model.nothingFits { return "Nothing fits. Swap some tiles." }
+        if model.tv != nil {
+            if model.refused { return "It doesn't fit there." }
+            return model.selected == nil ? "Your turn. Drag a tile up and watch the TV." : "Slide a finger above to move it."
+        }
         if model.selected == nil { return "Your turn. Pick a tile." }
         return model.hints ? "Tap a glowing space." : "Tap where it goes."
     }
@@ -671,7 +723,9 @@ private struct FlutterbyHandTile: View {
     var body: some View {
         let marked = model.swapping?.contains(slot) == true
         let up = mine && (model.selected == slot || marked)
-        let away = mine && (model.isPending(slot) || model.drag?.slot == slot)
+        // in a TV game a tile that's been laid leaves its ghost here, to tap it back
+        let ghost = mine && model.tv != nil && model.isPending(slot)
+        let away = mine && !ghost && (model.isPending(slot) || model.drag?.slot == slot)
         let usable = mine && (model.swapping != nil || model.canPick(slot))
         FlutterbyTileView(tile: tile, size: size, mark: up ? .selected : .none)
             .overlay(alignment: .topTrailing) {
@@ -682,10 +736,10 @@ private struct FlutterbyHandTile: View {
                 }
             }
             .offset(y: up ? -5 : 0)
-            .opacity(away ? 0 : mine && !usable ? 0.38 : 1)
+            .opacity(away ? 0 : ghost ? 0.2 : mine && !usable ? 0.38 : 1)
             .animation(.snappy(duration: 0.15), value: up)
             .contentShape(Rectangle())
-            .onTapGesture { if usable, !away { model.tap(slot: slot) } }
+            .onTapGesture { if usable || ghost, !away { model.tap(slot: slot) } }
             .gesture(
                 DragGesture(minimumDistance: 6, coordinateSpace: .global)
                     .updating($held) { _, held, _ in held = true }
@@ -694,8 +748,9 @@ private struct FlutterbyHandTile: View {
             )
             .onChange(of: held) { _, now in if !now { model.dragCancelled(slot) } }
             .accessibilityAddTraits(up ? [.isButton, .isSelected] : .isButton)
-            .accessibilityValue(mine && !usable ? "fits nowhere now" : "")
-            .accessibilityAction { if usable { model.tap(slot: slot) } }
+            .accessibilityValue(ghost ? "laid on the TV" : mine && !usable ? "fits nowhere now" : "")
+            .accessibilityHint(ghost ? "Takes it back." : "")
+            .accessibilityAction { if usable || ghost { model.tap(slot: slot) } }
             .accessibilityHidden(away)
     }
 }
@@ -1167,6 +1222,7 @@ private struct FlutterbyHelp: View {
                 }
                 rule("Your turn", "Lay as many tiles as you like in one straight line, touching what's there. Tap a tile and then a space, or drag it. Or swap tiles instead.")
                 rule("Where a tile fits", "Against the computers, the spaces it can go glow. With other people, you find them yourself.")
+                rule("On the TV", "The table is on the TV and your tiles are here. Drag a tile up onto the blank space, watch it move on the TV, and let go where it fits. Tap a faded tile to take it back.")
                 rule("Points", "Every line you make or add to scores one point a tile. A tile in two lines counts in both.")
                 rule("Flutterby", "Six in a row scores 12. Then you can go on: lay more tiles right beside that row, and the lines they make score too.") {
                     FlutterbyRow(tiles: FlutterbyShape.allCases.map { T($0, 1) })

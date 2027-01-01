@@ -17,6 +17,7 @@ buzz   a bee flying to a meadow
 hop    a bee hopping up a claim track: a short, higher buzz that rises as it hops
 claim  a seal pressed down, then a little bell
 win    a rising run of bells
+flutter  a butterfly's wings, for a finished row in Flutterby: soft beats of air, no hum
 """
 import os
 import wave
@@ -128,6 +129,29 @@ def win():
     return track
 
 
+def flutter(seconds=2.3):
+    """Wings beating: each beat is a soft puff of air, the downstroke fuller than the upstroke. They
+    start quick as it takes off, come in little bursts as it flies, and fade as it goes."""
+    air = np.random.default_rng(11)   # its own, so the other sounds stay as they are
+    track = np.zeros(int(RATE * seconds))
+    at, beat = 0.02, 0
+    while at < seconds - 0.15:
+        far = at / seconds
+        down = beat % 2 == 0
+        x = t(0.075 if down else 0.05)
+        noise = air.normal(0, 1, len(x))
+        puff = lowpass(lowpass(noise, 1500 if down else 2600), 2200 if down else 3600)
+        puff -= lowpass(puff, 260 if down else 600)               # air, not a thump
+        puff /= np.max(np.abs(puff))
+        shape = np.sin(np.pi * np.minimum(1, x / x[-1]) ** 0.6) ** 2   # swells and dies, no click
+        burst = 0.62 + 0.38 * np.sin(2 * np.pi * 1.9 * at + 0.9)
+        fade = min(1, 0.6 + at * 4) * (1 if far < 0.6 else max(0, 1 - (far - 0.6) / 0.4) ** 1.3)
+        place(track, puff * shape * burst * fade * (1 if down else 0.55) * air.uniform(0.85, 1.1), at)
+        at += (0.040 + 0.014 * far) * air.uniform(0.9, 1.1)       # about 12 whole beats a second, slowing
+        beat += 1
+    return track
+
+
 def turn():
     track = np.zeros(int(RATE * 1.2))
     place(track, bell(1046.5, 1.0, 0.45), 0)
@@ -155,6 +179,7 @@ if __name__ == "__main__":
     save("hop", hop(), peak=0.5)
     save("claim", claim())
     save("win", win())
+    save("flutter", flutter(), peak=0.5)
     recording("nectar", "nectar-water-drip-AardsReal-842164.mp3")
     recording("pollen", "pollen-plant-shaken-scholzi982-566192.mp3", start=1.15, end=1.5)
     print("wrote", sorted(os.listdir(OUT)))

@@ -231,6 +231,22 @@ if part == nil || part == "online" {
     check(mine.hands[1] == real.hands[1] && mine.bag.count == real.bag.count, "tv: you see your hand")
     check(Set(mine.bag).count == 1 && [0, 2, 3].allSatisfy { Set(mine.hands[$0]).count == 1 && mine.hands[$0].count == real.hands[$0].count }, "tv: the other hands and the bag are blank")
     check(t.view(for: "nobody") == nil, "tv: a stranger sees nothing")
+    // the tile being moved: only the player's own, on their own turn
+    do {
+        let ids = ["A", "B", "C", "D"], who = ids[real.turn], other = ids[(real.turn + 1) % 4], hand = real.hands[real.turn]
+        typealias Moving = Table.Moving
+        let first = FlutterbyPlacement(tile: hand[0], cell: FlutterbyCell(0, 0))
+        check(t.shows(Moving(at: 0, tile: hand[0], x: 1.5, y: -2), from: who), "tv: a moving tile shows")
+        check(t.shows(Moving(at: 0, tile: hand[1], x: 1, y: 0, laid: [first]), from: who), "tv: and the ones laid")
+        check(!t.shows(Moving(at: 0, tile: hand[0]), from: other) || real.hands[(real.turn + 1) % 4].isEmpty, "tv: not out of turn")
+        check(!t.shows(Moving(at: 1, tile: hand[0]), from: who), "tv: not from another turn")
+        check(!t.shows(Moving(at: 0, tile: hand[0], x: .infinity), from: who), "tv: not off the end of the world")
+        let held = FlutterbyTile.full.first { !hand.contains($0) }!
+        check(!t.shows(Moving(at: 0, tile: held), from: who), "tv: not a tile they don't hold")
+        check(!t.shows(Moving(at: 0, laid: [first, FlutterbyPlacement(tile: hand[1], cell: FlutterbyCell(5, 5))]), from: who), "tv: not tiles laid against the rules")
+        let before = t
+        check(!t.take(.moving(Moving(at: 0, tile: hand[0])), from: who) && t == before, "tv: moving a tile changes nothing")
+    }
     // dropping off and coming back
     t.lost("A")
     check(t.host == 1, "tv: the next player hosts while the host is gone")

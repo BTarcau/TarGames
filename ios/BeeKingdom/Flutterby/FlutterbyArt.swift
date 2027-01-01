@@ -319,6 +319,8 @@ struct FlutterbyTileView: View {
     var mark: Mark = .none
     /// 0 is a plain tile, 1 is lit up by pixie dust.
     var glow = 0.0
+    /// The edge of a marked tile, when it's a player's color (on the TV).
+    var ring: Color?
 
     var body: some View {
         let corner = RoundedRectangle(cornerRadius: size * 0.16, style: .continuous)
@@ -344,7 +346,7 @@ struct FlutterbyTileView: View {
         switch mark {
         case .none: Theme.Card.rule
         case .newest: Theme.Card.honeyLine
-        case .pending, .selected: Theme.Card.dance
+        case .pending, .selected: ring ?? Theme.Card.dance
         }
     }
 }

@@ -44,6 +44,18 @@ let starts = ProcessInfo.processInfo.environment["FLUTTERBY_PEER_START"].flatMap
             try? await Task.sleep(for: .seconds(pause))
             guard let move = FlutterbyBot.choose(in: g, level: .hard) else { return }
             let step: FlutterbyOnlineMatch.Step = switch move { case .play(let p): .play(p); case .swap(let s): .swap(s) }
+            // slide each tile in first, as a finger on a phone would
+            if case .play(let placed) = step {
+                for (i, p) in placed.enumerated() {
+                    for k in 0...20 {
+                        let far = 1 - Double(k) / 20
+                        self.wire?.send(FlutterbyTVTable.Ask.moving(.init(at: at, tile: p.tile, x: Double(p.cell.x) + 3 * far, y: Double(p.cell.y) + 2 * far, laid: Array(placed.prefix(i)))))
+                        try? await Task.sleep(for: .milliseconds(35))
+                    }
+                    self.wire?.send(FlutterbyTVTable.Ask.moving(.init(at: at, laid: Array(placed.prefix(i + 1)))))
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+            }
             self.wire?.send(FlutterbyTVTable.Ask.turn(step, at: at))
         }
     }

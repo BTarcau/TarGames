@@ -301,6 +301,9 @@ final class FlutterbyModel {
     /// The TV sent the table, or with nil, this phone is no longer at it.
     private func atTV(_ v: FlutterbyTVTable.View?) {
         if tv != nil || v?.game != nil { sending = false }
+        // the TV may have lost track of the tile while the line was down
+        told = nil
+        defer { tellTV() }
         guard let v, let g = v.game else {
             // back to the players, waiting for the host to start the next game
             guard tv != nil else { return }
@@ -338,6 +341,52 @@ final class FlutterbyModel {
         guard let tv, let game, !game.isOver, game.turn != tv.seat, tv.here.indices.contains(game.turn), !tv.here[game.turn] else { return nil }
         return game.turn
     }
+
+    // Between the TV and this phone: the table is only on the TV, and the phone is a blank pad. The
+    // pad works as if the whole table lay on it unseen, so a finger's width is about a tile's.
+
+    /// Where the tile under the finger is, counted in cells, while it's on the pad. It stops one
+    /// space outside the tiles, where the TV's picture ends too.
+    private var hover: CGPoint? {
+        guard tv != nil, let d = drag, tableFrame.contains(d.at) else { return nil }
+        let b = bounds
+        return CGPoint(x: min(b.maxX, max(b.minX, (d.at.x - tableFrame.midX) / cell + middle.x)),
+                       y: min(b.maxY, max(b.minY, (d.at.y - tableFrame.midY) / cell + middle.y)))
+    }
+
+    /// The tile is on the pad, so it's the TV that shows it.
+    var onPad: Bool { hover != nil }
+
+    /// What the TV should show of this player's turn.
+    var moving: FlutterbyTVTable.Moving? {
+        guard tv != nil, let me = personToMove, let game else { return nil }
+        let at = hover
+        return FlutterbyTVTable.Moving(at: game.history.count, tile: at == nil ? nil : drag.map { game.hands[me][$0.slot] },
+                                       x: Double(at?.x ?? 0), y: Double(at?.y ?? 0), laid: placements, refused: refused)
+    }
+    private var told: FlutterbyTVTable.Moving?
+    private var telling = false
+
+    /// Tells the TV, at most about 30 times a second; the last one always gets there.
+    func tellTV() {
+        guard !telling, let m = moving, m != told else { return }
+        told = m
+        telling = true
+        seat.send(.moving(m))
+        Task {
+            try? await Task.sleep(for: .milliseconds(33))
+            telling = false
+            tellTV()
+        }
+    }
+
+    /// A finger on the pad moves the tile that's picked up.
+    func padDragged(to point: CGPoint) {
+        guard let slot = drag?.slot ?? selected else { return }
+        dragged(slot, to: point)
+    }
+    func padDropped() { if let d = drag { dropped(d.slot) } }
+    func padCancelled() { if let d = drag { dragCancelled(d.slot) } }
 
     func goOnWithout() { seat.send(.goOn) }
     func startAgain() { seat.send(.start) }
@@ -434,6 +483,15 @@ final class FlutterbyModel {
         return FlutterbyGame.openCells(on: board)
     }
 
+    /// An empty cell, told by the tiles around it, for VoiceOver.
+    func beside(_ c: FlutterbyCell) -> String {
+        var board = game?.board ?? [:]
+        for p in placements { board[p.cell] = p.tile }
+        let around = [("right of", c.moved(-1, 0)), ("left of", c.moved(1, 0)), ("under", c.moved(0, -1)), ("above", c.moved(0, 1))]
+            .compactMap { side, at in board[at].map { "\(side) the \($0.name)" } }
+        return around.isEmpty ? "Middle of the table" : "Space " + around.joined(separator: ", ")
+    }
+
     /// Whether a tile in hand can be picked up. Without hints any can, even one that fits nowhere.
     func canPick(_ slot: Int) -> Bool { personToMove != nil && !isPending(slot) && (!hints || spots[slot] != nil) }
 
@@ -455,6 +513,7 @@ final class FlutterbyModel {
             GlassHaptics.tap()
             return
         }
+        if tv != nil, personToMove != nil, isPending(slot) { takeBack(slot); return }
         guard canPick(slot) else { return }
         selected = selected == slot ? nil : slot
         showLit()
@@ -535,9 +594,10 @@ final class FlutterbyModel {
         if drag == nil { selected = nil; GlassHaptics.tap() }
         let before = dropCell
         let began = drag == nil
-        drag = (slot: slot, at: CGPoint(x: point.x, y: point.y - Self.lift))
+        // (on the TV nothing hides the tile, so it's right at the finger)
+        drag = (slot: slot, at: CGPoint(x: point.x, y: point.y - (tv == nil ? Self.lift : 0)))
         if began { showLit() }
-        if hints, let now = dropCell, now != before { GlassHaptics.tick() }
+        if hints || tv != nil, let now = dropCell, now != before { GlassHaptics.tick() }
     }
 
     /// The drag was cut short (a call came in, say): the tile goes back in the hand.
@@ -545,16 +605,24 @@ final class FlutterbyModel {
 
     func dropped(_ slot: Int) {
         guard let d = drag, d.slot == slot else { return }
-        let target = dropCell
+        let target = dropCell, pad = onPad
         drag = nil
-        guard let target else { return }
-        if spots[d.slot]?.contains(target) == true { lay(d.slot, at: target) } else { doesNotFit() }
+        if let target, spots[d.slot]?.contains(target) == true { lay(d.slot, at: target) }
+        else if target != nil || pad {
+            doesNotFit()
+            // still picked up, so a finger on the pad can try again
+            if pad { selected = d.slot }
+        }
     }
 
     /// The cell the dragged tile would land on: the nearest lit one within about a cell, or
     /// without hints, just the empty one it's over.
     var dropCell: FlutterbyCell? {
         guard let d = drag, tableFrame.contains(d.at) else { return nil }
+        if let h = hover {
+            let c = bare ? FlutterbyCell(0, 0) : FlutterbyCell(Int(h.x.rounded()), Int(h.y.rounded()))
+            return isEmpty(c) ? c : nil
+        }
         let p = CGPoint(x: d.at.x - tableFrame.minX, y: d.at.y - tableFrame.minY)
         if !hints { let c = bare ? FlutterbyCell(0, 0) : self.cell(at: p); return isEmpty(c) ? c : nil }
         func off(_ c: FlutterbyCell) -> CGFloat { let q = spot(c); return hypot(q.x - p.x, q.y - p.y) }
@@ -615,9 +683,10 @@ final class FlutterbyModel {
         save()
         // online, several turns can arrive at once: a flutterby is the one to show
         let new = g.history.dropFirst(from)
-        if let e = new.last(where: { $0.flutterbys > 0 }) ?? new.first {
+        // (the TV shows its own, and makes the sounds)
+        if tv == nil, let e = new.last(where: { $0.flutterbys > 0 }) ?? new.first {
             if e.flutterbys > 0 {
-                if tv == nil { Sound.buzz.play() }   // the TV makes the sounds
+                Sound.flutter.play()
                 let rows = FlutterbyGame.sixes(made: e.placed, on: g.board)
                 bringIntoView(rows.flatMap { $0 })
                 let flight = lit(Cheer(event: e, rows: rows))
@@ -626,7 +695,7 @@ final class FlutterbyModel {
                     try? await Task.sleep(for: .seconds(FlutterbyFlight.whole))
                     if cheer == flight { withAnimation(.easeOut(duration: 0.3)) { cheer = nil } }
                 }
-            } else if tv == nil, !isPerson(e.player), e.kind == .played { Sound.step.play(volume: 0.7) }
+            } else if !isPerson(e.player), e.kind == .played { Sound.step.play(volume: 0.7) }
         }
         if g.isOver, g.winners.contains(where: isPerson) {
             TGToasts.shared.confetti()
@@ -719,6 +788,14 @@ final class FlutterbyModel {
     /// Fits the table to the screen, but never so small the shapes are hard to tell apart: past
     /// that it keeps the newest tiles in view. Leaves the view alone once the player has moved it.
     private func frameTable() {
+        if tv != nil {
+            // the pad holds the whole table, and keeps still under a moving finger
+            guard tableFrame.width > 0, drag == nil else { return }
+            let b = bounds
+            cell = min(biggest * 0.85, fitting(b))
+            middle = CGPoint(x: b.midX, y: b.midY)
+            return
+        }
         guard tableFrame.width > 0, !moved else { return }
         // mid-turn the table holds still, as long as the spaces round the new tiles are in view
         let inView = CGRect(origin: .zero, size: tableFrame.size).insetBy(dx: cell * 0.45, dy: cell * 0.45)

@@ -28,7 +28,7 @@
 				Fonts/IMFeENit28P.ttf,
 				Fonts/IMFeENrm28P.ttf,
 				Fonts/IMFeENsc28P.ttf,
-				Sounds/buzz.wav,
+				Sounds/flutter.wav,
 				Sounds/step.wav,
 				Sounds/win.wav,
 				Theme.swift,

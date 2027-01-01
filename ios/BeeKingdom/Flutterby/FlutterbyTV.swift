@@ -22,6 +22,8 @@ final class FlutterbyTVHost {
     }
     private(set) var cheer: Cheer?
     private(set) var problem: String?
+    /// What the player whose turn it is is doing with their tiles.
+    private(set) var live: FlutterbyTVTable.Moving?
     var onSound: ((_ flutterby: Bool, _ over: Bool) -> Void)?
 
     private var listener: NWListener?
@@ -79,6 +81,7 @@ final class FlutterbyTVHost {
         listener = nil
         for l in lines { l.wire.close(); if let id = l.id { table.lost(id) } }
         lines = []
+        live = nil
         save()
     }
 
@@ -93,6 +96,7 @@ final class FlutterbyTVHost {
         table = FlutterbyTVTable()
         shown = nil
         cheer = nil
+        live = nil
         save()
         open()
     }
@@ -121,6 +125,11 @@ final class FlutterbyTVHost {
             // the phone came back on a new line before the old one was missed
             for old in lines where old.id == id && old.wire !== w { old.wire.close() }
             lines.removeAll { $0.id == id && $0.wire !== w }
+        } else if case .moving(let m) = ask {
+            // many a second, and only for the screen: nobody else is told and nothing is saved
+            guard let id = lines[i].id, table.shows(m, from: id) else { return }
+            withAnimation(m.laid != (live?.laid ?? []) ? .spring(duration: 0.35) : .linear(duration: 0.07)) { live = m }
+            return
         } else if let id = lines[i].id {
             table.take(ask, from: id)
             if case .leave = ask { lines.remove(at: i).wire.close() }
@@ -130,6 +139,9 @@ final class FlutterbyTVHost {
 
     /// Everyone gets the table as they may see it, and the TV shows it.
     private func changed() {
+        // the turn is over, or its player's phone has gone
+        if let l = live, let g = table.game, l.at != g.history.count || g.isOver || !table.seats[g.turn].here { live = nil }
+        if table.game == nil { live = nil }
         for l in lines { if let id = l.id, let v = table.view(for: id) { l.wire.send(FlutterbyTVTable.Answer.table(v)) } }
         save()
         show()
@@ -299,14 +311,21 @@ struct FlutterbyTVScreen: View {
 
     /// The whole table, as big as fits.
     private func board(_ game: FlutterbyGame, _ size: CGSize, _ s: CGFloat) -> some View {
-        let xs = game.table.map(\.cell.x), ys = game.table.map(\.cell.y)
+        // (the table can be a step behind while a butterfly flies)
+        let live = host.live.flatMap { $0.at == game.history.count ? $0 : nil }
+        let cells = game.table.map(\.cell) + (live?.laid.map(\.cell) ?? [])
+        let xs = cells.map(\.x), ys = cells.map(\.y)
         let (x0, x1, y0, y1) = (xs.min() ?? 0, xs.max() ?? 0, ys.min() ?? 0, ys.max() ?? 0)
         // at the end the table makes room for who won, under it
         let high = size.height - (game.isOver && host.cheer == nil ? 190 * s : 0)
-        let cell = min(116 * s, size.width / (CGFloat(x1 - x0) + 2), high / (CGFloat(y1 - y0) + 2))
-        func spot(_ c: FlutterbyCell) -> CGPoint {
-            CGPoint(x: size.width / 2 + (CGFloat(c.x) - CGFloat(x0 + x1) / 2) * cell, y: high / 2 + (CGFloat(c.y) - CGFloat(y0 + y1) / 2) * cell)
+        // one empty cell all round, to move a tile into
+        let cell = min(116 * s, size.width / (CGFloat(x1 - x0) + 3.2), high / (CGFloat(y1 - y0) + 3.2))
+        func place(_ x: Double, _ y: Double) -> CGPoint {
+            CGPoint(x: size.width / 2 + (x - CGFloat(x0 + x1) / 2) * cell, y: high / 2 + (y - CGFloat(y0 + y1) / 2) * cell)
         }
+        func spot(_ c: FlutterbyCell) -> CGPoint { place(Double(c.x), Double(c.y)) }
+        // the space the moving tile would land on; the first tile of all always goes in the middle
+        let under = live.flatMap { l in l.tile == nil ? nil : cells.isEmpty ? FlutterbyCell(0, 0) : FlutterbyCell(Int(l.x.rounded()), Int(l.y.rounded())) }
         let newest = Set((game.history.last { $0.kind == .played }?.placed ?? []).map(\.cell))
         let paths = (host.cheer?.rows ?? []).map { (row: $0, path: FlutterbyFlight.path(over: $0.map(spot), in: size)) }
         func lights(_ c: FlutterbyCell) -> Date? {
@@ -316,7 +335,7 @@ struct FlutterbyTVScreen: View {
         let frame = RoundedRectangle(cornerRadius: 30 * s, style: .continuous)
         return ZStack {
             Theme.panel
-            if game.table.isEmpty {
+            if game.table.isEmpty, live?.tile == nil, live?.laid.isEmpty != false {
                 FlutterbyFlutter(color: FlutterbyColors.fills[1], size: 420 * s, beats: 0.35)
             }
             ForEach(game.table, id: \.cell) { p in
@@ -325,6 +344,24 @@ struct FlutterbyTVScreen: View {
                     .position(spot(p.cell))
                     .zIndex(at == nil ? 0 : 1)
                     .transition(.scale(scale: 1.5).combined(with: .opacity))
+            }
+            let ring = FlutterbyColors.players[game.turn % FlutterbyColors.players.count]
+            if let under, !cells.contains(under) {
+                let space = RoundedRectangle(cornerRadius: cell * 0.16, style: .continuous)
+                space.fill(Theme.honey.opacity(0.6)).overlay(space.strokeBorder(Theme.Card.honeyLine, lineWidth: 4 * s))
+                    .frame(width: cell * 0.9, height: cell * 0.9)
+                    .position(spot(under))
+                    .transaction { $0.animation = nil }   // it jumps from space to space
+            }
+            ForEach(live?.laid ?? [], id: \.cell) { p in
+                FlutterbyTileView(tile: p.tile, size: cell * 0.95, mark: .pending, ring: ring).position(spot(p.cell))
+            }
+            if let live, let tile = live.tile {
+                FlutterbyTileView(tile: tile, size: cell, mark: .selected, ring: ring)
+                    .shadow(color: .black.opacity(0.35), radius: 14 * s, y: 10 * s)
+                    .position(place(live.x, live.y))
+                    .zIndex(2)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))   // the laid tile takes its place
             }
             if let c = host.cheer {
                 ForEach(paths.indices, id: \.self) { k in
@@ -347,6 +384,10 @@ struct FlutterbyTVScreen: View {
     @ViewBuilder private func banner(_ game: FlutterbyGame, _ s: CGFloat) -> some View {
         if let e = host.cheer?.event {
             words(e.flutterbys > 1 ? "\(e.flutterbys) flutterbys!" : "Flutterby!", "\(name(e.player)): \(e.points) points", s)
+        } else if host.live?.refused == true {
+            Text("It doesn't fit there").font(.custom(Fell.italic, fixedSize: 44 * s)).foregroundStyle(Theme.Card.ink)
+                .padding(.horizontal, 34 * s).padding(.vertical, 12 * s)
+                .background(Theme.Card.honey, in: Capsule())
         } else if game.isOver {
             let w = game.winners.map(name)
             words(w.count > 1 ? "A tie: " + ListFormatter.localizedString(byJoining: w) : "\(w.first ?? "Nobody") wins!",
