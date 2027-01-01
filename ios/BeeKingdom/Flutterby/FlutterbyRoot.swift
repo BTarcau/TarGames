@@ -13,16 +13,18 @@ struct FlutterbyRoot: View {
         GeometryReader { box in
             if let game = model.game {
                 if TGPad.isWide(box.size) {
-                    // an iPad on its side: the table as tall as the screen, everything else beside it
-                    HStack(alignment: .top, spacing: 24) {
+                    // an iPad on its side: the table as tall as the screen, and beside it the
+                    // players, what's left to play, and your tiles, big
+                    let side = min(470, max(380, box.size.width * 0.36))
+                    HStack(alignment: .top, spacing: 20) {
                         FlutterbyTable(model: model, game: game)
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 12) {
                             header
-                            FlutterbyPlayers(model: model, game: game)
-                            Spacer(minLength: 0)
-                            FlutterbyLower(model: model, game: game)
+                            FlutterbySidePlayers(model: model, game: game)
+                            if game.isOver { Spacer(minLength: 0) } else { FlutterbyLeft(game: game) }
+                            FlutterbyLower(model: model, game: game, side: side)
                         }
-                        .frame(width: min(440, max(340, box.size.width * 0.34)))
+                        .frame(width: side)
                         .tgPadText()
                     }
                     .padding(16)
@@ -39,14 +41,16 @@ struct FlutterbyRoot: View {
                     .frame(maxWidth: .infinity)
                 }
             } else {
+                let wide = TGPad.isWide(box.size)
                 ScrollView {
                     VStack(spacing: 14) {
                         header
-                        FlutterbySetupView(model: model)
+                        FlutterbySetupView(model: model, wide: wide)
                     }
                     .padding(.horizontal, 16)
+                    .padding(.top, wide ? 16 : 0)
                     .padding(.bottom, 24)
-                    .readingWidth(560)
+                    .readingWidth(wide ? 1060 : 560)
                     .tgPadText()
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -168,6 +172,110 @@ private struct FlutterbyPlayers: View {
     }
 }
 
+/// The players on an iPad: bigger, two across, each with what they last laid.
+private struct FlutterbySidePlayers: View {
+    let model: FlutterbyModel
+    let game: FlutterbyGame
+
+    var body: some View {
+        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+            ForEach(Array(stride(from: 0, to: game.players, by: 2)), id: \.self) { p in
+                GridRow {
+                    if p + 1 < game.players { card(p); card(p + 1) } else { card(p).gridCellColumns(2) }
+                }
+            }
+        }
+    }
+
+    private func card(_ p: Int) -> some View {
+        let now = !game.isOver && game.turn == p
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let last = game.history.last { $0.player == p }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                FlutterbyBadge(color: model.tint(p), size: 32)
+                Text(model.name(p)).font(.fell(18)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 4)
+                Text("\(game.scores[p])").font(.fell(30, .title2)).foregroundStyle(Theme.ink).fixedSize()
+                    .contentTransition(.numericText(value: Double(game.scores[p])))
+            }
+            HStack(spacing: 2) {
+                switch last?.kind {
+                case .played:
+                    ForEach(last?.placed ?? [], id: \.cell) { FlutterbyTileView(tile: $0.tile, size: 20) }
+                    Spacer(minLength: 4)
+                    Text("+\(last?.points ?? 0)")
+                case .swapped: Text("Swapped \(last?.swapped ?? 0)")
+                case .skipped: Text("Nothing to play")
+                case nil: Text(" ")
+                }
+            }
+            .font(.fellItalic(15, .footnote)).foregroundStyle(Theme.muted).lineLimit(1)
+            .frame(height: 24)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(Theme.panel, in: shape)
+        .overlay(shape.strokeBorder(now ? model.tint(p) : Theme.line, lineWidth: now ? 3 : 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(model.name(p)), \(game.scores[p]) points\(last?.kind == .played ? ", last scored \(last?.points ?? 0)" : "")\(now ? ", playing now" : "")")
+    }
+}
+
+/// Every kind of tile, with a dot for each one not on the table yet. Only on an iPad, where there's
+/// room. It counts tiles in hands too, so it gives away nothing that can't be seen on the table.
+private struct FlutterbyLeft: View {
+    let game: FlutterbyGame
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Left to play").font(.fellCaps(19, .headline)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Text("\(game.bag.count) in the bag").font(.fellItalic(15, .footnote)).foregroundStyle(Theme.muted)
+                    .contentTransition(.numericText(value: Double(game.bag.count)))
+            }
+            .lineLimit(1)
+            GeometryReader { box in
+                let high = min(40, box.size.height / 6)
+                VStack(spacing: 0) {
+                    ForEach(0..<6, id: \.self) { color in
+                        HStack(spacing: 0) {
+                            ForEach(0..<6, id: \.self) { shape in kind(FlutterbyTile(shape: shape, color: color), high) }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+    }
+
+    private func kind(_ tile: FlutterbyTile, _ high: CGFloat) -> some View {
+        let left = game.left(tile), fill = FlutterbyColors.fills[tile.color]
+        return HStack(spacing: 4) {
+            FlutterbyShapeView(shape: tile.art, color: fill, size: high * 0.88)
+            VStack(spacing: high * 0.08) {
+                ForEach(0..<3, id: \.self) { k in
+                    Circle().fill(k < left ? Theme.ink.opacity(0.75) : .clear)
+                        .overlay(Circle().strokeBorder(Theme.muted.opacity(0.5), lineWidth: k < left ? 0 : 0.7))
+                        .frame(width: high * 0.19, height: high * 0.19)
+                }
+            }
+        }
+        .opacity(left == 0 ? 0.18 : 1)
+        .frame(maxWidth: .infinity)
+        .frame(height: high)
+        .animation(.easeOut(duration: 0.4), value: left)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(tile.name), \(left) left")
+    }
+}
+
 // MARK: - The table
 
 private struct FlutterbyTable: View {
@@ -182,7 +290,7 @@ private struct FlutterbyTable: View {
             Theme.panel
             // the butterfly waits on the empty table, and goes when the first tile is laid
             if game.table.isEmpty, model.pending.isEmpty {
-                FlutterbyFlutter(color: FlutterbyColors.fills[1], size: 190, beats: 0.35)
+                FlutterbyFlutter(color: FlutterbyColors.fills[1], size: min(model.tableFrame.width, model.tableFrame.height) > 600 ? 320 : 190, beats: 0.35)
                     .opacity(model.litCells.isEmpty ? 1 : 0.15)
                     .transition(.scale(scale: 1.4).combined(with: .opacity))
             }
@@ -213,10 +321,17 @@ private struct FlutterbyTable: View {
         .clipShape(frame)
         .overlay(frame.strokeBorder(Theme.line, lineWidth: 1))
         .overlay(alignment: .bottomTrailing) { viewButton }
+        .overlay(alignment: cheerAtBottom ? .bottom : .top) { cheer.padding(.vertical, 14) }
         .overlay {
-            if let e = model.cheer { FlutterbyFlight(color: model.tint(e.player)).id(model.game?.history.count).clipShape(frame) }
+            if let c = model.cheer {
+                ZStack {
+                    ForEach(c.rows, id: \.self) { row in
+                        FlutterbyFlight(color: model.tint(c.event.player), start: c.start, path: FlutterbyFlight.path(over: row.map(model.spot), in: model.tableFrame.size), size: max(84, model.cell * 1.5))
+                    }
+                }
+                .clipShape(frame)
+            }
         }
-        .overlay(alignment: .top) { cheer.padding(.top, 14) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("The table")
@@ -226,8 +341,10 @@ private struct FlutterbyTable: View {
         let newest = Set((game.history.last { $0.kind == .played }?.placed ?? []).map(\.cell))
         let size = model.cell * 0.95
         ForEach(game.table, id: \.cell) { p in
-            FlutterbyTileView(tile: p.tile, size: size, mark: newest.contains(p.cell) && model.pending.isEmpty ? .newest : .none)
+            let lights = model.cheer?.lights[p.cell]
+            FlutterbyTableTile(tile: p.tile, size: size, mark: newest.contains(p.cell) && model.pending.isEmpty ? .newest : .none, lights: lights)
                 .position(model.spot(p.cell))
+                .zIndex(lights == nil ? 0 : 1)   // its glow falls on the tiles beside it
                 .transition(.scale(scale: 1.5).combined(with: .opacity))
         }
         ForEach(model.placements, id: \.cell) { p in
@@ -282,8 +399,15 @@ private struct FlutterbyTable: View {
         }
     }
 
+    /// The banner keeps off the finished row.
+    private var cheerAtBottom: Bool {
+        let ys = (model.cheer?.rows ?? []).flatMap { $0 }.map { model.spot($0).y }
+        guard let top = ys.min(), let bottom = ys.max() else { return false }
+        return top - model.cell / 2 < 115 && model.tableFrame.height - bottom > top
+    }
+
     @ViewBuilder private var cheer: some View {
-        if let e = model.cheer {
+        if let e = model.cheer?.event {
             VStack(spacing: 2) {
                 HStack(spacing: 10) {
                     FlutterbyBadge(color: model.tint(e.player), size: 34)
@@ -310,6 +434,12 @@ private struct FlutterbyTable: View {
 private struct FlutterbyLower: View {
     let model: FlutterbyModel
     let game: FlutterbyGame
+    /// How wide the column beside the table is, on an iPad: your tiles are bigger, in two rows.
+    var side: CGFloat?
+
+    private let gap: CGFloat = 10
+    private var bigTile: CGFloat { min(96, ((side ?? 0) - 20 - gap * 2) / 3) }
+    private var tall: CGFloat { side == nil ? 128 : bigTile * 2 + gap * 2 + 48 }
 
     var body: some View {
         Group {
@@ -325,13 +455,13 @@ private struct FlutterbyLower: View {
                     Button { model.tookPhone() } label: { Text("Show my tiles").frame(maxWidth: .infinity) }
                         .buttonStyle(PaperButtonStyle(kind: .primary))
                 }
-                .frame(maxWidth: .infinity, minHeight: 128)
+                .frame(maxWidth: .infinity, minHeight: tall)
             } else {
                 VStack(spacing: 10) {
                     hand
                     bar.frame(minHeight: 48)
                 }
-                .frame(maxWidth: .infinity, minHeight: 128)
+                .frame(maxWidth: .infinity, minHeight: tall)
             }
         }
         .paperPanel(padding: 10)
@@ -344,7 +474,24 @@ private struct FlutterbyLower: View {
         return model.setup.people == 1 ? (0..<game.players).first(where: model.isPerson) : nil
     }
 
-    private var hand: some View {
+    @ViewBuilder private var hand: some View {
+        if side == nil { handRow } else {
+            VStack(spacing: gap) {
+                ForEach([0, 3], id: \.self) { first in
+                    HStack(spacing: gap) {
+                        if let me = holder {
+                            ForEach(game.hands[me].indices.filter { $0 / 3 == first / 3 }, id: \.self) { slot in
+                                FlutterbyHandTile(model: model, tile: game.hands[me][slot], slot: slot, size: bigTile, mine: model.personToMove != nil)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: bigTile)
+                }
+            }
+        }
+    }
+
+    private var handRow: some View {
         GeometryReader { box in
             let gap: CGFloat = 7
             let size = min(64, (box.size.width - gap * 5) / 6)
@@ -502,9 +649,23 @@ private struct FlutterbyResults: View {
 private struct FlutterbySetupView: View {
     let model: FlutterbyModel
     var cancel: (() -> Void)?
+    /// On an iPad on its side the welcome and the choices sit beside each other.
+    var wide = false
     @State private var setup = FlutterbySetup()
 
     var body: some View {
+        let across = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 48)) : AnyLayout(VStackLayout(spacing: 16))
+        across {
+            if cancel == nil { welcome }
+            choices
+        }
+        .onAppear {
+            setup = model.setup
+            if setup.seats[0].name.isEmpty { setup.seats[0].name = OwnerName.suggestion }
+        }
+    }
+
+    private var choices: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let cancel {
                 HStack {
@@ -512,16 +673,6 @@ private struct FlutterbySetupView: View {
                     Spacer()
                     PaperCloseButton(action: cancel)
                 }
-            } else {
-                VStack(spacing: 12) {
-                    FlutterbyFlutter(color: FlutterbyColors.fills[1], size: 150)
-                    FlutterbyRow(tiles: (0..<6).map { FlutterbyTile(shape: $0, color: $0) }, size: 46)
-                    Text("Line up tiles that share a color or a shape. Six in a row is a flutterby.")
-                        .font(.fell(20)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
             }
             VStack(alignment: .leading, spacing: 12) {
                 SectionLabel(title: "Players")
@@ -552,10 +703,18 @@ private struct FlutterbySetupView: View {
             } label: { Text("Start the game").frame(maxWidth: .infinity) }
                 .buttonStyle(PaperButtonStyle(kind: .primary))
         }
-        .onAppear {
-            setup = model.setup
-            if setup.seats[0].name.isEmpty { setup.seats[0].name = OwnerName.suggestion }
+    }
+
+    private var welcome: some View {
+        VStack(spacing: wide ? 24 : 12) {
+            FlutterbyFlutter(color: FlutterbyColors.fills[1], size: wide ? 320 : 150)
+            FlutterbyRow(tiles: (0..<6).map { FlutterbyTile(shape: $0, color: $0) }, size: wide ? 66 : 46)
+            Text("Line up tiles that share a color or a shape. Six in a row is a flutterby.")
+                .font(.fell(wide ? 23 : 20)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
     }
 
     private func seat(_ i: Int) -> some View {

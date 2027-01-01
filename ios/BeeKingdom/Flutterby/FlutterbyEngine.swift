@@ -102,6 +102,9 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
     /// The newest turn.
     var last: Event? { history.last }
 
+    /// How many of a tile haven't been laid yet: in the bag or in someone's hand.
+    func left(_ tile: FlutterbyTile) -> Int { 3 - table.filter { $0.tile == tile }.count }
+
     // MARK: Lines
 
     /// The unbroken run of tiles through a cell, across (dx 1) or down (dx 0).
@@ -160,6 +163,23 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
                 + placed.map { line(through: $0.cell, across: !across, on: after) }
         }
         return found.filter { $0.count > 1 }
+    }
+
+    /// The cells of each line of six these tiles finish, left to right or top to bottom.
+    static func sixes(made placed: [FlutterbyPlacement], on board: [FlutterbyCell: FlutterbyTile]) -> [[FlutterbyCell]] {
+        var after = board
+        for p in placed { after[p.cell] = p.tile }
+        var found: [[FlutterbyCell]] = []
+        for p in placed {
+            for (dx, dy) in [(1, 0), (0, 1)] {
+                var at = p.cell
+                while after[at.moved(-dx, -dy)] != nil { at = at.moved(-dx, -dy) }
+                var run: [FlutterbyCell] = []
+                while after[at] != nil { run.append(at); at = at.moved(dx, dy) }
+                if run.count == longest, !found.contains(run) { found.append(run) }
+            }
+        }
+        return found
     }
 
     static func score(_ placed: [FlutterbyPlacement], on board: [FlutterbyCell: FlutterbyTile]) -> FlutterbyScore {

@@ -27,6 +27,8 @@ check(FlutterbyTile.full.count == 108, "108 tiles")
 check(Dictionary(grouping: FlutterbyTile.full) { $0 }.allSatisfy { $0.value.count == 3 }, "three of each tile")
 check(Set(FlutterbyTile.full).count == 36, "36 kinds")
 
+check(FlutterbyGame(table: [P(1, 2, 0, 0), P(1, 2, 3, 3)], hands: [[], []], bag: []).left(T(1, 2)) == 1, "two laid, one left")
+
 // Lines
 check(FlutterbyGame.isValid(line: [T(0, 0), T(1, 0), T(2, 0)]), "one color, different shapes")
 check(FlutterbyGame.isValid(line: [T(0, 0), T(0, 1), T(0, 2)]), "one shape, different colors")
@@ -55,6 +57,10 @@ check(points([P(3, 0, 3, 0)], row) == 4, "adding to a line scores the whole line
 check(points([P(0, 1, 0, 1), P(1, 1, 1, 1)], row) == 6, "two new tiles under a line: 2 + 2 + 2")
 check(points([P(3, 0, 3, 0), P(4, 0, 4, 0), P(5, 0, 5, 0)], row) == 12, "a flutterby is 12")
 check(FlutterbyGame.score([P(3, 0, 3, 0), P(4, 0, 4, 0), P(5, 0, 5, 0)], on: board(row)).flutterbys == 1, "one flutterby counted")
+check(FlutterbyGame.sixes(made: [P(3, 0, 3, 0), P(4, 0, 4, 0), P(5, 0, 5, 0)], on: board(row)) == [(0..<6).map { FlutterbyCell($0, 0) }], "the finished row's cells, once")
+check(FlutterbyGame.sixes(made: [P(3, 0, 3, 0)], on: board(row)).isEmpty, "four in a row is no flutterby")
+let cross = (0..<5).map { P($0, 0, $0, 0) } + (1..<6).map { P(5, $0, 5, $0) }
+check(FlutterbyGame.sixes(made: [P(5, 0, 5, 0)], on: board(cross)) == [(0..<6).map { FlutterbyCell($0, 0) }, (0..<6).map { FlutterbyCell(5, $0) }], "one tile can finish a row and a column")
 check(points([P(0, 1, 0, 1)], row) == 2, "one tile under a line is only the new line")
 
 // Going out, and being skipped

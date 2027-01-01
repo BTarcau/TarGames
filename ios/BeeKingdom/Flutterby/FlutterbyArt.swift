@@ -187,25 +187,47 @@ struct FlutterbyFlutter: View {
     }
 }
 
-/// Crosses the table, dipping as it goes and trailing pixie dust, when someone makes a flutterby.
+/// Flies along a finished row and off the table, trailing pixie dust that makes the tiles glow.
 struct FlutterbyFlight: View {
+    /// A straight way over a row: left to right, or up a column.
+    struct Path {
+        var from: CGPoint, to: CGPoint
+
+        /// Seconds after the start when the dust comes down on a point of the row.
+        func reaches(_ p: CGPoint) -> Double {
+            let length = max(1, abs(to.x - from.x) + abs(to.y - from.y))
+            return rest + 0.08 + crossing * (abs(p.x - from.x) + abs(p.y - from.y)) / length
+        }
+
+        var up: Bool { from.x == to.x }
+    }
+
     let color: Color
-    /// Seconds to cross, and how long a grain of dust lasts.
-    static let crossing = 2.0, dust = 1.1
-    @State private var start = Date()
+    let start: Date
+    let path: Path
+    var size: CGFloat = 84
+    /// Seconds for the last tile to land first, to cross, that a grain of dust lasts, and that a tile glows.
+    static let rest = 0.3, crossing = 2.0, dust = 1.1, glow = 1.0
+    /// From the tiles landing until every one has stopped glowing.
+    static let whole = rest + crossing + dust
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func path(over row: [CGPoint], in size: CGSize) -> Path {
+        guard let a = row.first, let b = row.last else { return Path(from: .zero, to: .zero) }
+        return abs(a.x - b.x) > abs(a.y - b.y)
+            ? Path(from: CGPoint(x: -60, y: a.y), to: CGPoint(x: size.width + 60, y: a.y))
+            : Path(from: CGPoint(x: a.x, y: size.height + 60), to: CGPoint(x: a.x, y: -60))
+    }
 
     var body: some View {
         if !reduceMotion {
-            GeometryReader { box in
-                TimelineView(.animation) { time in
-                    let now = time.date.timeIntervalSince(start)
-                    ZStack {
-                        Canvas { ctx, size in sprinkle(ctx, size, now) }
-                        FlutterbyFlutter(color: color, size: 84, beats: 4)
-                            .rotationEffect(.degrees(24 + 14 * cos(now / Self.crossing * 9)))
-                            .position(place(now, box.size))
-                    }
+            TimelineView(.animation) { time in
+                let now = max(0, time.date.timeIntervalSince(start) - Self.rest)
+                ZStack {
+                    Canvas { ctx, _ in sprinkle(ctx, now) }
+                    FlutterbyFlutter(color: color, size: size, beats: 4)
+                        .rotationEffect(.degrees((path.up ? 0 : 68) + 12 * cos(now / Self.crossing * 12)))
+                        .position(place(now))
                 }
             }
             .allowsHitTesting(false)
@@ -213,15 +235,16 @@ struct FlutterbyFlight: View {
         }
     }
 
-    /// Where the butterfly is, `seconds` into its flight.
-    private func place(_ seconds: Double, _ size: CGSize) -> CGPoint {
-        let t = seconds / Self.crossing
-        return CGPoint(x: -60 + (size.width + 120) * t, y: size.height * (0.72 - 0.3 * t) + 34 * sin(t * 9))
+    /// Where the butterfly is, `seconds` into its flight: on the row, swaying a little.
+    private func place(_ seconds: Double) -> CGPoint {
+        let t = seconds / Self.crossing, sway = 9 * sin(t * 12)
+        return CGPoint(x: path.from.x + (path.to.x - path.from.x) * t + (path.up ? sway : 0),
+                       y: path.from.y + (path.to.y - path.from.y) * t + (path.up ? 0 : sway))
     }
 
     /// Each grain starts where the butterfly was, then drifts down, twinkles and fades. Its place,
     /// size and color come from its number, so every frame draws the same grains.
-    private func sprinkle(_ ctx: GraphicsContext, _ size: CGSize, _ now: Double) {
+    private func sprinkle(_ ctx: GraphicsContext, _ now: Double) {
         let colors = [Theme.Card.honey, Theme.Card.honeyLine, color, Theme.Card.honeyInner]
         let each = Self.crossing / 340
         for k in 0..<340 {
@@ -230,12 +253,12 @@ struct FlutterbyFlight: View {
             func chance(_ n: Double) -> Double { let v = sin(Double(k) * 12.9898 + n * 78.233) * 43758.5453; return v - v.rounded(.down) }
             let life = Self.dust * (0.6 + 0.4 * chance(1))
             guard age < life else { continue }
-            let from = place(born, size), part = age / life
-            let x = from.x - 14 + (chance(2) - 0.5) * 46 + (chance(3) - 0.5) * 30 * part
-            let y = from.y + (chance(4) - 0.5) * 50 + 58 * part * part
+            let from = place(born), part = age / life
+            let x = from.x - (path.up ? 0 : 14) + (chance(2) - 0.5) * size * 0.55 + (chance(3) - 0.5) * 30 * part
+            let y = from.y + (path.up ? 14 : 0) + (chance(4) - 0.5) * size * 0.6 + 44 * part * part
             let twinkle = 0.65 + 0.35 * sin(age * 16 + chance(5) * 6.28)
             let r = (4 + 7 * chance(6)) * (1 - 0.6 * part) * twinkle
-            var star = Path()
+            var star = SwiftUI.Path()
             for i in 0..<8 {
                 let a = Double(i) * .pi / 4, reach = i % 2 == 0 ? r : r * 0.34
                 let at = CGPoint(x: x + reach * cos(a), y: y + reach * sin(a))
@@ -244,6 +267,28 @@ struct FlutterbyFlight: View {
             star.closeSubpath()
             ctx.fill(star, with: .color(colors[k % colors.count].opacity(1 - part * part)))
         }
+    }
+}
+
+/// A tile on the table. It glows when pixie dust lands on it, then settles back to normal.
+struct FlutterbyTableTile: View {
+    let tile: FlutterbyTile
+    var size: CGFloat
+    var mark: FlutterbyTileView.Mark
+    /// When the dust lands, or nil.
+    var lights: Date?
+    @State private var glow = 0.0
+
+    var body: some View {
+        FlutterbyTileView(tile: tile, size: size, mark: mark, glow: glow)
+            .task(id: lights) {
+                guard let lights else { glow = 0; return }
+                try? await Task.sleep(for: .seconds(max(0, lights.timeIntervalSinceNow)))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.15)) { glow = 1 }
+                try? await Task.sleep(for: .seconds(FlutterbyFlight.glow * 0.5))
+                withAnimation(.easeInOut(duration: FlutterbyFlight.glow * 0.5)) { glow = 0 }
+            }
     }
 }
 
@@ -272,17 +317,25 @@ struct FlutterbyTileView: View {
     let tile: FlutterbyTile
     var size: CGFloat
     var mark: Mark = .none
+    /// 0 is a plain tile, 1 is lit up by pixie dust.
+    var glow = 0.0
 
     var body: some View {
         let corner = RoundedRectangle(cornerRadius: size * 0.16, style: .continuous)
         corner
             .fill(LinearGradient(colors: [Theme.Card.paperMid, Theme.Card.paperEdge], startPoint: .top, endPoint: .bottom))
             .overlay {
+                corner.fill(RadialGradient(colors: [Color(hex: 0xfffbe0), Color(hex: 0xffd84a)], center: .center, startRadius: size * 0.1, endRadius: size * 0.7)).opacity(glow)
+            }
+            .overlay {
                 FlutterbyShapeView(shape: tile.art, color: FlutterbyColors.fills[tile.color], size: size * 0.8)
             }
             .overlay { corner.strokeBorder(edge, lineWidth: mark == .none ? max(0.8, size * 0.02) : max(2, size * 0.07)) }
             .frame(width: size, height: size)
             .shadow(color: .black.opacity(0.22), radius: size * 0.04, y: size * 0.03)
+            .shadow(color: Color(hex: 0xffc31f).opacity(glow), radius: size * 0.12)
+            .shadow(color: Color(hex: 0xffc31f).opacity(glow * 0.9), radius: size * 0.3)
+            .scaleEffect(1 + 0.07 * glow)
             .accessibilityElement()
             .accessibilityLabel(tile.name)
     }

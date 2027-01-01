@@ -9,6 +9,7 @@ import SwiftUI
 //   -flutterby-players <n>   with -flutterby-moves, 2, 3 or 4 players (2 if not given)
 //   -flutterby-people <n>    with -flutterby-moves, how many of them are people (1 if not given)
 //   -flutterby-stage         a line of five on the table and its sixth tile in your hand
+//   -flutterby-stage-down    the same, with the line running down the table
 //   -flutterby-fast          the computers play without waiting
 
 struct FlutterbySetup: Codable, Equatable, Sendable {
@@ -52,8 +53,15 @@ final class FlutterbyModel {
     private(set) var drag: (slot: Int, at: CGPoint)?
     /// Two or more people share the phone: the hand stays hidden until this player says it's them.
     private(set) var handOver = false
-    /// "Flutterby!" over the table, for a moment.
-    private(set) var cheer: FlutterbyGame.Event?
+    /// "Flutterby!" over the table, for a moment, while a butterfly flies over each finished row.
+    struct Cheer: Equatable {
+        var event: FlutterbyGame.Event
+        var rows: [[FlutterbyCell]]
+        var start = Date()
+        /// When the dust reaches each tile. Set once, so moving the table doesn't light them again.
+        var lights: [FlutterbyCell: Date] = [:]
+    }
+    private(set) var cheer: Cheer?
     private var seen: Int?
     private var thinking = false
     private var fast = false
@@ -98,9 +106,10 @@ final class FlutterbyModel {
             for _ in 0..<n { Self.playComputer(&g, level: .hard) }
             game = g
         }
-        if args.contains("-flutterby-stage") {
+        let down = args.contains("-flutterby-stage-down")
+        if down || args.contains("-flutterby-stage") {
             setup = FlutterbySetup()
-            let five = (0..<5).map { FlutterbyPlacement(tile: FlutterbyTile(shape: $0, color: 4), cell: FlutterbyCell($0, 0)) }
+            let five = (0..<5).map { FlutterbyPlacement(tile: FlutterbyTile(shape: $0, color: 4), cell: down ? FlutterbyCell(0, $0) : FlutterbyCell($0, 0)) }
             let yours = [(5, 4), (1, 0), (2, 3), (2, 5), (0, 1), (3, 2)].map { FlutterbyTile(shape: $0.0, color: $0.1) }
             let theirs = (0..<6).map { FlutterbyTile(shape: $0, color: 0) }
             game = FlutterbyGame(table: five, hands: [yours, theirs], bag: FlutterbyTile.full.suffix(30).shuffled())
@@ -281,11 +290,13 @@ final class FlutterbyModel {
         if let e = g.history.dropFirst(from).first {
             if e.flutterbys > 0 {
                 Sound.buzz.play()
-                withAnimation(.spring(duration: 0.4, bounce: 0.3)) { cheer = e }
+                let rows = FlutterbyGame.sixes(made: e.placed, on: g.board)
+                bringIntoView(rows.flatMap { $0 })
+                let new = lit(Cheer(event: e, rows: rows))
+                withAnimation(.spring(duration: 0.4, bounce: 0.3)) { cheer = new }
                 Task {
-                    // long enough for the last of the dust to settle
-                    try? await Task.sleep(for: .seconds(FlutterbyFlight.crossing + FlutterbyFlight.dust))
-                    if cheer == e { withAnimation(.easeOut(duration: 0.3)) { cheer = nil } }
+                    try? await Task.sleep(for: .seconds(FlutterbyFlight.whole))
+                    if cheer == new { withAnimation(.easeOut(duration: 0.3)) { cheer = nil } }
                 }
             } else if !isPerson(e.player), e.kind == .played { Sound.step.play(volume: 0.7) }
         }
@@ -331,7 +342,8 @@ final class FlutterbyModel {
     func runComputers() {
         guard !thinking, let game, !game.isOver, !isPerson(game.turn) else { return }
         thinking = true
-        let level = setup.level, wait = fast ? 50 : cheer != nil ? 2400 : 1100   // let a butterfly finish its flight
+        // let a butterfly finish its flight, and the row its glow
+        let level = setup.level, wait = fast ? 50 : cheer != nil ? Int(FlutterbyFlight.whole * 1000) + 200 : 1100
         Task {
             async let pause: Void? = try? Task.sleep(for: .milliseconds(wait))
             let after = await Task.detached(priority: .userInitiated) {
@@ -350,7 +362,11 @@ final class FlutterbyModel {
 
     // MARK: The view of the table
 
-    static let smallest: CGFloat = 16, readable: CGFloat = 30, biggest: CGFloat = 64
+    static let smallest: CGFloat = 16
+    /// A big table, on an iPad, has bigger tiles.
+    private var roomy: Bool { min(tableFrame.width, tableFrame.height) > 600 }
+    private var readable: CGFloat { roomy ? 34 : 30 }
+    private var biggest: CGFloat { roomy ? 100 : 64 }
 
     /// Where a cell's middle is, in the table's own frame.
     func spot(_ c: FlutterbyCell) -> CGPoint {
@@ -380,12 +396,37 @@ final class FlutterbyModel {
         let inView = CGRect(origin: .zero, size: tableFrame.size).insetBy(dx: cell * 0.45, dy: cell * 0.45)
         if !pending.isEmpty, pending.allSatisfy({ $0.cell.neighbors.allSatisfy { inView.contains(spot($0)) } }) { return }
         let b = bounds
-        cell = min(Self.biggest * 0.85, max(Self.readable, fitting(b)))
+        cell = min(biggest * 0.85, max(readable, fitting(b)))
         let newest = pending.isEmpty ? (game?.history.last { $0.kind == .played }?.placed.map(\.cell) ?? []) : pending.map(\.cell)
         let n = CGFloat(max(1, newest.count))
         let at = newest.isEmpty ? CGPoint(x: b.midX, y: b.midY)
             : CGPoint(x: newest.reduce(0) { $0 + CGFloat($1.x) } / n, y: newest.reduce(0) { $0 + CGFloat($1.y) } / n)
         middle = CGPoint(x: within(at.x, b.minX, b.maxX, tableFrame.width), y: within(at.y, b.minY, b.maxY, tableFrame.height))
+    }
+
+    /// Moves the table, if it must, so all of a finished row can be seen.
+    private func bringIntoView(_ cells: [FlutterbyCell]) {
+        let view = CGRect(origin: .zero, size: tableFrame.size).insetBy(dx: cell * 0.5, dy: cell * 0.5)
+        guard tableFrame.width > 0, cells.contains(where: { !view.contains(spot($0)) }) else { return }
+        let xs = cells.map { CGFloat($0.x) }, ys = cells.map { CGFloat($0.y) }
+        let box = CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+        withAnimation(.spring(duration: 0.4)) {
+            cell = min(cell, fitting(box))
+            middle = CGPoint(x: box.midX, y: box.midY)
+        }
+    }
+
+    /// The cheer with the time each tile of its rows lights up.
+    private func lit(_ c: Cheer) -> Cheer {
+        var c = c
+        for row in c.rows {
+            let path = FlutterbyFlight.path(over: row.map(spot), in: tableFrame.size)
+            for cell in row {
+                let at = c.start.addingTimeInterval(path.reaches(spot(cell)))
+                c.lights[cell] = min(at, c.lights[cell] ?? at)
+            }
+        }
+        return c
     }
 
     /// As near `v` as shows no more empty space than it must, or the middle if it all fits.
@@ -417,14 +458,14 @@ final class FlutterbyModel {
 
     func zoom(from start: CGFloat, by scale: CGFloat) {
         moved = true
-        cell = min(Self.biggest, max(Self.smallest, start * scale))
+        cell = min(biggest, max(Self.smallest, start * scale))
     }
 
     func showAll() {
         moved = true
         let b = bounds
         withAnimation(.snappy(duration: 0.3)) {
-            cell = min(Self.biggest * 0.85, max(Self.smallest, fitting(b)))
+            cell = min(biggest * 0.85, max(Self.smallest, fitting(b)))
             middle = CGPoint(x: b.midX, y: b.midY)
         }
     }
