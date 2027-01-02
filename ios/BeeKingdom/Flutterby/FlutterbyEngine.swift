@@ -2,7 +2,8 @@ import Foundation
 
 // Flutterby's rules, in plain Swift (checked by ios/check-flutterby.sh).
 //
-// 108 tiles: six shapes in six colors, three of each. Everyone holds six. On your turn lay tiles
+// 108 tiles: six shapes in six colors, three of each. Everyone holds six. Whoever was dealt the
+// most tiles of one color goes first, picked at random if several were. On your turn lay tiles
 // in one straight line, touching what's there. Every line on the table must share a color (all
 // different shapes) or share a shape (all different colors), so no line is longer than six.
 // Each line you make or add to scores its length; a line of six, a flutterby, scores six more.
@@ -75,12 +76,15 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
     /// online play don't have it.)
     private var gone: Set<Int>?
 
+    /// The most who can play: six hands leave 72 of the 108 tiles in the bag.
+    static let most = 6
+
     init(players: Int) {
         var g = SystemRandomNumberGenerator()
         self.init(players: players, using: &g)
     }
 
-    /// `first`: who starts, or nil for whoever holds the most tiles that go together.
+    /// `first`: who starts, or nil for whoever holds the most tiles of one color, at random if that's several.
     init<G: RandomNumberGenerator>(players: Int, first: Int? = nil, using g: inout G) {
         var bag = Self.mixed(FlutterbyTile.full, using: &g)
         hands = (0..<players).map { _ in
@@ -90,8 +94,15 @@ struct FlutterbyGame: Codable, Equatable, Sendable {
         self.players = players
         self.bag = bag
         scores = Array(repeating: 0, count: players)
-        let sets = hands.map { Self.bestSet(in: $0).count }
-        turn = first ?? sets.firstIndex(of: sets.max()!)!
+        if let first { turn = first; return }
+        let most = hands.map(Self.mostOfOneColor)
+        let tied = most.indices.filter { most[$0] == most.max() }
+        turn = tied[Int(g.next() % UInt64(tied.count))]
+    }
+
+    /// How many tiles of a hand are of its commonest color, two of the same tile counting as two.
+    static func mostOfOneColor(_ hand: [FlutterbyTile]) -> Int {
+        (0..<6).map { c in hand.filter { $0.color == c }.count }.max()!
     }
 
     /// Shuffled by our own steps, not Swift's `shuffled`, whose order may change between iOS

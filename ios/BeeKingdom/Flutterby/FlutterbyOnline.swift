@@ -2,7 +2,7 @@ import SwiftUI
 
 // Flutterby online, through Game Center's turn-based matches: the same transport as Bee Kingdom's
 // and Glass Points', with a player group of its own so the games never match players together.
-// People only, 2 to 4. The phone holding the turn replays the match, plays, and passes the turn
+// People only, 2 to 6. The phone holding the turn replays the match, plays, and passes the turn
 // on; Game Center keeps the game between turns, sends the notifications, and passes a turn on
 // after 48 hours (that player is then out). See FlutterbyOnlineMatch for what's saved.
 //
@@ -125,7 +125,7 @@ final class FlutterbyOnline {
     private func claimed(_ r: MatchRecord, players: Int) async throws -> MatchRecord {
         var r = r
         if r.data.isEmpty, r.isLocalTurn {
-            let data = FlutterbyOnlineMatch(players: max(2, min(4, r.participants.count))).encoded()
+            let data = FlutterbyOnlineMatch(players: max(2, min(FlutterbyGame.most, r.participants.count))).encoded()
             try await transport.save(data, in: r.id)
             r.data = data
         }

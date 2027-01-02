@@ -9,7 +9,7 @@ struct FlutterbyTVApp: App {
 
     var body: some Scene {
         WindowGroup {
-            FlutterbyTVScreen { flutterby, over in TVSound.play(over ? "win" : flutterby ? "buzz" : "step") }
+            FlutterbyTVScreen { flutterby, over in TVSound.play(over ? "win" : flutterby ? "flutter" : "step") }
         }
     }
 }

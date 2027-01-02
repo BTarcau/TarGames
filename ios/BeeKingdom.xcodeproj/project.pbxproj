@@ -28,7 +28,7 @@
 				Fonts/IMFeENit28P.ttf,
 				Fonts/IMFeENrm28P.ttf,
 				Fonts/IMFeENsc28P.ttf,
-				Sounds/buzz.wav,
+				Sounds/flutter.wav,
 				Sounds/step.wav,
 				Sounds/win.wav,
 				Theme.swift,
@@ -277,7 +277,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = BeeKingdomMac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = T5C5GL2LW4;
-				CURRENT_PROJECT_VERSION = 25;
+				CURRENT_PROJECT_VERSION = 28;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "BeeKingdom-Info.plist";
@@ -317,7 +317,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = BeeKingdomMac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = T5C5GL2LW4;
-				CURRENT_PROJECT_VERSION = 25;
+				CURRENT_PROJECT_VERSION = 28;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "BeeKingdom-Info.plist";
@@ -354,7 +354,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 25;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = T5C5GL2LW4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "BeeKingdom-Info.plist";
@@ -363,7 +363,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lets phones on your Wi-Fi join the game on this TV.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -385,7 +385,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 25;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = T5C5GL2LW4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "BeeKingdom-Info.plist";
@@ -394,7 +394,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lets phones on your Wi-Fi join the game on this TV.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

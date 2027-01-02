@@ -1,8 +1,7 @@
 import Foundation
 import Network
 
-// The line between a phone and the Apple TV, over the home network (or straight between the two
-// when they're near). The TV announces itself by Bonjour under the code on its screen; a phone
+// The line between a phone and the Apple TV, over the home network. The TV announces itself by Bonjour under the code on its screen; a phone
 // looks for that name. Messages are JSON, each after its length.
 
 enum FlutterbyNet {
@@ -31,7 +30,9 @@ enum FlutterbyNet {
         tcp.keepaliveCount = 3
         tcp.connectionTimeout = 6
         let p = NWParameters(tls: nil, tcp: tcp)
-        p.includePeerToPeer = true
+        // not peer-to-peer: looking for devices off the Wi-Fi makes the radio keep leaving it, and the
+        // tile on the TV then moves in jerks
+        p.serviceClass = .responsiveData
         return p
     }
 }

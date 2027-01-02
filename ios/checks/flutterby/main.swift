@@ -91,6 +91,20 @@ check(!g.swap([T(3, 0), T(3, 0)]) && !g.swap([T(2, 2)]), "only your own tiles ca
 check(g.swap([T(3, 0)]) && g.hands[0] == [T(1, 1)] && g.bag == [T(3, 0)] && g.turn == 1, "a swap is the whole turn")
 check(!g.play([P(3, 0, 3, 0)]), "you can't play a tile you don't hold")
 
+// Who goes first: the most tiles of one color, and every tied player gets their share of starts
+check(FlutterbyGame.mostOfOneColor([T(0, 1), T(0, 1), T(3, 1), T(2, 2), T(2, 3), T(2, 4)]) == 3, "the same tile twice counts twice, and shapes don't count")
+do {
+    var r = Seeded(s: 99), ties = 0, place = [0, 0]
+    for n in 0..<6000 {
+        let g = FlutterbyGame(players: 2 + n % 5, using: &r)
+        let most = g.hands.map { h in Dictionary(grouping: h, by: \.color).values.map(\.count).max()! }
+        check(most[g.turn] == most.max()!, "deal \(n): the most of one color goes first")
+        let tied = most.indices.filter { most[$0] == most.max()! }
+        if tied.count == 2 { ties += 1; place[tied.firstIndex(of: g.turn)!] += 1 }
+    }
+    check(ties > 500 && place.allSatisfy { abs(Double($0) / Double(ties) - 0.5) < 0.06 }, "ties are picked evenly: \(place)")
+}
+
 // Whole games between computers, every move checked
 let count = Int(ProcessInfo.processInfo.environment["FLUTTERBY_GAMES"] ?? "") ?? 60
 // FLUTTERBY_PART: 0 to 3 for a quarter of the games, "online" for the online ones, or all of it
@@ -99,7 +113,7 @@ let mine = (0..<count).filter { part == nil || Int(part!) == $0 / 15 % 4 }
 var turns = 0, flutterbys = 0, total = 0, widest = 0, hardWins = 0.0, duels = 0, slowest = 0.0, firstWins = 0.0
 for n in mine {
     var r = Seeded(s: UInt64(n))
-    let players = 2 + n % 3
+    let players = 2 + n % 5
     let duel = players == 2
     let levels: [FlutterbyBot.Level] = duel ? (n % 4 == 0 ? [.hard, .easy] : [.easy, .hard]) : Array(repeating: .hard, count: players)
     var game = FlutterbyGame(players: players, using: &r)
@@ -137,6 +151,8 @@ if !mine.isEmpty { print("\(mine.count) games: \(turns / mine.count) turns, \(fl
 do {
     let m = FlutterbyOnlineMatch(players: 3, seed: 7)
     check(FlutterbyOnlineMatch.isFlutterby(m.encoded()) && (try? FlutterbyOnlineMatch.decoded(m.encoded())) == m, "online: data reads back")
+    let six = FlutterbyOnlineMatch(players: 6, seed: 7)
+    check(m.version == 1 && six.version == 2 && (try? FlutterbyOnlineMatch.decoded(six.encoded())) == six, "online: only five and six need a newer build")
     check(!GlassOnlineMatch.isGlass(m.encoded()) && !GlassOnlineMatch.isBeeKingdom(m.encoded()), "online: the other games leave it alone")
     check(!FlutterbyOnlineMatch.isFlutterby(GlassOnlineMatch(players: 2).encoded()) && !FlutterbyOnlineMatch.isFlutterby(Data()), "online: Glass Points' data isn't Flutterby's")
     // the magic that builds 16 to 24 look for before they quit a match
@@ -174,7 +190,7 @@ do {
 var timeouts = 0, quits = 0, biggest = 0
 for n in 0..<(part == nil || part == "online" ? 24 : 0) {
     var r = Seeded(s: 1000 + UInt64(n))
-    let players = 2 + n % 3
+    let players = 2 + n % 5
     var data = FlutterbyOnlineMatch(players: players, seed: UInt64(n + 1)).encoded()
     var current = 0, left = Set<Int>(), late = Set<Int>(), ended = false
     for _ in 0..<500 {
@@ -222,8 +238,10 @@ if part == nil || part == "online" {
     check(t.join(id: "x", name: "x", code: 1111, version: Table.version) != nil, "tv: the wrong code is refused")
     check(t.join(id: "x", name: "x", code: 4321, version: Table.version + 1) != nil, "tv: another version is refused")
     check(!t.take(.start, from: "A"), "tv: nobody plays alone")
+    t = seated(["A", "B", "C", "D", "E", "F"])
+    check(t.join(id: "G", name: "G", code: 4321, version: Table.version) != nil, "tv: a seventh is refused")
+    check(t.take(.start, from: "A") && t.game?.players == 6 && t.game?.bag.count == 72, "tv: six can play")
     t = seated(["A", "B", "C", "D"])
-    check(t.join(id: "E", name: "E", code: 4321, version: Table.version) != nil, "tv: a fifth is refused")
     check(t.host == 0 && !t.take(.start, from: "B") && t.take(.start, from: "A") && t.game?.players == 4, "tv: only the host starts")
     check(t.join(id: "E", name: "E", code: 4321, version: Table.version) != nil, "tv: nobody new joins a game going on")
     // a phone sees its own hand and nothing else it shouldn't
@@ -231,6 +249,27 @@ if part == nil || part == "online" {
     check(mine.hands[1] == real.hands[1] && mine.bag.count == real.bag.count, "tv: you see your hand")
     check(Set(mine.bag).count == 1 && [0, 2, 3].allSatisfy { Set(mine.hands[$0]).count == 1 && mine.hands[$0].count == real.hands[$0].count }, "tv: the other hands and the bag are blank")
     check(t.view(for: "nobody") == nil, "tv: a stranger sees nothing")
+    // the tile being moved: only the player's own, on their own turn
+    do {
+        let ids = ["A", "B", "C", "D"], who = ids[real.turn], other = ids[(real.turn + 1) % 4], hand = real.hands[real.turn]
+        typealias Moving = Table.Moving
+        let first = FlutterbyPlacement(tile: hand[0], cell: FlutterbyCell(0, 0))
+        check(t.shows(Moving(at: 0, tile: hand[0], x: 1.5, y: -2), from: who), "tv: a moving tile shows")
+        check(t.shows(Moving(at: 0, tile: hand[1], x: 1, y: 0, laid: [first]), from: who), "tv: and the ones laid")
+        check(!t.shows(Moving(at: 0, tile: hand[0]), from: other) || real.hands[(real.turn + 1) % 4].isEmpty, "tv: not out of turn")
+        check(!t.shows(Moving(at: 1, tile: hand[0]), from: who), "tv: not from another turn")
+        check(!t.shows(Moving(at: 0, tile: hand[0], x: .infinity), from: who), "tv: not off the end of the world")
+        check(t.shows(Moving(at: 0, zoom: 2.5, midX: 3, midY: -1), from: who), "tv: zoomed in, with no tile in hand")
+        check(!t.shows(Moving(at: 0, zoom: 2.5, midX: 3, midY: -1), from: other), "tv: only the player whose turn it is zooms")
+        check(!t.shows(Moving(at: 0, zoom: 40), from: who) && !t.shows(Moving(at: 0, zoom: 0), from: who) && !t.shows(Moving(at: 0, zoom: 2, midX: 5000), from: who), "tv: not too close or far away")
+        // phones on build 27 don't say how far they've zoomed
+        check((try? JSONDecoder().decode(Moving.self, from: Data(#"{"at":0,"x":1,"y":2,"laid":[],"refused":false}"#.utf8))) == Moving(at: 0, x: 1, y: 2), "tv: a phone that can't zoom is understood")
+        let held = FlutterbyTile.full.first { !hand.contains($0) }!
+        check(!t.shows(Moving(at: 0, tile: held), from: who), "tv: not a tile they don't hold")
+        check(!t.shows(Moving(at: 0, laid: [first, FlutterbyPlacement(tile: hand[1], cell: FlutterbyCell(5, 5))]), from: who), "tv: not tiles laid against the rules")
+        let before = t
+        check(!t.take(.moving(Moving(at: 0, tile: hand[0])), from: who) && t == before, "tv: moving a tile changes nothing")
+    }
     // dropping off and coming back
     t.lost("A")
     check(t.host == 1, "tv: the next player hosts while the host is gone")
@@ -239,7 +278,7 @@ if part == nil || part == "online" {
     // whole games, from what each phone sees, with players dropping off, leaving and playing again
     for n in 0..<12 {
         var r = Seeded(s: 5000 + UInt64(n))
-        let ids = Array(["A", "B", "C", "D"].prefix(2 + n % 3))
+        let ids = Array(["A", "B", "C", "D", "E", "F"].prefix(2 + n % 5))
         var t = seated(ids)
         check(t.take(.start, from: "A"), "tv \(n): starts")
         var turns = 0
@@ -264,7 +303,7 @@ if part == nil || part == "online" {
         check(t.game!.isOver, "tv \(n): ends")
         if n % 2 == 0 {
             check(t.take(.start, from: ids[t.host!]) && t.playing && t.game!.players == t.seats.count, "tv \(n): plays again")
-        } else if t.seats.count < 4 {
+        } else if t.seats.count < Table.most {
             check(t.join(id: "New", name: "", code: 4321, version: Table.version) == nil && t.game == nil && t.view(for: "New")!.seat == t.seats.count - 1, "tv \(n): someone new after the game waits with the rest")
         }
     }

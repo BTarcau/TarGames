@@ -22,7 +22,28 @@ struct FlutterbyTVTable: Codable, Equatable, Sendable {
         /// Go on without the player whose turn it is, whose phone has gone.
         case goOn
         case leave
+        /// The player is moving a tile, for the TV to show. Changes nothing in the game.
+        case moving(Moving)
     }
+
+    /// A turn being made: the tile under the finger and the ones already laid, not yet scored.
+    struct Moving: Codable, Equatable, Sendable {
+        /// How many turns had been taken, so a late one doesn't show on the next turn.
+        var at: Int
+        /// The tile under the finger, if there is one, and where it is, counted in cells.
+        var tile: FlutterbyTile?
+        var x = 0.0, y = 0.0
+        var laid: [FlutterbyPlacement] = []
+        /// It was just let go where it doesn't fit.
+        var refused = false
+        /// How far the player has zoomed in, 1 being the whole table, and the place in the middle.
+        /// Nil when they haven't, and from phones that can't.
+        var zoom: Double?
+        var midX: Double?, midY: Double?
+    }
+
+    /// As far as a player can zoom in.
+    static let closest = 4.0
 
     /// What the TV sends back.
     enum Answer: Codable, Sendable {
@@ -40,8 +61,9 @@ struct FlutterbyTVTable: Codable, Equatable, Sendable {
         var game: FlutterbyGame?
     }
 
-    static let version = 1
-    static let most = 4
+    /// 2: the phone is a blank pad, and the TV shows the tile being moved.
+    static let version = 2
+    static let most = FlutterbyGame.most
 
     let code: Int
     private(set) var seats: [Seat] = []
@@ -95,13 +117,26 @@ struct FlutterbyTVTable: Codable, Equatable, Sendable {
 
     // MARK: Playing
 
+    /// Whether the TV should show this: it's from the player whose turn it is, with their own tiles.
+    func shows(_ m: Moving, from id: String) -> Bool {
+        guard playing, let game, let me = seat(of: id), game.turn == me, seats[me].here, game.history.count == m.at,
+              abs(m.x) < 1000, abs(m.y) < 1000,
+              (1...Self.closest).contains(m.zoom ?? 1), abs(m.midX ?? 0) < 1000, abs(m.midY ?? 0) < 1000 else { return false }
+        var hand = game.hands[me]
+        for t in m.laid.map(\.tile) + (m.tile.map { [$0] } ?? []) {
+            guard let i = hand.firstIndex(of: t) else { return false }
+            hand.remove(at: i)
+        }
+        return m.laid.isEmpty || FlutterbyGame.isLegal(m.laid, on: game.board)
+    }
+
     /// Does what a seated phone asks. False, changing nothing, if it may not.
     @discardableResult
     mutating func take(_ ask: Ask, from id: String) -> Bool {
         guard let me = seat(of: id) else { return false }
         var g = SystemRandomNumberGenerator()
         switch ask {
-        case .join: return false
+        case .join, .moving: return false
         case .start:
             guard me == host, canStart else { return false }
             clearEmptySeats()
