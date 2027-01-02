@@ -733,6 +733,18 @@ final class FlutterbyModel {
     func startSwap() { swapping = []; selected = nil; GlassHaptics.tap() }
     func cancelSwap() { swapping = nil }
 
+    /// The bag has enough left to swap the whole hand.
+    var canSwapAll: Bool {
+        guard let game, let me = personToMove else { return false }
+        return game.hands[me].count <= game.bag.count
+    }
+
+    /// Swaps every tile in the hand, which is the whole turn.
+    func swapAll() {
+        guard let game, let me = personToMove, canSwapAll else { return }
+        _ = take(.swap(game.hands[me]))
+    }
+
     func swap() {
         guard let game, let me = personToMove, let marked = swapping, !marked.isEmpty else { return }
         _ = take(.swap(marked.map { game.hands[me][$0] }))

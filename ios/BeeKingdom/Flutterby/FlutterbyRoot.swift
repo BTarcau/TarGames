@@ -709,7 +709,11 @@ private struct FlutterbyLower: View {
                 Button { model.cancelSwap() } label: { Text("Cancel") }.buttonStyle(PaperButtonStyle(kind: .outline))
                 if marked.isEmpty {
                     Text("Tap the tiles to swap. It takes your turn.").font(.fellItalic(17, .subheadline)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if model.canSwapAll {
+                        Button { model.swapAll() } label: { Text("Swap all") }.buttonStyle(PaperButtonStyle(kind: .primary))
+                    }
                 } else {
                     Button { model.swap() } label: { Text("Swap \(marked.count) tile\(marked.count == 1 ? "" : "s")").frame(maxWidth: .infinity) }
                         .buttonStyle(PaperButtonStyle(kind: .primary))
@@ -1275,7 +1279,7 @@ private struct FlutterbyHelp: View {
                         }
                 }
                 rule("Who goes first", "Whoever was dealt the most tiles of one color. If that's more than one of you, it's picked at random. Online, whoever started the game goes first.")
-                rule("Your turn", "Lay as many tiles as you like in one straight line, touching what's there. Tap a tile and then a space, or drag it. Or swap tiles instead.")
+                rule("Your turn", "Lay as many tiles as you like in one straight line, touching what's there. Tap a tile and then a space, or drag it. Or swap some or all of your tiles instead, which takes your turn.")
                 rule("Where a tile fits", "Against the computers, the spaces it can go glow. With other people, you find them yourself.")
                 rule("On the TV", "The table is on the TV and your tiles are here. Drag a tile up onto the blank space, watch it move on the TV, and let go where it fits. Or pick a tile and tap the space. Pinch to zoom the TV in, and with no tile picked, drag to look around. It goes back when your turn is done. Tap a faded tile to take it back.")
                 rule("Points", "Every line you make or add to scores one point a tile. A tile in two lines counts in both.")
